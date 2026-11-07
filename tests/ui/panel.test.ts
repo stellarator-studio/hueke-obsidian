@@ -1,0 +1,402 @@
+import { describe, expect, it } from "vitest";
+import type { Host, MenuItem } from "../../srcs/ui/host";
+import { ledgerOption, problemText } from "../../srcs/ui/panel";
+import { DEFAULT_LEDGER_SETTINGS } from "../../srcs/ui/settings";
+import { LedgerStore, type LedgerEntry } from "../../srcs/ledger/store";
+import { CatalogView, searchEntries, type Entry } from "../../srcs/ui/views/catalog";
+import { LedgerPage, pageState } from "../../srcs/ui/views/page";
+import { accountLink, entityLink } from "../../srcs/ui/host";
+import { NO_FILTERS } from "../../srcs/ledger/filters";
+import { DECLARATIONS, memory } from "../helpers";
+
+function hostOf(store: LedgerStore): Host {
+  let settings = DEFAULT_LEDGER_SETTINGS;
+  return {
+    store,
+    settings: () => settings,
+    update: (change) => {
+      settings = { ...settings, ...change };
+      return Promise.resolve();
+    },
+    activeRoot: () => undefined,
+    pageRoot: () => undefined,
+    reveal: () => undefined,
+    openPage: () => undefined,
+    openCatalog: () => undefined,
+    openSettings: () => undefined,
+    showMenu: () => undefined,
+    openDialog: () => () => undefined,
+  };
+}
+
+/** The page with its choice of ledger reachable, and a history like a platform's. */
+class Page extends LedgerPage {
+  readonly back: Record<string, unknown>[] = [];
+
+  constructor(host: Host) {
+    super(host);
+    this.onNavigate = (state) => {
+      this.back.push(this.getState());
+      this.setState(state);
+    };
+  }
+
+  choose(root: string): void {
+    this.ledgerChoice(undefined).choose(root);
+  }
+
+  goBack(): void {
+    const state = this.back.pop();
+    if (state) this.setState(state);
+  }
+
+  openTab(title: string): void {
+    this.menu()
+      .find((m) => m.title === title)
+      ?.onClick();
+  }
+
+  ledgers(entry: LedgerEntry): readonly MenuItem[] {
+    return this.ledgerMenu(entry);
+  }
+}
+
+const emptyStore = (): LedgerStore => new LedgerStore(memory({}), () => DEFAULT_LEDGER_SETTINGS);
+
+describe("LedgerPanel ledger choice", () => {
+  it("stays on the ledger chosen last when going back", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState({ ledger: "a.hueke" });
+    page.openTab("Income and expense");
+    page.choose("b.hueke");
+    page.goBack();
+    expect(page.getState()).toMatchObject({ ledger: "b.hueke", tab: "calendar" });
+  });
+
+  it("still moves between tabs when going back after a choice", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState({ ledger: "a.hueke" });
+    page.choose("b.hueke");
+    page.openTab("Income and expense");
+    page.openTab("Query");
+    page.goBack();
+    expect(page.getState()).toMatchObject({ ledger: "b.hueke", tab: "flow" });
+  });
+
+  it("takes the ledger of a saved state when it opens", () => {
+    const saved = new Page(hostOf(emptyStore()));
+    saved.setState({ ledger: "a.hueke" });
+    saved.choose("b.hueke");
+    const page = new Page(hostOf(emptyStore()));
+    page.setState(saved.getState());
+    expect(page.getState()).toMatchObject({ ledger: "b.hueke" });
+  });
+
+  it("names a ledger with how many transactions and files it has", async () => {
+    const store = new LedgerStore(
+      memory({
+        "main.hueke": `${DECLARATIONS}include trip.hueke\n`,
+        "trip.hueke": `2026-10-01 * "Lunch"
+    Expenses:Food  120 NTD
+    Assets:Cash
+
+2026-10-02 * "Dinner"
+    Expenses:Food  300 NTD
+    Assets:Cash
+`,
+      }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    await store.reload();
+    expect(ledgerOption(store.ledgers.get("main.hueke"), "main.hueke")).toEqual({
+      root: "main.hueke",
+      text: "main.hueke",
+      note: "2 transactions · 2 files",
+    });
+    expect(ledgerOption(undefined, "gone.hueke")).toEqual({
+      root: "gone.hueke",
+      text: "gone.hueke",
+    });
+  });
+});
+
+describe("LedgerPage menus", () => {
+  const entries = (page: Page): string[] =>
+    page.titleMenu().map((m) => `${m.group ?? "-"} / ${m.title}${m.checked ? " ✓" : ""}`);
+
+  it("lists the tabs from the title: the ledger as a whole, then lookups and checks", () => {
+    const page = new Page(hostOf(emptyStore()));
+    expect(entries(page)).toEqual([
+      "ledger / Calendar ✓",
+      "ledger / Income and expense",
+      "ledger / Balances",
+      "ledger / Obligations",
+      "ledger / Custom reports",
+      "lookup / Account",
+      "lookup / Query",
+      "lookup / Diagnostics",
+    ]);
+  });
+
+  it("stays on its tab for a state saved on a tab that is now a dialog", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState({ tab: "transaction", transaction: { id: "t_lunch" } });
+    expect(entries(page)[0]).toBe("ledger / Calendar ✓");
+    expect(entries(page)).toHaveLength(8);
+  });
+
+  it("lists the tabs in its own menu too, with the catalog and the amounts", () => {
+    const page = new Page(hostOf(emptyStore()));
+    expect(
+      page.menu().map((m) => `${m.group ?? "-"} / ${m.title}${m.checked ? " ✓" : ""}`),
+    ).toEqual([
+      "ledger / Calendar ✓",
+      "ledger / Income and expense",
+      "ledger / Balances",
+      "ledger / Obligations",
+      "ledger / Custom reports",
+      "ledger / Catalog",
+      "lookup / Account",
+      "lookup / Query",
+      "lookup / Diagnostics",
+      "lookup / Hide amounts",
+    ]);
+  });
+
+  it("opens the platform's catalog from its menu", () => {
+    const opened: string[] = [];
+    const page = new Page({
+      ...hostOf(emptyStore()),
+      openCatalog: () => opened.push("catalog"),
+    });
+    page.openTab("Catalog");
+    expect(opened).toEqual(["catalog"]);
+  });
+
+  it("lists the ledgers with their size as a note, then the settings", async () => {
+    const opened: string[] = [];
+    const store = new LedgerStore(
+      memory({
+        "main.hueke": `${DECLARATIONS}2026-10-01 * "Lunch"\n    Expenses:Food  120 NTD\n    Assets:Cash\n`,
+      }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    await store.reload();
+    const page = new Page({ ...hostOf(store), openSettings: () => opened.push("settings") });
+    const entry = store.ledgers.get("main.hueke");
+    if (!entry) throw new Error("no ledger");
+    const menu = page.ledgers(entry);
+    expect(menu.map((m) => [m.group, m.title, m.note ?? "", m.checked])).toEqual([
+      ["ledgers", "Active file (main.hueke)", "", true],
+      ["ledgers", "main.hueke", "1 transactions · 1 files", false],
+      ["settings", "Settings…", "", false],
+    ]);
+    menu.at(-1)?.onClick();
+    expect(opened).toEqual(["settings"]);
+  });
+
+  it("names the tab after the page, as a path", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState({ tab: "query" });
+    expect(page.title()).toBe("Query");
+    expect(page.titlePath().map((p) => p.text)).toEqual(["Hueke ledger"]);
+  });
+
+  it("has a filter button on the tabs with conditions, marked while one is set", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState(pageState("a.hueke", { tab: "diagnostics" }));
+    expect(page.actions()).toEqual([]);
+    page.setState(pageState("a.hueke", { tab: "obligations" }));
+    expect(page.actions()).toMatchObject([{ title: "Filter", icon: "filter", checked: false }]);
+    page.setState(
+      pageState("a.hueke", { tab: "query", filters: { ...NO_FILTERS, commodity: "USD" } }),
+    );
+    expect(page.actions()).toMatchObject([{}, { title: "Filter", checked: true }]);
+    page.setState(pageState("a.hueke", { tab: "flow" }));
+    expect(page.actions()).toMatchObject([{ checked: false }]);
+    page.setState(pageState("a.hueke", { tab: "balances" }));
+    expect(page.actions()).toMatchObject([{ checked: false }]);
+  });
+
+  it("has a sort button, before the filter, on the tabs with a timeline", () => {
+    const page = new Page(hostOf(emptyStore()));
+    // The calendar's day lists the earliest first; it has no conditions.
+    expect(page.actions().map((a) => a.title)).toEqual(["Oldest first"]);
+    page.setState(pageState("a.hueke", accountLink("Assets")));
+    expect(page.actions().map((a) => a.title)).toEqual(["Newest first", "Filter"]);
+    page.actions()[0]?.onClick();
+    expect(page.actions()[0]).toMatchObject({
+      title: "Oldest first",
+      icon: "arrow-up-narrow-wide",
+    });
+  });
+
+  it("toggles hiding the amounts before the settings, named for what it does", () => {
+    const host = hostOf(emptyStore());
+    const page = new Page(host);
+    const toggle = (): MenuItem | undefined =>
+      page.menu().find((m) => m.icon === "eye" || m.icon === "eye-off");
+    expect(toggle()).toMatchObject({ title: "Hide amounts", icon: "eye-off", checked: false });
+    toggle()?.onClick();
+    expect(host.settings().hideAmounts).toBe(true);
+    expect(toggle()).toMatchObject({ title: "Show amounts", icon: "eye", checked: false });
+    toggle()?.onClick();
+    expect(host.settings().hideAmounts).toBe(false);
+    expect(toggle()).toMatchObject({ title: "Hide amounts" });
+  });
+});
+
+describe("CatalogView state", () => {
+  it("keeps the kind listed with the entries toggled", () => {
+    const view = new CatalogView(hostOf(emptyStore()));
+    view.setState({ toggled: ["scope:tag"], kind: "tags" });
+    expect(view.getState()).toMatchObject({ toggled: ["scope:tag"], kind: "tags" });
+  });
+
+  it("lists accounts at first, and keeps the kind when a saved one is unknown", () => {
+    const view = new CatalogView(hostOf(emptyStore()));
+    view.setState({});
+    expect(view.getState()).toMatchObject({ kind: "accounts" });
+    view.setState({ kind: "entities" });
+    view.setState({ kind: "nothing" });
+    expect(view.getState()).toMatchObject({ kind: "entities" });
+  });
+});
+
+describe("searchEntries", () => {
+  const leaf = (key: string, label: string, title?: string): Entry => ({
+    key,
+    label,
+    ...(title !== undefined && { title }),
+  });
+  const accounts: Entry[] = [
+    {
+      key: "Expenses",
+      label: "Expenses",
+      children: [
+        { key: "Expenses:Food", label: "Food", children: [leaf("Expenses:Food:Lunch", "Lunch")] },
+        leaf("Expenses:Rent", "Rent", "Expenses:Rent · Housing"),
+      ],
+    },
+    leaf("Assets", "Assets"),
+  ];
+  const keys = (entries: readonly Entry[]): string[] =>
+    entries.flatMap((e) => [e.key, ...keys(e.children ?? [])]);
+
+  it("keeps a match with everything under it and the entries above it", () => {
+    expect(keys(searchEntries(accounts, "food"))).toEqual([
+      "Expenses",
+      "Expenses:Food",
+      "Expenses:Food:Lunch",
+    ]);
+  });
+
+  it("matches the title too, ignoring case and spaces around the search", () => {
+    expect(keys(searchEntries(accounts, "  HOUSING "))).toEqual(["Expenses", "Expenses:Rent"]);
+  });
+
+  it("keeps every entry for an empty search, and none when nothing matches", () => {
+    expect(searchEntries(accounts, " ")).toEqual(accounts);
+    expect(searchEntries(accounts, "travel")).toEqual([]);
+  });
+});
+
+describe("LedgerPage links", () => {
+  it("opens an account in the account tab, with the conditions it offers", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState(
+      pageState(
+        "a.hueke",
+        accountLink("Bank", { ...NO_FILTERS, period: "2026-10", breakdown: "Coffee" }),
+      ),
+    );
+    expect(page.getState()).toMatchObject({
+      ledger: "a.hueke",
+      tab: "account",
+      account: {
+        account: "Bank",
+        filters: { ...NO_FILTERS, period: "2026-10" },
+        mode: "postings",
+        shown: 0,
+      },
+    });
+  });
+
+  it("opens the query with what the link sets, and no conditions left from before", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState(
+      pageState("a.hueke", { tab: "query", filters: { ...NO_FILTERS, accounts: "Bank" } }),
+    );
+    page.setState(pageState("a.hueke", entityLink("NAT")));
+    expect(page.getState()).toMatchObject({
+      tab: "query",
+      query: { filters: { ...NO_FILTERS, who: "NAT" }, shown: 0 },
+    });
+  });
+
+  it("keeps the query's order of dates when a link sets its conditions", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState(pageState("a.hueke", entityLink("NAT")));
+    page.actions()[0]?.onClick();
+    page.setState(pageState("a.hueke", entityLink("ATM")));
+    expect(page.getState()).toMatchObject({ query: { order: "asc" } });
+  });
+
+  it("keeps a tab as it was left when the link names only the tab", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState(pageState("a.hueke", entityLink("NAT")));
+    page.setState(pageState("a.hueke", { tab: "calendar" }));
+    page.setState(pageState("a.hueke", { tab: "query" }));
+    expect(page.getState()).toMatchObject({ tab: "query", query: { filters: { who: "NAT" } } });
+  });
+
+  it("opens the account in the reconcile mode, with its own condition and order", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState(pageState("a.hueke", accountLink("Bank", { ...NO_FILTERS, period: "2026-10" })));
+    page.setState(pageState("a.hueke", { tab: "account", mode: "reconcile" }));
+    expect(page.getState()).toMatchObject({
+      account: { account: "Bank", mode: "reconcile", filters: { period: "2026-10" } },
+    });
+    // The reconciliation lists the oldest first, and has no chip for the period it does not use.
+    expect(page.actions().map((a) => [a.title, a.checked])).toEqual([
+      ["Oldest first", false],
+      ["Filter", false],
+    ]);
+  });
+
+  it("keeps only the conditions the query offers from a link", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState(
+      pageState("a.hueke", {
+        tab: "query",
+        filters: { ...NO_FILTERS, accounts: "Bank", commodity: "USD", names: true },
+      }),
+    );
+    expect(page.getState()).toMatchObject({
+      query: { filters: { ...NO_FILTERS, accounts: "Bank", commodity: "USD", names: true } },
+    });
+  });
+
+  it("reads a tab's saved state back with defaults for what does not fit", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState({ tab: "account", account: { mode: "audit", shown: -3, order: 1 } });
+    expect(page.getState()).toMatchObject({
+      tab: "account",
+      account: { account: "", mode: "postings", shown: 0, order: "desc" },
+    });
+  });
+
+  it("falls back to the tab shown for a tab that is no longer there", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState({ tab: "overview" });
+    expect(page.getState()).toMatchObject({ tab: "calendar" });
+  });
+});
+
+describe("problemText", () => {
+  it("puts why there is no ledger into words", () => {
+    expect(problemText({ kind: "loading" })).toBe("Loading…");
+    expect(problemText({ kind: "failed", message: "boom" })).toBe("Loading failed: boom");
+    expect(problemText({ kind: "none" })).toBe(problemText(undefined));
+  });
+});

@@ -1,0 +1,369 @@
+/* The ledger page's pinned header: the conditions as chips, the ledger's name, the title (a breadcrumb or a subject), the view's title path and menu buttons. */
+
+/*
+ * The view's header on a Hueke view: the parts of the path before the title that are not links
+ * have no hover, and a title that opens a menu looks like the breadcrumbs, a button on hover.
+ */
+.workspace-leaf-content[data-type^="hueke"]
+  .view-header-title-parent
+  .view-header-breadcrumb:not(.hueke-title-link):hover {
+  background-color: transparent;
+  color: inherit;
+}
+
+.view-header-title.hueke-title-menu {
+  padding: 2px 4px;
+  border-radius: var(--radius-s);
+  cursor: var(--cursor);
+}
+
+.view-header-title.hueke-title-menu:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.hueke-title-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-medium);
+  background: transparent;
+  box-shadow: none;
+}
+
+.hueke-sticky-side {
+  gap: var(--size-4-1);
+  display: flex;
+  align-items: center;
+}
+
+.hueke-today-button {
+  font-size: var(--font-ui-smaller);
+}
+
+/* No border, like the catalog's header. On a phone the content fades under it as it scrolls,
+   as under the header of Obsidian's mobile sidebar. */
+.hueke-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin-bottom: var(--size-4-2);
+  padding: var(--size-4-2) 0;
+  background: var(--background-primary);
+}
+
+.is-mobile .hueke-sticky::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: var(--size-4-6);
+  background: linear-gradient(to bottom, var(--background-primary), transparent);
+  pointer-events: none;
+}
+
+/*
+ * A box floating under the pinned title is centered on the whole bar, not on the title, so it
+ * can be wider than the title. It is centered with margins, not a transform: iOS draws the caret
+ * of a text field inside a transformed box in the wrong place.
+ */
+.hueke-sticky-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 2em;
+  position: relative;
+}
+
+.hueke-sticky-title {
+  text-align: center;
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-medium);
+  min-width: 0;
+}
+
+.hueke-sticky-side:last-child {
+  justify-content: flex-end;
+}
+
+.hueke-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--size-2-2) var(--size-4-1);
+  margin-top: var(--size-4-1);
+  font-size: var(--font-ui-small);
+}
+
+.hueke-filter-chip {
+  background: var(--background-modifier-hover);
+}
+
+.hueke-chip-remove {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.hueke-title-id {
+  font-weight: normal;
+}
+
+.hueke-sticky-title .hueke-breadcrumb {
+  margin-top: 0;
+  font-size: var(--font-ui-medium);
+}
+
+/* The first row: the conditions set on the left, as chips that scroll sideways; the ledger on the
+   right, cut short when long. */
+.hueke-sticky-top {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.hueke-sticky-top > .hueke-chips {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.hueke-sticky-ledger {
+  display: flex;
+  justify-content: flex-end;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+  margin-inline-start: auto;
+  line-height: 1.2;
+  font-size: var(--font-ui-smaller);
+}
+
+.hueke-ledger-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-faint);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.hueke-ledger-name:hover {
+  color: var(--text-muted);
+}
+
+/* The note under a menu entry's title, on a line of its own, such as a ledger's transactions and
+   files. */
+.hueke-menu-note {
+  display: block;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
+.menu-item:hover .hueke-menu-note,
+.menu-item.selected .hueke-menu-note {
+  color: var(--text-muted);
+}
+
+.hueke-filter-chips {
+  justify-content: flex-start;
+}
+
+.hueke-sticky-title.hueke-popover-anchor {
+  position: static;
+}
+
+/*
+ * The account tab's breadcrumb, as Obsidian draws a note's path in the view's header: the levels
+ * above are links, separated by ":" as an account's name is; the current account is a menu
+ * button that opens its sub-accounts. On a narrow view the levels between the top and the parent
+ * fold into "…". Centered while it fits; when it does not, it starts at the left and the names
+ * are cut short, the levels above first, as their parts give way faster than the current one.
+ */
+.hueke-breadcrumb.hueke-path {
+  flex-wrap: nowrap;
+  justify-content: safe center;
+  gap: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.hueke-crumb-part {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 4 auto;
+  min-width: 2em;
+}
+
+.hueke-crumb-part.is-current-part {
+  flex: 0 1 auto;
+  min-width: 5em;
+}
+
+.hueke-crumb.hueke-crumb-parent {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--hueke-account);
+  cursor: pointer;
+}
+
+.hueke-crumb-separator {
+  flex: none;
+}
+
+.hueke-crumb.hueke-crumb-parent:hover {
+  color: var(--text-accent);
+}
+
+/* With sub-accounts or not, the current account has the menu button's room, so the bar keeps
+   its height and the name its place when moving between accounts. */
+.hueke-crumb.is-current {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-2-2);
+  min-width: 0;
+  padding: var(--size-2-3) var(--size-4-2);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.hueke-crumb-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hueke-crumb-part.is-more {
+  display: none;
+}
+
+/* The query tab's subject as the pinned title: an entity, a tag or a breakdown name. Plain
+   bold text, as the breadcrumb is; a long name is cut short. */
+.hueke-subject {
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-4-1);
+  max-width: 100%;
+  min-width: 0;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-bold);
+}
+
+.hueke-subject-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hueke-subject .hueke-title-id {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-faint);
+}
+
+/*
+ * A menu button: a title that opens a list under it, as the breadcrumb's current account and the
+ * calendar's month. Plain bold text with a small ▾, not a raised button; on hover a rounded
+ * background with room above and below the text.
+ */
+.hueke-menu-button,
+button.hueke-menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-2-2);
+  height: auto;
+  padding: var(--size-2-3) var(--size-4-2);
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  line-height: var(--line-height-tight);
+  cursor: pointer;
+}
+
+.hueke-menu-button:hover,
+button.hueke-menu-button:hover,
+.hueke-menu-button[aria-expanded="true"] {
+  background: var(--background-modifier-hover);
+}
+
+.hueke-menu-chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-faint);
+}
+
+.hueke-menu-chevron svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* The breadcrumb, all bold; its ":" stands out between the names. */
+.hueke-breadcrumb.hueke-path,
+.hueke-crumb.hueke-crumb-parent {
+  font-weight: var(--font-semibold);
+}
+
+.hueke-path .hueke-crumb-separator {
+  padding: 0 var(--size-4-1);
+  color: var(--text-muted);
+  font-weight: var(--font-bold);
+}
+
+/*
+ * A menu button after a separator, as the breadcrumb's current account or the view header's title
+ * after its path: its hover background reaches left toward the separator, so the text keeps the
+ * spacing plain text would have.
+ */
+.hueke-crumb-part + .hueke-crumb-part.is-current-part > .hueke-crumb.is-current {
+  margin-inline-start: calc(-1 * var(--size-4-2));
+}
+
+/* Only where the path stands before the title: on a phone Obsidian hides it. */
+body:not(.is-mobile) .view-header-title.hueke-title-menu {
+  margin-inline-start: -4px;
+}
+
+/* On a phone the fade under the pinned header has room of its own: content starts below it. */
+.is-mobile .hueke-sticky {
+  margin-bottom: var(--size-4-6);
+}
+
+/* The account tab: postings or reconcile, then the reconciliation's commodities,
+   as tabs in one row under the breadcrumb, wrapping only when the view is too narrow. */
+.hueke-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-2-2) var(--size-4-4);
+  margin-top: var(--size-4-1);
+}
+
+.hueke-sticky-side:first-child {
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+@container hueke (max-width: 420px) {
+  .hueke-crumb-part.is-folded {
+    display: none;
+  }
+
+  .hueke-crumb-part.is-more {
+    display: inline-flex;
+  }
+}

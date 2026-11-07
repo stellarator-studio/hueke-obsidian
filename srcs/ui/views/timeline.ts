@@ -1,0 +1,345 @@
+// A vertical timeline: day markers on a line, with cards for the transactions, postings or Balance
+// assertions of each day. A card's top line holds its state, or for a record such as a Balance
+// its kind as a chip, its time of day, the entities it names and, for a posting, the running
+// balance; then its description and amount, a posting's cost and price as written, the start of
+// its comments and chips such as breakdown names. A card opens the transaction's details; an
+// entity opens the entity. A long timeline is drawn a few days at a time, the next ones as its end
+// comes into view.
+
+import { t } from "../../i18n";
+import type { Posting } from "@hueke/hueke";
+import { weekdayOf } from "../../ledger/calendar";
+import type { Presenter } from "../../ledger/display";
+import { priceText } from "../../ledger/notes";
+import type { StatusKind } from "../../ledger/status";
+import { drawInSteps, type Steps } from "./steps";
+import { activatable, createDiv, createSpan } from "../dom";
+import { statusIcon } from "./status";
+
+export function timeline(el: HTMLElement): HTMLElement {
+  return createDiv(el, { cls: "hueke-timeline" });
+}
+
+/** How many days a timeline draws at a time. */
+export const DAYS_PER_STEP = 30;
+/**
+ * The room left above a day scrolled to, under the pinned header, in pixels: past the fade under
+ * the header on phones.
+ */
+const MARGIN = 32;
+
+export type LazyDays = Steps;
+
+/**
+ * Draws days onto a timeline a step at a time (`drawInSteps`); returns what draws every day up to
+ * the one at an index.
+ */
+export function lazyDays<T>(
+  line: HTMLElement,
+  days: readonly T[],
+  draw: (day: T) => void,
+  o: LazyDays,
+): (index: number) => void {
+  return drawInSteps(line, days, draw, {
+    ...o,
+    step: DAYS_PER_STEP,
+    more: (left) => t("timeline.more", { days: left }),
+  });
+}
+
+/** The marker of one day, with its weekday; `dayOnTimeline` finds it by its date. */
+export function dayMarker(el: HTMLElement, date: string): void {
+  const marker = createDiv(el, { cls: "hueke-timeline-day", attr: { "data-date": date } });
+  createSpan(marker, { cls: "hueke-timeline-date", text: date });
+  createSpan(marker, { cls: "hueke-timeline-weekday", text: t(`weekday.${weekdayOf(date)}`) });
+}
+
+/**
+ * Scrolls the view the timeline `line` is in to the marker of the day `date`, below the view's
+ * pinned header; nothing when that day is not drawn.
+ */
+export function dayOnTimeline(line: HTMLElement, date: string): void {
+  const marker = [...line.querySelectorAll<HTMLElement>(".hueke-timeline-day")].find(
+    (m) => m.dataset.date === date,
+  );
+  const view = line.closest<HTMLElement>(".hueke-view");
+  if (!marker || !view) return;
+  const pinned = view.querySelector<HTMLElement>(".hueke-sticky")?.offsetHeight ?? 0;
+  const top =
+    marker.getBoundingClientRect().top -
+    view.getBoundingClientRect().top +
+    view.scrollTop -
+    pinned -
+    MARGIN;
+  view.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+}
+
+/** The marker of a time over several days, from its first to its last day. */
+export function spanMarker(el: HTMLElement, first: string, last: string): void {
+  const marker = createDiv(el, { cls: "hueke-timeline-day hueke-timeline-span" });
+  createSpan(marker, {
+    cls: "hueke-timeline-date",
+    text: t("timeline.span", { first, last }),
+  });
+}
+
+/** A figure as text, marked negative for its color. */
+export interface Figure {
+  readonly text: string;
+  readonly negative: boolean;
+  /** Worked out rather than written, such as quantity × unit price; shown faint, with why. */
+  readonly derived?: boolean;
+}
+
+export interface CardLine {
+  readonly text: string;
+  /** A dot in the color of an account type, as in the account trees: "asset", "none", … */
+  readonly marker?: string;
+  /**
+   * A second account, for a line that shows two postings: `text ← pair` or `text → pair`, the
+   * arrow pointing at where the money went.
+   */
+  readonly pair?: { readonly text: string; readonly marker?: string; readonly arrow: "←" | "→" };
+  /** A posting's cost and price as written: "@@ 67,340 NTD". */
+  readonly price?: string;
+  readonly status?: StatusKind;
+  readonly figure?: Figure;
+  /** Chips under the line, such as the names of a posting's breakdown. */
+  readonly chips?: readonly string[];
+  /** Entity references under the line, after the chips; each can open the entity. */
+  readonly entities?: readonly CardEntity[];
+  /** What the posting is linked to, after the account. */
+  readonly link?: LinkMark;
+}
+
+/**
+ * The one mark of what a record is linked to, which opens its linked records: on an obligation,
+ * whose name is never shown, whether it is settled; otherwise "Linked records", for a record that
+ * tags of other scopes link, such as a refund and the transaction it refunds.
+ */
+export interface LinkMark {
+  /** On an obligation, whether it is settled; left out for a record linked only by tags. */
+  readonly settled?: boolean;
+  /** Opens the linked records; left out where they are shown already. */
+  readonly onOpen?: () => void;
+}
+
+/**
+ * Draws a link mark; one with `onOpen` opens it, not what it is drawn in. After an account,
+ * `inline` sets it apart from the account.
+ */
+export function linkMark(el: HTMLElement, m: LinkMark, inline = false): void {
+  if (inline) el = createSpan(el, { cls: "hueke-obligation-mark" });
+  const { settled } = m;
+  const mark = createSpan(el, {
+    cls:
+      settled === undefined
+        ? "hueke-chip hueke-link-mark"
+        : `hueke-chip hueke-obligation-state${settled ? " is-settled" : ""}`,
+    text:
+      settled === undefined
+        ? t("popup.linked")
+        : t(settled ? "obligation.settled" : "obligation.open"),
+  });
+  const open = m.onOpen;
+  if (!open) return;
+  mark.classList.add("hueke-link");
+  mark.setAttribute("title", t("popup.linked"));
+  mark.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    open();
+  });
+}
+
+export interface CardEntity {
+  readonly text: string; // as shown: "@" with a display name, else "@NAT"
+  /** A display name, as the chip's second part, after `text`. */
+  readonly name?: string;
+  /** The full text, as a tooltip, such as the reference as written. */
+  readonly title?: string;
+  readonly onOpen?: () => void;
+}
+
+/**
+ * A chip in place of a card's state, naming a record that is not an ordinary transaction, such as
+ * a Balance assertion: its keyword, in a color of its kind.
+ */
+export interface CardKind {
+  readonly text: string; // "balance"
+  /** The kind's class, for its color, such as "hueke-kind-balance". */
+  readonly cls: string;
+  /** A tooltip, such as whether the assertion holds. */
+  readonly title?: string;
+}
+
+export interface Card {
+  readonly status?: StatusKind;
+  /** Drawn in place of the state. */
+  readonly kind?: CardKind;
+  readonly time?: string; // time of day, "12:30"
+  /** What the record is linked to, after the time and the entities. */
+  readonly link?: LinkMark;
+  /** The transaction's primary tag as a chip after the time, `^travel`, when the view marks it. */
+  readonly primaryTag?: string;
+  readonly title: string;
+  readonly cls?: string;
+  readonly figure?: Figure;
+  readonly running?: Figure;
+  /** A posting's cost and price as written, under its amount. */
+  readonly price?: string;
+  /** Comments, shown in part. */
+  readonly note?: string;
+  /** Entity references, shown after the time; each can open the entity. */
+  readonly entities?: readonly CardEntity[];
+  /** Accounts, as chips before the others, such as the sub-account a posting is on. */
+  readonly accounts?: readonly CardEntity[];
+  /** Short labels, such as the names of a posting's breakdown lines. */
+  readonly chips?: readonly string[];
+  /** Faint labels after the others, from elsewhere, with where they come from as a tooltip. */
+  readonly borrowed?: readonly { readonly text: string; readonly title: string }[];
+  readonly lines: readonly CardLine[];
+  /** Lines left out, after those drawn; said on a faint line of its own. */
+  readonly more?: number;
+  readonly onOpen: () => void;
+}
+
+export function card(el: HTMLElement, c: Card): void {
+  const item = createDiv(el, { cls: `hueke-timeline-item ${c.cls ?? ""}` });
+  const box = createDiv(item, { cls: "hueke-card hueke-link" });
+  activatable(box, c.onOpen, "button");
+  const meta = createDiv(box, { cls: "hueke-card-meta" });
+  const when = createDiv(meta, { cls: "hueke-card-when" });
+  if (c.kind)
+    createSpan(when, {
+      cls: `hueke-chip hueke-kind ${c.kind.cls}`,
+      text: c.kind.text,
+      ...(c.kind.title !== undefined && { attr: { title: c.kind.title } }),
+    });
+  else if (c.status) statusIcon(when, c.status);
+  if (c.time !== undefined) createSpan(when, { cls: "hueke-card-time", text: c.time });
+  if (c.primaryTag !== undefined)
+    createSpan(when, {
+      cls: "hueke-chip hueke-primary-tag",
+      text: c.primaryTag,
+      attr: { title: t("transaction.primaryTag") },
+    });
+  for (const e of c.entities ?? []) entityChip(when, e);
+  if (c.link) linkMark(when, c.link);
+  if (c.running) figure(meta, c.running, "hueke-card-running");
+
+  const head = createDiv(box, { cls: "hueke-card-head" });
+  createDiv(head, { cls: "hueke-card-title", text: c.title || t("transaction.untitled") });
+  if (c.figure) figure(head, c.figure, "");
+  if (c.price !== undefined) createDiv(box, { cls: "hueke-card-price", text: c.price });
+  if (c.note !== undefined && c.note !== "")
+    createDiv(box, { cls: "hueke-card-note", text: c.note });
+  const accounts = c.accounts ?? [];
+  const chips = c.chips ?? [];
+  const borrowed = c.borrowed ?? [];
+  if (accounts.length + chips.length + borrowed.length > 0) {
+    const row = createDiv(box, { cls: "hueke-card-chips" });
+    for (const a of accounts) linkChip(row, a, "hueke-account-chip");
+    for (const x of chips) createSpan(row, { cls: "hueke-chip hueke-card-label", text: x });
+    for (const x of borrowed)
+      createSpan(row, {
+        cls: "hueke-chip hueke-chip-borrowed",
+        text: x.text,
+        attr: { title: x.title },
+      });
+  }
+  // Under a headline amount, the lines' amounts are faint.
+  const lineFigure = c.figure ? "hueke-card-line-amount" : "";
+  for (const line of c.lines) {
+    const row = createDiv(box, { cls: "hueke-card-line" });
+    const label = createSpan(row, { cls: "hueke-card-account" });
+    if (line.status) statusIcon(label, line.status);
+    if (line.pair) {
+      // Two accounts on one line, each cut short on its own, the arrow toward where it went.
+      label.classList.add("is-pair");
+      const name = (text: string, marker: string | undefined): void => {
+        const part = createSpan(label, { cls: "hueke-card-account-part", attr: { title: text } });
+        if (marker !== undefined)
+          createSpan(part, { cls: `hueke-tree-marker hueke-type-${marker}` });
+        createSpan(part, { cls: "hueke-card-account-name", text });
+      };
+      name(line.text, line.marker);
+      createSpan(label, { cls: "hueke-card-arrow", text: line.pair.arrow });
+      name(line.pair.text, line.pair.marker);
+    } else {
+      label.setAttribute("title", line.text);
+      if (line.marker !== undefined)
+        createSpan(label, { cls: `hueke-tree-marker hueke-type-${line.marker}` });
+      label.append(line.text);
+    }
+    if (line.link) linkMark(label, line.link, true);
+    if (line.price !== undefined)
+      createSpan(row, { cls: "hueke-card-line-price", text: line.price });
+    if (line.figure) figure(row, line.figure, lineFigure);
+    // The breakdown's names and the entities go on a row of their own under the line, so a
+    // narrow card keeps the account and amount on one line.
+    const lineChips = line.chips ?? [];
+    const lineEntities = line.entities ?? [];
+    if (lineChips.length + lineEntities.length > 0) {
+      const chipsEl = createDiv(box, { cls: "hueke-card-chips hueke-card-line-chips" });
+      for (const x of lineChips)
+        createSpan(chipsEl, { cls: "hueke-chip hueke-card-label", text: x });
+      for (const e of lineEntities) entityChip(chipsEl, e);
+    }
+  }
+  if (c.more !== undefined && c.more > 0)
+    createDiv(box, { cls: "hueke-card-more", text: t("card.morePostings", { count: c.more }) });
+}
+
+/** A chip of the class `kind`; with `onOpen` it opens that, not the card. */
+function linkChip(el: HTMLElement, a: CardEntity, kind: string): void {
+  // The full text as a tooltip, as a long one is cut short.
+  const chip = createSpan(el, {
+    cls: `hueke-chip ${kind}`,
+    text: a.text,
+    attr: { title: a.title ?? a.text },
+  });
+  const open = a.onOpen;
+  if (!open) return;
+  chip.classList.add("hueke-link");
+  chip.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    open();
+  });
+}
+
+/** An entity chip; one with `onOpen` opens the entity, not the card. */
+function entityChip(el: HTMLElement, e: CardEntity): void {
+  const chip = createSpan(el, {
+    cls: `hueke-chip hueke-entity${e.name !== undefined ? " is-named" : ""}`,
+    ...(e.title !== undefined && { attr: { title: e.title } }),
+  });
+  if (e.name === undefined) chip.textContent = e.text;
+  else {
+    createSpan(chip, { cls: "hueke-chip-mark", text: e.text });
+    createSpan(chip, { cls: "hueke-chip-name", text: e.name });
+  }
+  const open = e.onOpen;
+  if (!open) return;
+  chip.classList.add("hueke-link");
+  chip.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    open();
+  });
+}
+
+/**
+ * A posting's cost and price as a card's or line's `price`, when it has them; with amounts
+ * hidden, only whether each is a unit or total figure.
+ */
+export function withPrice(p: Posting, show: Presenter): { readonly price?: string } {
+  const price = priceText(p, show.hidden);
+  return price === undefined ? {} : { price };
+}
+
+function figure(el: HTMLElement, f: Figure, cls: string): void {
+  createSpan(el, {
+    cls: `hueke-amount ${cls}${f.negative ? " hueke-negative" : ""}${f.derived === true ? " hueke-derived" : ""}`,
+    text: f.text,
+    ...(f.derived === true && { attr: { title: t("transaction.breakdown.derived") } }),
+  });
+}

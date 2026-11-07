@@ -1,0 +1,125 @@
+/* What every view shares: the view itself, messages, amounts, links, chips and status icons. */
+
+.hueke-view {
+  container-type: inline-size;
+  container-name: hueke;
+}
+
+.hueke-view .hueke-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-3);
+}
+
+.hueke-empty {
+  color: var(--text-muted);
+  margin: var(--size-4-2) 0;
+}
+
+.hueke-amount {
+  text-align: right;
+  font-family: var(--font-monospace);
+  white-space: nowrap;
+}
+
+.hueke-negative {
+  color: var(--hueke-negative);
+}
+
+.hueke-mark {
+  font-family: var(--font-monospace);
+  color: var(--text-muted);
+}
+
+.hueke-link {
+  cursor: pointer;
+}
+
+.hueke-link:hover,
+tr.hueke-link:hover td {
+  color: var(--text-accent);
+}
+
+.hueke-section {
+  margin-top: var(--size-4-4);
+}
+
+.view-content.hueke-view {
+  padding-top: 0;
+  padding-bottom: var(--size-4-12);
+}
+
+/* On phones the toolbar at the bottom covers the end of the view; leave room for it. */
+.is-mobile .view-content.hueke-view {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+.hueke-chips {
+  display: flex;
+  gap: var(--size-4-1);
+  margin-top: var(--size-4-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.hueke-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  padding: var(--size-2-1) var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+
+.hueke-status-icon {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin-inline-end: var(--size-4-1);
+}
+
+.hueke-status-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.hueke-status-cleared {
+  color: var(--hueke-cleared);
+}
+
+.hueke-status-pending {
+  color: var(--hueke-pending);
+}
+
+.hueke-status-planned {
+  color: var(--hueke-planned);
+}
+
+.hueke-status-cancelled {
+  color: var(--hueke-cancelled);
+}
+
+.hueke-chip.is-current {
+  font-weight: var(--font-semibold);
+  background: var(--background-modifier-hover);
+}
+
+/* Whether an obligation is settled, in its linked records and on the postings on it. */
+/* Two classes, so a hovered link keeps the state's color. */
+.hueke-chip.hueke-obligation-state {
+  color: var(--hueke-uncleared);
+}
+
+.hueke-chip.hueke-obligation-state.is-settled {
+  color: var(--hueke-cleared);
+}
+
+/* The button at the end of a list drawn a step at a time, such as a timeline or the catalog. */
+.hueke-step-more {
+  display: block;
+  margin: var(--size-4-4) auto 0;
+}

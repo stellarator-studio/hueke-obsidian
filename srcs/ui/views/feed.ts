@@ -1,0 +1,471 @@
+// Cards for what a tab lists: a transaction with all its postings, one posting with its
+// transaction's description, or a Balance assertion with the transaction its pad generated; and a
+// feed of transactions and postings on one timeline, newest days first, the older ones drawn as
+// it scrolls.
+
+import type { Amount, Posting, Transaction } from "@hueke/hueke";
+import { t } from "../../i18n";
+import { accountLink, entityLink } from "../host";
+import { isPadTransaction, type Assertion } from "../../ledger/assertions";
+import {
+  anchorsByTransaction,
+  isLinked,
+  linkedSubject,
+  type LinkedSubject,
+} from "../../ledger/linked";
+import { obligationSettled } from "../../ledger/obligations";
+import { hasPrimaryTag, type Filters } from "../../ledger/filters";
+import type { PostingRow } from "../../ledger/rows";
+import { statusOf } from "../../ledger/status";
+import {
+  postingCardNotes,
+  postingReferences,
+  referenceLabel,
+  referenceText,
+  transactionNotes,
+} from "../../ledger/notes";
+import { byDate, newestFirst, timeOf, type FeedItem } from "../../ledger/timeline";
+import { obligationOf, shownAccount } from "../../ledger/navigation";
+import { headline, oneLine, postingOrder } from "../../ledger/sides";
+import { accountType } from "../../ledger/tree";
+import type { Order, PageContext } from "./page";
+import {
+  card,
+  dayMarker,
+  lazyDays,
+  timeline,
+  withPrice,
+  type CardEntity,
+  type CardLine,
+  type LinkMark,
+  type LazyDays,
+} from "./timeline";
+
+/** The most posting lines a transaction card draws; beyond them, one line fewer and a count. */
+const MAX_LINES = 4;
+
+/**
+ * A transaction as a card: its entities, its headline amount (`headline`), then each posting's
+ * account with the dot of its type, as in the account trees, and its cost and price as written
+ * beside it; under it, its breakdown's names and the entities the posting itself names. The
+ * postings go where the money went first (`postingOrder`); two plain ones are one line, and
+ * beyond `MAX_LINES` the rest are counted.
+ * An obligation is shown as its obligation account. A posting's state is
+ * shown only where it differs from the transaction's. When its primary tag is one of the tags
+ * `marked`, such as those a query is on, it is shown as a chip. A posting on an obligation has
+ * the obligation's mark after its account; a transaction with none, linked by tags of other
+ * scopes, has the mark "Linked records" on its top line. Marks within `current`, whose linked
+ * records are shown, do not open them again.
+ */
+export function transactionCard(
+  c: PageContext,
+  line: HTMLElement,
+  tx: Transaction,
+  marked: readonly string[] = [],
+  current?: LinkedSubject,
+): void {
+  const { ledger, show } = c;
+  const time = timeOf(tx.effective.literal);
+  const status = statusOf(tx);
+  const whole = linkedSubject(ledger, tx);
+  const postings = postingOrder(ledger, tx.postings);
+  const lines = postings.map((p): CardLine => ({
+    text: shownAccount(ledger, p.account),
+    chips: p.breakdown.map((x) => x.name),
+    // The transaction's own entities are on the card already.
+    entities: p.refs.map((r) => ({
+      ...referenceLabel(ledger, r),
+      title: referenceText(r),
+      onOpen: () => {
+        c.open(entityLink(r.entity));
+      },
+    })),
+    marker: accountType(ledger, p.account) ?? "none",
+    ...(obligationOf(ledger, p.account) !== undefined &&
+      subjectMark(c, linkedSubject(ledger, tx, [p]), current)),
+    ...withPrice(p, show),
+    ...(statusOf(tx, p) !== status && { status: statusOf(tx, p) }),
+    figure: {
+      text: show.amount(p.amount, p.account),
+      negative: show.negative(p.amount, p.account),
+    },
+  }));
+  // Many postings: the first ones, and how many more; the transaction's details list them all.
+  const cut = lines.length > MAX_LINES ? lines.slice(0, MAX_LINES - 1) : lines;
+  const more = lines.length - cut.length;
+  const top = headline(ledger, postings);
+  const [first] = top.amounts;
+  card(line, {
+    status,
+    ...(time !== undefined && { time }),
+    ...primaryChip(tx, marked),
+    ...(whole.obligations.length === 0 && subjectMark(c, whole, current)),
+    title: transactionTitle(tx),
+    cls: occurrenceClass(tx),
+    note: transactionNotes(tx).join(" · "),
+    entities: tx.refs.map((r) => ({
+      ...referenceLabel(ledger, r),
+      title: referenceText(r),
+      onOpen: () => {
+        c.open(entityLink(r.entity));
+      },
+    })),
+    ...(first && {
+      figure: {
+        text: top.amounts.map((x) => show.amount(x, top.account)).join(", "),
+        negative: show.negative(first, top.account),
+      },
+    }),
+    lines: pairLine(postings, lines) ?? cut,
+    ...(more > 0 && { more }),
+    onOpen: () => {
+      c.popup({ kind: "transaction", id: tx.id });
+    },
+  });
+}
+
+/**
+ * Two postings as one line, `Expenses:Food ← Assets:Cash`, when nothing else is on their lines:
+ * no breakdown, entities, price, state of their own or mark. Undefined otherwise.
+ */
+function pairLine(
+  postings: readonly Posting[],
+  lines: readonly CardLine[],
+): CardLine[] | undefined {
+  const pair = oneLine(postings);
+  const [first, second] = lines;
+  const [p] = postings;
+  if (!pair || !first || !second || !p) return undefined;
+  const plain = (l: CardLine): boolean =>
+    (l.chips ?? []).length === 0 &&
+    (l.entities ?? []).length === 0 &&
+    l.price === undefined &&
+    l.status === undefined &&
+    l.link === undefined;
+  if (!plain(first) || !plain(second)) return undefined;
+  return [
+    {
+      text: first.text,
+      ...(first.marker !== undefined && { marker: first.marker }),
+      pair: {
+        text: second.text,
+        ...(second.marker !== undefined && { marker: second.marker }),
+        // The arrow points at the positive posting, where the money went.
+        arrow: pair.to === p ? "←" : "→",
+      },
+    },
+  ];
+}
+
+/**
+ * The mark of what `s` is linked to: on an obligation, whether it is settled (the first one's,
+ * when several); else, linked by tags, "Linked records"; none when nothing links it. It opens the
+ * linked records, unless they are all within `current`, which is shown.
+ */
+export function subjectMark(
+  c: PageContext,
+  s: LinkedSubject,
+  current?: LinkedSubject,
+): { link?: LinkMark } {
+  if (!isLinked(s)) return {};
+  const [obligation] = s.obligations;
+  return {
+    link: {
+      ...(obligation !== undefined && {
+        settled: obligationSettled(c.ledger).get(obligation) ?? false,
+      }),
+      ...(!within(s, current) && {
+        onOpen: () => {
+          c.popup({ kind: "linked", subject: s });
+        },
+      }),
+    },
+  };
+}
+
+/** Whether all of `s` is in `current`. */
+function within(s: LinkedSubject, current: LinkedSubject | undefined): boolean {
+  return (
+    current !== undefined &&
+    s.obligations.every((x) => current.obligations.includes(x)) &&
+    s.anchors.every((x) => current.anchors.includes(x))
+  );
+}
+
+/**
+ * What a posting's account opens: on an obligation, its linked records, with those of the
+ * transaction `tx` when given, never its obligation account; else `other`. Undefined, so the
+ * account is no link, when they are within `current`, which is shown.
+ */
+export function accountOpener(
+  c: PageContext,
+  account: string,
+  other: () => void,
+  tx?: Transaction,
+): () => void;
+export function accountOpener(
+  c: PageContext,
+  account: string,
+  other: () => void,
+  tx: Transaction | undefined,
+  current: LinkedSubject | undefined,
+): (() => void) | undefined;
+export function accountOpener(
+  c: PageContext,
+  account: string,
+  other: () => void,
+  tx?: Transaction,
+  current?: LinkedSubject,
+): (() => void) | undefined {
+  const obligation = obligationOf(c.ledger, account);
+  if (obligation === undefined) return other;
+  const subject: LinkedSubject = {
+    obligations: [obligation],
+    anchors: tx ? (anchorsByTransaction(c.ledger).get(tx.id) ?? []) : [],
+  };
+  if (within(subject, current)) return undefined;
+  return () => {
+    c.popup({ kind: "linked", subject });
+  };
+}
+
+/** The card's primary tag, `^travel`, when it is one of the tags `marked`. */
+function primaryChip(tx: Transaction, marked: readonly string[]): { primaryTag?: string } {
+  return hasPrimaryTag(tx, marked) ? { primaryTag: `^${tx.primaryTag ?? ""}` } : {};
+}
+
+/** A transaction's description; one generated for a pad, which has none, is named as such. */
+export function transactionTitle(tx: Transaction): string {
+  return tx.description ?? (isPadTransaction(tx) ? t("assertion.generated") : "");
+}
+
+export interface AssertionCardOptions {
+  /** The conditions the asserted account's tab opens with. */
+  readonly filters?: Filters;
+  /** The running balance after the padding. */
+  readonly running?: Amount;
+}
+
+/**
+ * A Balance assertion as a card in a transaction's form: whether it holds, its kind, its entity,
+ * the asserted amount and what Core reported on it, then its postings as a transaction lists
+ * them: those its pad generated, else the asserted account alone. The card opens the asserted
+ * account's tab.
+ */
+export function assertionCard(
+  c: PageContext,
+  line: HTMLElement,
+  a: Assertion,
+  o: AssertionCardOptions = {},
+): void {
+  const { show, ledger } = c;
+  const { balance: b, padding } = a;
+  const failed = a.diagnostics.some((d) => d.severity !== "info");
+  const entity = b.entity;
+  const account = shownAccount(ledger, b.account);
+  card(line, {
+    kind: {
+      text: "balance",
+      cls: `hueke-kind-balance${failed ? " is-failed" : ""}`,
+      title: t(failed ? "assertion.failed" : "assertion.holds"),
+    },
+    title: t(b.mode === "pad" ? "assertion.pad" : "assertion.hard"),
+    cls: `hueke-assertion${failed ? " is-failed" : ""}`,
+    figure: {
+      text: show.amount(b.amount, b.account),
+      negative: show.negative(b.amount, b.account),
+    },
+    note: a.diagnostics.map((d) => d.message).join(" · "),
+    ...(entity !== undefined && {
+      entities: [
+        {
+          ...referenceLabel(ledger, { role: "person", entity }),
+          title: `@${entity}`,
+          onOpen: () => {
+            c.open(entityLink(entity));
+          },
+        },
+      ],
+    }),
+    chips: padding ? ["#system:balance"] : [],
+    lines: padding
+      ? postingOrder(ledger, padding.postings).map((p) => ({
+          text: shownAccount(ledger, p.account),
+          chips: p.breakdown.map((x) => x.name),
+          marker: accountType(ledger, p.account) ?? "none",
+          ...withPrice(p, show),
+          figure: {
+            text: show.amount(p.amount, p.account),
+            negative: show.negative(p.amount, p.account),
+          },
+        }))
+      : [{ text: account, marker: accountType(ledger, b.account) ?? "none" }],
+    ...(o.running && {
+      running: {
+        text: show.amount(o.running, b.account),
+        negative: show.negative(o.running, b.account),
+      },
+    }),
+    // On an obligation, its linked records, as a posting on it opens.
+    onOpen: accountOpener(
+      c,
+      b.account,
+      () => {
+        c.open(accountLink(account, o.filters));
+      },
+      padding,
+    ),
+  });
+}
+
+/**
+ * The breakdown names of a posting's transaction's other postings, each with that posting's
+ * account; a name on one account once.
+ */
+function borrowedNames(c: PageContext, r: PostingRow): { text: string; title: string }[] {
+  const seen = new Set<string>();
+  return postingOrder(c.ledger, r.transaction.postings)
+    .filter((p) => p.id !== r.posting.id)
+    .flatMap((p) => {
+      const title = shownAccount(c.ledger, p.account);
+      return p.breakdown.map((x) => ({ text: x.name, title }));
+    })
+    .filter((x) => {
+      const key = JSON.stringify([x.text, x.title]);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
+export interface PostingCardOptions {
+  /** The posting's account as a chip, such as one that opens it; none leaves the chip out. */
+  readonly account?: CardEntity;
+  /** The running balance after the posting. */
+  readonly running?: Amount;
+  /** Tags whose primary tag on the posting's transaction is shown as a chip. */
+  readonly marked?: readonly string[];
+  /** The linked records the timeline is, whose marks do not open them again. */
+  readonly current?: LinkedSubject;
+}
+
+/**
+ * A posting as a card: its transaction's description, the entities it names, its account as a
+ * chip, its breakdown's names, and its amount, with the running balance when there is one. A
+ * posting with no breakdown of its own, such as the cash side of a lunch, shows the names of its
+ * transaction's other postings, faint, each with its account as the tooltip.
+ */
+export function postingCard(
+  c: PageContext,
+  line: HTMLElement,
+  r: PostingRow,
+  o: PostingCardOptions,
+): void {
+  const { show } = c;
+  const account = r.posting.account;
+  const time = timeOf(r.date);
+  card(line, {
+    status: statusOf(r.transaction, r.posting),
+    ...(time !== undefined && { time }),
+    ...primaryChip(r.transaction, o.marked ?? []),
+    ...subjectMark(c, linkedSubject(c.ledger, r.transaction, [r.posting]), o.current),
+    title: transactionTitle(r.transaction),
+    note: postingCardNotes(r.transaction, r.posting).join(" · "),
+    ...withPrice(r.posting, c.show),
+    entities: postingReferences(r.transaction, r.posting).map((x) => ({
+      ...referenceLabel(c.ledger, x),
+      title: referenceText(x),
+      onOpen: () => {
+        c.open(entityLink(x.entity));
+      },
+    })),
+    accounts: o.account ? [o.account] : [],
+    chips: r.posting.breakdown.map((x) => x.name),
+    ...(r.posting.breakdown.length === 0 && {
+      borrowed: borrowedNames(c, r),
+    }),
+    lines: [],
+    figure: {
+      text: show.amount(r.posting.amount, account),
+      negative: show.negative(r.posting.amount, account),
+    },
+    ...(o.running && {
+      running: {
+        text: show.amount(o.running, account),
+        negative: show.negative(o.running, account),
+      },
+    }),
+    onOpen: () => {
+      c.popup({ kind: "transaction", id: r.transaction.id });
+    },
+  });
+}
+
+/**
+ * Transactions and postings on one timeline, newest days first, or oldest first with `asc`; within
+ * a day in their order. A card whose transaction has one of the tags `marked` as its primary tag
+ * shows it. On the linked records `current`, its marks do not open them again; `running` gives
+ * the balance after a posting shown alone, such as on an obligation.
+ */
+export function feedTimeline(
+  c: PageContext,
+  el: HTMLElement,
+  items: readonly FeedItem[],
+  openAccount: (account: string) => void,
+  lazy: LazyDays,
+  order: Order = "desc",
+  o: {
+    readonly marked?: readonly string[];
+    readonly current?: LinkedSubject;
+    readonly running?: ReadonlyMap<Posting, Amount>;
+  } = {},
+): void {
+  const marked = o.marked ?? [];
+  const { current } = o;
+  const line = timeline(el);
+  lazyDays(
+    line,
+    order === "desc" ? newestFirst(byDate(items)) : byDate(items),
+    (day) => {
+      dayMarker(line, day.date);
+      for (const x of day.items)
+        if (x.kind === "transaction") transactionCard(c, line, x.transaction, marked, current);
+        else {
+          const running = o.running?.get(x.row.posting);
+          const open = accountOpener(
+            c,
+            x.row.posting.account,
+            () => {
+              openAccount(shownAccount(c.ledger, x.row.posting.account));
+            },
+            x.row.transaction,
+            current,
+          );
+          postingCard(c, line, x.row, {
+            marked,
+            ...(current && { current }),
+            ...(running && { running }),
+            account: {
+              text: shownAccount(c.ledger, x.row.posting.account),
+              ...(open && { onOpen: open }),
+            },
+          });
+        }
+    },
+    lazy,
+  );
+}
+
+/** How many transactions and postings a feed has. */
+export function feedCounts(items: readonly FeedItem[]): {
+  readonly transactions: number;
+  readonly postings: number;
+} {
+  const transactions = items.filter((x) => x.kind === "transaction").length;
+  return { transactions, postings: items.length - transactions };
+}
+
+/** The class of a planned or cancelled transaction's card and calendar entry. */
+export function occurrenceClass(tx: Transaction): string {
+  return tx.occurrence === "occurred" ? "" : `hueke-${tx.occurrence}`;
+}

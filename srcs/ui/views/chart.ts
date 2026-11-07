@@ -1,0 +1,714 @@
+// Charts in SVG, without a chart library: a grouped bar chart, bars and lines together, a
+// calendar heatmap of days, and a donut of shares. Values are converted to numbers only to draw,
+// and for a donut's percentages; the text shown, such as a tooltip, is what the caller wrote with
+// its presenter, and a heatmap's levels are the caller's.
+//
+// Bars, points and weeks keep a fixed width, so many make the chart longer, not thinner: it
+// scrolls sideways, by dragging with the mouse or by swiping. A chart narrower than its box sits
+// at the right, where the latest periods are. A group can carry a marker, a line before it with a
+// label, such as the start of a year.
+
+import type { Weekday } from "@hueke/hueke";
+import { monthName, t } from "../../i18n";
+import { addDays, weekdayOf, weekdays } from "../../ledger/calendar";
+import { axisTicks, type Bucket } from "../../ledger/dashboard";
+import { activatable, createDiv, createSpan } from "../dom";
+
+const SVG = "http://www.w3.org/2000/svg";
+
+export interface BarSeries {
+  readonly name: string;
+  readonly cls: string; // sets the bar or line color in styles.css
+}
+
+export interface BarGroup {
+  readonly label: string;
+  readonly values: readonly (string | undefined)[]; // one per series, as decimal strings
+  readonly titles: readonly string[]; // tooltips, one per series
+  /** A line before the group, labelled, such as "2026" where a year starts. */
+  readonly marker?: string;
+}
+
+export interface ChartOptions {
+  /** The group shown as chosen, and scrolled into view. */
+  readonly chosen?: number;
+  /** The group scrolled to the right edge at first, such as the current period. */
+  readonly end?: number;
+  /** Makes the groups clickable. */
+  readonly onChoose?: (index: number) => void;
+}
+
+const HEIGHT = 150; // bars
+const TOP = 16; // marker labels
+const LABEL = 18; // group labels
+const BAR = 12;
+const GAP = 12;
+/** The width a line chart gives each group. */
+const POINT = 24;
+const RADIUS = 2.5;
+/** With two scales, the most of the chart's height that the zero leaves below it. */
+const MOST_BELOW = 0.9;
+/** How far the mouse moves before a press becomes a drag rather than a click, in pixels. */
+const DRAG = 4;
+
+/** What a chart draws its groups' values with, in the frame `scrollingChart` sets up. */
+interface Plot {
+  readonly numbers: readonly (readonly (number | undefined)[])[];
+  /** The left edge of a group's bars or point. */
+  x0(i: number): number;
+  /** The height of a value of series `j`, on that series' scale. */
+  y(n: number, j: number): number;
+  /** The width of a group's bars or point, without the gap after it. */
+  readonly inner: number;
+  add(tag: string, attrs: Readonly<Record<string, string | number>>, title?: string): SVGElement;
+}
+
+/** A grouped bar chart: one bar per series in each group. */
+export function barChart(
+  el: HTMLElement,
+  series: readonly BarSeries[],
+  groups: readonly BarGroup[],
+  options: ChartOptions = {},
+): void {
+  const all = series.map((_, j) => j);
+  scrollingChart(el, series, groups, options, series.length * BAR, [], (plot) => {
+    drawBars(plot, series, groups, all);
+  });
+}
+
+/**
+ * Bars and lines over the same groups, each on a scale of its own, their zeros on one axis: the
+ * bars' series first in each group's values, then the lines'.
+ */
+export function comboChart(
+  el: HTMLElement,
+  bars: readonly BarSeries[],
+  lines: readonly BarSeries[],
+  groups: readonly BarGroup[],
+  options: ChartOptions = {},
+): void {
+  const series = [...bars, ...lines];
+  const barIndices = bars.map((_, j) => j);
+  const lineIndices = lines.map((_, j) => bars.length + j);
+  const scales = series.map((_, j) => (j < bars.length ? 0 : 1));
+  scrollingChart(
+    el,
+    series,
+    groups,
+    options,
+    Math.max(bars.length * BAR, POINT - GAP),
+    scales,
+    (plot) => {
+      drawBars(plot, series, groups, barIndices);
+      drawLines(plot, series, groups, lineIndices);
+    },
+  );
+}
+
+/** The bars of the series `indices`, side by side in each group. */
+function drawBars(
+  plot: Plot,
+  series: readonly BarSeries[],
+  groups: readonly BarGroup[],
+  indices: readonly number[],
+): void {
+  plot.numbers.forEach((values, i) => {
+    indices.forEach((j, k) => {
+      const n = values[j] ?? 0;
+      const zero = plot.y(0, j);
+      const y = plot.y(n, j);
+      const h = Math.abs(zero - y);
+      plot.add(
+        "rect",
+        {
+          x: plot.x0(i) + k * BAR,
+          y: Math.min(y, zero),
+          width: BAR - 2,
+          height: Math.max(h, n === 0 ? 0 : 1),
+          class: series[j]?.cls ?? "",
+        },
+        groups[i]?.titles[j] ?? "",
+      );
+    });
+  });
+}
+
+/** A line through the groups for each of the series `indices`, centered in each group. */
+function drawLines(
+  plot: Plot,
+  series: readonly BarSeries[],
+  groups: readonly BarGroup[],
+  indices: readonly number[],
+): void {
+  const x = (i: number): number => plot.x0(i) + plot.inner / 2;
+  for (const j of indices) {
+    const s = series[j];
+    if (!s) continue;
+    let d = "";
+    let open = false;
+    plot.numbers.forEach((values, i) => {
+      const n = values[j];
+      if (n === undefined) {
+        open = false;
+        return;
+      }
+      d += `${open ? "L" : "M"}${String(x(i))} ${String(plot.y(n, j))}`;
+      open = true;
+    });
+    if (d !== "") plot.add("path", { d, class: `hueke-chart-line ${s.cls}` });
+    plot.numbers.forEach((values, i) => {
+      const n = values[j];
+      if (n === undefined) return;
+      plot.add(
+        "circle",
+        { cx: x(i), cy: plot.y(n, j), r: RADIUS, class: `hueke-chart-point ${s.cls}` },
+        groups[i]?.titles[j] ?? "",
+      );
+    });
+  }
+}
+
+/**
+ * The frame of a bar or line chart: the legend, the axis at zero, the group labels and markers,
+ * the chosen group, the targets that choose a group, and scrolling sideways. `inner` is the width
+ * of one group without its gap; `scales` gives each series its scale, 0 when left out; `draw`
+ * adds the bars or lines. Each scale spans its own values, stretched so every zero is at the
+ * same height, on the one axis.
+ */
+function scrollingChart(
+  el: HTMLElement,
+  series: readonly BarSeries[],
+  groups: readonly BarGroup[],
+  options: ChartOptions,
+  inner: number,
+  scales: readonly number[],
+  draw: (plot: Plot) => void,
+): void {
+  const numbers = groups.map((g) =>
+    series.map((_, j) => {
+      const v = g.values[j];
+      return v === undefined ? undefined : toNumber(v);
+    }),
+  );
+  const scaleOf = (j: number): number => scales[j] ?? 0;
+  const ranges = [...new Set(series.map((_, j) => scaleOf(j)))].map((scale) => {
+    const all = numbers.flatMap((values) =>
+      values.filter((n, j): n is number => n !== undefined && scaleOf(j) === scale),
+    );
+    return { scale, max: Math.max(0, ...all), min: Math.min(0, ...all) };
+  });
+  // The share of the height below zero, the same on every scale so the zeros meet; never all of
+  // it, so a scale with values above zero still has room for them.
+  // One scale keeps its own zero, at the top when every value is below it.
+  const own = Math.max(
+    0,
+    ...ranges.map((r) => (r.max - r.min === 0 ? 0 : -r.min / (r.max - r.min))),
+  );
+  const below = ranges.length > 1 ? Math.min(MOST_BELOW, own) : own;
+  const frames = new Map(
+    ranges.map((r) => {
+      // A scale with nothing but zeros still puts its zero at `below`.
+      if (r.max === r.min) return [r.scale, { max: 1 - below, span: 1 }] as const;
+      if (below >= 1) return [r.scale, { max: r.max, span: r.max - r.min }] as const;
+      // Stretch the side that is short, so zero sits at `below` of the height.
+      const max = below > 0 ? Math.max(r.max, (-r.min * (1 - below)) / below) : r.max;
+      const min = Math.min(r.min, (-max * below) / (1 - below));
+      return [r.scale, { max, span: max - min || 1 }] as const;
+    }),
+  );
+  const step = inner + GAP;
+  const width = groups.length * step + GAP;
+  const height = TOP + HEIGHT + LABEL;
+
+  const wrap = createDiv(el, { cls: "hueke-chart" });
+  const legend = createDiv(wrap, { cls: "hueke-chart-legend" });
+  for (const s of series) {
+    const item = createSpan(legend, { cls: "hueke-chart-key" });
+    createSpan(item, { cls: `hueke-chart-swatch ${s.cls}` });
+    item.append(s.name);
+  }
+  const scroll = createDiv(wrap, { cls: "hueke-chart-scroll" });
+  const doc = el.ownerDocument;
+  const svg = doc.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", `0 0 ${String(width)} ${String(height)}`);
+  svg.setAttribute("width", String(width));
+  svg.setAttribute("height", String(height));
+  svg.setAttribute("class", "hueke-chart-svg");
+  const add = (
+    tag: string,
+    attrs: Readonly<Record<string, string | number>>,
+    tooltip?: string,
+  ): SVGElement => {
+    const e = doc.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+    if (tooltip !== undefined) {
+      const title = doc.createElementNS(SVG, "title");
+      title.textContent = tooltip;
+      e.appendChild(title);
+    }
+    svg.appendChild(e);
+    return e;
+  };
+
+  const x0 = (i: number): number => GAP + i * step;
+  const y = (n: number, j = 0): number => {
+    const f = frames.get(scaleOf(j)) ?? { max: 0, span: 1 };
+    return TOP + ((f.max - n) / f.span) * HEIGHT;
+  };
+  if (options.chosen !== undefined && groups[options.chosen])
+    add("rect", {
+      x: x0(options.chosen) - GAP / 2,
+      y: TOP,
+      width: step,
+      height: HEIGHT + LABEL,
+      rx: 3,
+      class: "hueke-chart-chosen",
+    });
+  add("line", { x1: 0, x2: width, y1: y(0), y2: y(0), class: "hueke-chart-axis" });
+  groups.forEach((g, i) => {
+    if (g.marker === undefined) return;
+    const x = x0(i) - GAP / 2;
+    add("line", { x1: x, x2: x, y1: TOP - 2, y2: TOP + HEIGHT, class: "hueke-chart-marker" });
+    add("text", { x: x + 3, y: TOP - 5, class: "hueke-chart-marker-label" }).textContent = g.marker;
+  });
+  draw({ numbers, x0, y, inner, add });
+  groups.forEach((g, i) => {
+    add("text", {
+      x: x0(i) + inner / 2,
+      y: height - 4,
+      "text-anchor": "middle",
+      class: "hueke-chart-label",
+    }).textContent = g.label;
+    if (!options.onChoose) return;
+    // A transparent target over the whole group, easier to hit than a bar or a point.
+    const hit = add(
+      "rect",
+      { x: x0(i) - GAP / 2, y: 0, width: step, height, class: "hueke-chart-hit" },
+      [g.label, ...g.titles].join("\n"),
+    );
+    hit.setAttribute("tabindex", "0");
+    hit.setAttribute("role", "button");
+    hit.setAttribute("aria-label", [g.label, ...g.titles].join(", "));
+    hit.addEventListener("click", () => {
+      if (!dragged()) options.onChoose?.(i);
+    });
+    hit.addEventListener("keydown", (e) => {
+      if (!(e instanceof KeyboardEvent) || (e.key !== "Enter" && e.key !== " ")) return;
+      e.preventDefault();
+      options.onChoose?.(i);
+    });
+  });
+  scroll.appendChild(svg);
+  const dragged = dragToScroll(scroll);
+
+  // Start with the `end` group at the right edge, or the latest; when that leaves the chosen
+  // group out of view, the chosen group in the middle instead.
+  const view = scroll.clientWidth;
+  let target = options.end !== undefined ? x0(options.end) + step - GAP / 2 - view : width;
+  const { chosen } = options;
+  if (chosen !== undefined) {
+    const left = Math.max(0, Math.min(target, width - view));
+    if (x0(chosen) - GAP / 2 < left || x0(chosen) + step - GAP / 2 > left + view)
+      target = x0(chosen) + step / 2 - view / 2;
+  }
+  scroll.scrollLeft = Math.max(0, target);
+}
+
+/**
+ * Makes dragging with the mouse scroll `scroll` sideways; touch screens scroll natively. Returns
+ * whether the last press was a drag, so a click that ends one does not choose.
+ */
+function dragToScroll(scroll: HTMLElement): () => boolean {
+  const doc = scroll.ownerDocument;
+  let dragged = false;
+  scroll.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    const start = e.clientX;
+    const left = scroll.scrollLeft;
+    dragged = false;
+    // The scroll follows the pointer once a frame, however often the mouse reports.
+    let to = left;
+    let frame = 0;
+    const view = doc.defaultView;
+    const move = (m: PointerEvent): void => {
+      const dx = m.clientX - start;
+      if (!dragged && Math.abs(dx) > DRAG) {
+        dragged = true;
+        scroll.classList.add("is-dragging");
+      }
+      if (!dragged) return;
+      to = left - dx;
+      if (frame === 0 && view)
+        frame = view.requestAnimationFrame(() => {
+          frame = 0;
+          scroll.scrollLeft = to;
+        });
+    };
+    const up = (): void => {
+      if (frame !== 0) view?.cancelAnimationFrame(frame);
+      if (dragged) scroll.scrollLeft = to;
+      scroll.classList.remove("is-dragging");
+      doc.removeEventListener("pointermove", move);
+      doc.removeEventListener("pointerup", up);
+    };
+    doc.addEventListener("pointermove", move);
+    doc.addEventListener("pointerup", up);
+  });
+  return () => dragged;
+}
+
+/** One day of a heatmap with something on it. */
+export interface HeatDay {
+  /** Which side of zero, and how far as one of four steps; left out for a day at zero. */
+  readonly level?: { readonly side: "positive" | "negative"; readonly step: 1 | 2 | 3 | 4 };
+  /** The tooltip. */
+  readonly title: string;
+}
+
+export interface HeatmapOptions {
+  /** Blue and orange, which every kind of color vision tells apart, instead of green and red. */
+  readonly colorBlind: boolean;
+  /** The first and last local dates covered. */
+  readonly first: string;
+  readonly last: string;
+  readonly weekStart: Weekday;
+  /** The days with something on them, by local date; the others are blank. */
+  readonly days: ReadonlyMap<string, HeatDay>;
+  /** The chart's name, for its legend and for screen readers. */
+  readonly name: string;
+  /** Runs for a day with something on it, when it is clicked. */
+  readonly onChoose?: (date: string) => void;
+}
+
+const CELL = 12;
+const CELL_GAP = 2;
+const WEEKDAY_WIDTH = 28;
+const LABEL_ROOM = 24;
+/** How far a heatmap's tooltip stands from the pointer, in pixels. */
+const TIP_OFFSET = 12;
+
+/**
+ * A calendar heatmap: one column per week, one row per weekday from `weekStart`, each day a
+ * square colored by its level, green above zero and red below (blue and orange for color-blind
+ * readers), four steps each; days with nothing on them, and days at zero, are neutral. The
+ * weekdays stay at the left while the weeks scroll sideways, the latest at the right edge at
+ * first. A month's name stands over the week it
+ * starts in; a year's start has a dashed line and the year instead.
+ */
+export function heatmap(el: HTMLElement, o: HeatmapOptions): void {
+  const order = weekdays(o.weekStart);
+  const start = addDays(o.first, -order.indexOf(weekdayOf(o.first)));
+  const weeks = Math.floor(dayCount(start, o.last) / 7) + 1;
+  const step = CELL + CELL_GAP;
+  // Room after the newest week for a month's name over it, which runs past its column.
+  const width = weeks * step + CELL_GAP + LABEL_ROOM;
+  const height = TOP + 7 * step;
+
+  const wrap = createDiv(el, {
+    cls: `hueke-chart hueke-heatmap${o.colorBlind ? " is-color-blind" : ""}`,
+  });
+  const legend = createDiv(wrap, { cls: "hueke-chart-legend" });
+  createSpan(legend, { cls: "hueke-chart-key", text: o.name });
+  const scale = createSpan(legend, { cls: "hueke-chart-key hueke-heat-scale" });
+  scale.append("−");
+  for (const s of [4, 3, 2, 1])
+    createSpan(scale, { cls: `hueke-heat-key hueke-heat-negative-${String(s)}` });
+  createSpan(scale, { cls: "hueke-heat-key hueke-heat-zero" });
+  for (const s of [1, 2, 3, 4])
+    createSpan(scale, { cls: `hueke-heat-key hueke-heat-positive-${String(s)}` });
+  scale.append("+");
+
+  const body = createDiv(wrap, { cls: "hueke-heat-body" });
+  // The weekdays, at the left of the rows, outside what scrolls: every other one, from the second.
+  const names = createDiv(body, { cls: "hueke-heat-weekdays" });
+  names.style.paddingTop = `${String(TOP + CELL_GAP)}px`;
+  order.forEach((w, r) => {
+    const name = createDiv(names, {
+      cls: "hueke-heat-weekday",
+      text: r % 2 === 1 ? t(`weekday.${w}`) : "",
+    });
+    name.style.height = `${String(step)}px`;
+    name.style.width = `${String(WEEKDAY_WIDTH)}px`;
+  });
+  const scroll = createDiv(body, { cls: "hueke-chart-scroll" });
+  const doc = el.ownerDocument;
+  const svg = doc.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", `0 0 ${String(width)} ${String(height)}`);
+  svg.setAttribute("width", String(width));
+  svg.setAttribute("height", String(height));
+  svg.setAttribute("class", "hueke-chart-svg");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", o.name);
+  const add = (tag: string, attrs: Readonly<Record<string, string | number>>): SVGElement => {
+    const e = doc.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+    svg.appendChild(e);
+    return e;
+  };
+  const dragged = dragToScroll(scroll);
+
+  // The day of each week and weekday, when it is in range.
+  const dateAt = (w: number, r: number): string | undefined => {
+    if (w < 0 || w >= weeks || r < 0 || r >= 7) return undefined;
+    const date = addDays(start, w * 7 + r);
+    return date < o.first || date > o.last ? undefined : date;
+  };
+  // The cells of one color are one path, so a few thousand days are a few elements: each cell a
+  // square inset by a pixel, stroked in its own color with round joins for its rounded corners.
+  const cells = new Map<string, string[]>();
+  for (let w = 0; w < weeks; w++) {
+    const x = CELL_GAP + w * step;
+    // The week a month starts in names it; January's gives the year, with a line before it.
+    const first = order
+      .map((_, r) => dateAt(w, r))
+      .find((d) => d !== undefined && d.endsWith("-01"));
+    if (first !== undefined) {
+      const month = Number(first.slice(5, 7));
+      if (month === 1) {
+        add("line", {
+          x1: x - CELL_GAP / 2,
+          x2: x - CELL_GAP / 2,
+          y1: 2,
+          y2: height,
+          class: "hueke-chart-marker",
+        });
+        add("text", { x: x + 1, y: TOP - 5, class: "hueke-chart-marker-label" }).textContent =
+          first.slice(0, 4);
+      } else {
+        add("text", { x, y: TOP - 5, class: "hueke-chart-label" }).textContent = monthName(month);
+      }
+    }
+    for (let r = 0; r < 7; r++) {
+      const date = dateAt(w, r);
+      if (date === undefined) continue;
+      const day = o.days.get(date);
+      const level = day?.level;
+      const cls = level
+        ? `hueke-heat-${level.side}-${String(level.step)}`
+        : day
+          ? "hueke-heat-zero"
+          : "hueke-heat-blank";
+      const y = TOP + CELL_GAP + r * step;
+      const inner = CELL - 2;
+      const list = cells.get(cls) ?? [];
+      list.push(
+        `M${String(x + 1)} ${String(y + 1)}h${String(inner)}v${String(inner)}h-${String(inner)}z`,
+      );
+      cells.set(cls, list);
+    }
+  }
+  for (const [cls, list] of cells)
+    add("path", { d: list.join(""), class: `hueke-heat-cells ${cls}` });
+
+  // One pointer listener for the whole chart: it finds the day under the pointer, outlines it and
+  // shows its tooltip; a click on a day with something on it chooses it.
+  const outline = add("rect", {
+    width: CELL,
+    height: CELL,
+    rx: 2,
+    class: "hueke-heat-outline",
+    visibility: "hidden",
+  });
+  const tip = createDiv(wrap, { cls: "hueke-heat-tip" });
+  tip.hidden = true;
+  const dayAt = (e: MouseEvent): string | undefined => {
+    const box = svg.getBoundingClientRect();
+    return dateAt(
+      Math.floor((e.clientX - box.left - CELL_GAP / 2) / step),
+      Math.floor((e.clientY - box.top - TOP - CELL_GAP / 2) / step),
+    );
+  };
+  const hide = (): void => {
+    outline.setAttribute("visibility", "hidden");
+    tip.hidden = true;
+    svg.style.cursor = "";
+  };
+  let pending: PointerEvent | undefined;
+  const hover = (): void => {
+    const e = pending;
+    pending = undefined;
+    if (!e) return;
+    const date = dayAt(e);
+    if (date === undefined) {
+      hide();
+      return;
+    }
+    const w = Math.floor(dayCount(start, date) / 7);
+    const r = dayCount(start, date) % 7;
+    outline.setAttribute("x", String(CELL_GAP + w * step));
+    outline.setAttribute("y", String(TOP + CELL_GAP + r * step));
+    outline.setAttribute("visibility", "visible");
+    const day = o.days.get(date);
+    svg.style.cursor = day && o.onChoose ? "pointer" : "";
+    tip.textContent = day?.title ?? date;
+    tip.hidden = false;
+    // Beside the pointer, on its left when it would run past the chart's right edge.
+    const box = wrap.getBoundingClientRect();
+    const right = e.clientX - box.left + TIP_OFFSET;
+    const left =
+      right + tip.offsetWidth > box.width ? right - 2 * TIP_OFFSET - tip.offsetWidth : right;
+    tip.style.left = `${String(Math.max(0, left))}px`;
+    tip.style.top = `${String(e.clientY - box.top + TIP_OFFSET)}px`;
+  };
+  svg.addEventListener("pointermove", (e) => {
+    // Only a mouse hovers; while a button is down, the press may be a drag.
+    if (e.pointerType !== "mouse" || e.buttons !== 0) {
+      pending = undefined;
+      hide();
+      return;
+    }
+    const view = doc.defaultView;
+    if (!view) return;
+    if (pending === undefined) view.requestAnimationFrame(hover);
+    pending = e;
+  });
+  svg.addEventListener("pointerleave", () => {
+    pending = undefined;
+    hide();
+  });
+  const choose = o.onChoose;
+  if (choose)
+    svg.addEventListener("click", (e) => {
+      const date = dayAt(e);
+      if (date !== undefined && o.days.has(date) && !dragged()) choose(date);
+    });
+  scroll.appendChild(svg);
+  // The latest week at the right edge.
+  scroll.scrollLeft = width;
+}
+
+/** How many days `last` is after `first`, both local dates. */
+function dayCount(first: string, last: string): number {
+  return Math.round(
+    (Date.parse(`${last}T00:00:00Z`) - Date.parse(`${first}T00:00:00Z`)) / 86_400_000,
+  );
+}
+
+/** The label and marker of each period on a chart's axis, from Core's period labels. */
+export function periodAxis(
+  bucket: Bucket,
+  labels: readonly string[],
+): { readonly label: string; readonly marker?: string }[] {
+  return axisTicks(bucket, labels).map((tick, i) => {
+    const marker = tick.marker && markerText(tick.marker);
+    return { label: tick.short || (labels[i] ?? ""), ...(marker !== undefined && { marker }) };
+  });
+}
+
+/** The text of a chart marker: a year, a month, or both where a year starts on a day chart. */
+function markerText(marker: { readonly year?: string; readonly month?: string }): string {
+  const { year, month } = marker;
+  if (month === undefined) return year ?? "";
+  const name = monthName(Number(month));
+  return year === undefined ? name : `${year} ${name}`;
+}
+
+export interface Slice {
+  readonly name: string;
+  /** The size of the share, as a decimal string; only shares above zero are drawn. */
+  readonly value: string;
+  /** The amount as shown, for the legend and the tooltip. */
+  readonly text: string;
+  readonly negative: boolean;
+  /** The class that sets the color, such as "hueke-slice-0". */
+  readonly cls: string;
+  readonly onOpen?: () => void;
+}
+
+const DONUT = 140; // diameter
+const RING = 22; // ring width
+const SLICE_GAP = 2; // surface gap between slices, along the ring
+
+/**
+ * A donut of shares with a figure in the hole, and a legend with each share's amount and
+ * percentage. Shares at or below zero have no slice; the legend still lists them.
+ */
+export function donutChart(
+  el: HTMLElement,
+  slices: readonly Slice[],
+  center: { readonly label: string; readonly text: string },
+): void {
+  const numbers = slices.map((s) => Math.max(0, toNumber(s.value)));
+  const total = numbers.reduce((a, b) => a + b, 0);
+  const wrap = createDiv(el, { cls: "hueke-donut" });
+  const figure = createDiv(wrap, { cls: "hueke-donut-figure" });
+  const doc = el.ownerDocument;
+  const svg = doc.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", `0 0 ${String(DONUT)} ${String(DONUT)}`);
+  svg.setAttribute("width", String(DONUT));
+  svg.setAttribute("height", String(DONUT));
+  svg.setAttribute("class", "hueke-donut-svg");
+  const r = (DONUT - RING) / 2;
+  const length = 2 * Math.PI * r;
+  const ring = (cls: string, dash?: string, offset?: number): SVGElement => {
+    const c = doc.createElementNS(SVG, "circle");
+    c.setAttribute("cx", String(DONUT / 2));
+    c.setAttribute("cy", String(DONUT / 2));
+    c.setAttribute("r", String(r));
+    c.setAttribute("stroke-width", String(RING));
+    c.setAttribute("class", cls);
+    if (dash !== undefined) c.setAttribute("stroke-dasharray", dash);
+    if (offset !== undefined) c.setAttribute("stroke-dashoffset", String(offset));
+    svg.appendChild(c);
+    return c;
+  };
+  ring("hueke-donut-track");
+  // Slices clockwise from the top; each leaves a small gap after it when there are several.
+  const drawn = numbers.filter((n) => n > 0).length;
+  let start = 0;
+  slices.forEach((s, i) => {
+    const n = numbers[i] ?? 0;
+    if (n <= 0 || total <= 0) return;
+    const arc = (n / total) * length;
+    const visible = drawn > 1 ? Math.max(arc - SLICE_GAP, 0.5) : arc;
+    const slice = ring(
+      `hueke-donut-slice ${s.cls}`,
+      `${String(visible)} ${String(length - visible)}`,
+      -start,
+    );
+    const title = doc.createElementNS(SVG, "title");
+    title.textContent = `${s.name} ${s.text} (${percent(n, total)})`;
+    slice.appendChild(title);
+    start += arc;
+  });
+  figure.appendChild(svg);
+  const hole = createDiv(figure, { cls: "hueke-donut-hole" });
+  createDiv(hole, { cls: "hueke-sub", text: center.label });
+  createDiv(hole, { cls: "hueke-donut-total", text: center.text });
+
+  const legend = createDiv(wrap, { cls: "hueke-donut-legend" });
+  slices.forEach((s, i) => {
+    const row = createDiv(legend, { cls: "hueke-donut-row" });
+    createSpan(row, { cls: `hueke-chart-swatch ${s.cls}` });
+    const name = createSpan(row, { cls: "hueke-donut-name", text: s.name });
+    const open = s.onOpen;
+    if (open) onActivate(name, open);
+    createSpan(row, {
+      cls: `hueke-amount${s.negative ? " hueke-negative" : ""}`,
+      text: s.text,
+    });
+    const n = numbers[i] ?? 0;
+    createSpan(row, {
+      cls: "hueke-donut-percent",
+      text: n > 0 && total > 0 ? percent(n, total) : "—",
+    });
+  });
+}
+
+/** Makes an element act as a button, styled as a link. */
+function onActivate(e: HTMLElement, run: () => void): void {
+  e.classList.add("hueke-link");
+  activatable(e, run, "button");
+}
+
+/** A share as a whole percentage, or with one decimal below 1%. */
+function percent(n: number, total: number): string {
+  const p = (n / total) * 100;
+  return `${p < 1 ? p.toFixed(1) : Math.round(p).toString()}%`;
+}
+
+/** A decimal ("-12.5") or fraction ("1000/3") as a number, for drawing only. */
+function toNumber(value: string): number {
+  const [n = "0", d] = value.split("/");
+  return d === undefined ? Number(n) : Number(n) / Number(d);
+}

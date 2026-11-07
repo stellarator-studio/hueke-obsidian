@@ -1,0 +1,118 @@
+// What the views need from the platform they run on: the ledgers, the settings, and ways to open
+// things the views do not draw themselves, such as a ledger file at a line or another view.
+
+import { NO_FILTERS, type Filters } from "../ledger/filters";
+import type { Place } from "../ledger/place";
+import type { LedgerSettings } from "./settings";
+import type { LedgerStore } from "../ledger/store";
+
+/** The tabs of the ledger page. */
+export type PageTabName =
+  | "calendar"
+  | "flow"
+  | "balances"
+  | "obligations"
+  | "reports"
+  | "account"
+  | "query"
+  | "diagnostics";
+
+/** What the account tab shows: the account's postings, or its reconciliation. */
+export type AccountMode = "postings" | "reconcile";
+
+/**
+ * A place on the ledger page: a tab, with what it shows. Views link to the page with it, and the
+ * page moves within itself with it.
+ */
+export type PageLink =
+  /** A tab as it was left. */
+  | { readonly tab: PageTabName }
+  /** The account tab in a mode, as that mode was left. */
+  | { readonly tab: "account"; readonly mode: AccountMode }
+  /** The account tab on one account, with these conditions, in the postings mode. */
+  | { readonly tab: "account"; readonly account: string; readonly filters: Filters }
+  /** The query tab with these conditions. */
+  | { readonly tab: "query"; readonly filters: Filters };
+
+/**
+ * The account tab on one account, with the other conditions given; none without them. What the
+ * account tab does not offer, such as a breakdown name, is dropped there.
+ */
+export function accountLink(account: string, filters: Filters = NO_FILTERS): PageLink {
+  return { tab: "account", account, filters };
+}
+
+/** The query tab on what names one entity. */
+export function entityLink(entity: string): PageLink {
+  return { tab: "query", filters: { ...NO_FILTERS, who: entity } };
+}
+
+/** The query tab on what carries one tag, written in full, `<scope>:<anchor>`. */
+export function tagLink(tag: string): PageLink {
+  return { tab: "query", filters: { ...NO_FILTERS, tag } };
+}
+
+/** The query tab on the breakdown lines with one name. */
+export function breakdownLink(name: string): PageLink {
+  return { tab: "query", filters: { ...NO_FILTERS, breakdown: name } };
+}
+
+export interface Host {
+  readonly store: LedgerStore;
+  settings(): LedgerSettings;
+  /** Saves a settings change; `reload` when it changes which ledgers there are or how they load. */
+  update(change: Partial<LedgerSettings>, reload: boolean): Promise<void>;
+  /** The ledger of the file the user is working on, if the platform knows one. */
+  activeRoot(): string | undefined;
+  /** The ledger the ledger page shows, if one is open. */
+  pageRoot(): string | undefined;
+  /** Shows a ledger file at a place. */
+  reveal(place: Place): void;
+  /** Opens the ledger page of a ledger at a tab, as a step of its history. */
+  openPage(root: string, link: PageLink): void;
+  /** Shows the catalog, such as in a sidebar or, on a phone, its drawer. */
+  openCatalog(): void;
+  /** Opens the platform's settings of Hueke. */
+  openSettings(): void;
+  /** Shows a menu of entries under an element, in the platform's own style. */
+  showMenu(entries: readonly MenuItem[], at: HTMLElement): void;
+  /**
+   * Shows a dialog over everything, the rest dimmed, such as a transaction's details. One opened
+   * from another shows above it. It is not a step of navigation. Returns what closes it.
+   */
+  openDialog(dialog: Dialog): () => void;
+}
+
+/** What a dialog shows: a title, and a body the views draw. */
+export interface Dialog {
+  readonly title: string;
+  /** Draws the body, given the element the platform made for it. */
+  draw(el: HTMLElement): void;
+  /** Called once it is closed, by the user or by the function `openDialog` returned. */
+  onClose(): void;
+}
+
+/**
+ * A part of the path before a view's title, such as the page whose tab the title names; one with
+ * `onClick` is a link, with `title` as its tooltip.
+ */
+export interface TitlePart {
+  readonly text: string;
+  readonly title?: string;
+  readonly onClick?: () => void;
+}
+
+/** An entry of a view's own menu, such as the tabs of the ledger page. */
+export interface MenuItem {
+  readonly title: string;
+  /** Supplementary text after the title, drawn smaller and fainter, such as a ledger's size. */
+  readonly note?: string;
+  readonly icon: string;
+  readonly checked: boolean;
+  readonly onClick: () => void;
+  /**
+   * The group the entry is in, a name of the panel's own. Entries of a group follow each other;
+   * a platform sets each group apart from the one before, such as with a separator.
+   */
+  readonly group?: string;
+}

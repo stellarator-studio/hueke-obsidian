@@ -1,0 +1,169 @@
+/* Details: a transaction's dialog, an entity's or an obligation's facts, breakdown tables, a source link. */
+
+.hueke-note,
+.hueke-sub {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.hueke-note {
+  margin-top: var(--size-4-2);
+}
+
+/* A transaction's dialog: each posting a framed card, cards apart without rules between them. */
+.hueke-posting {
+  padding: var(--size-4-2) var(--size-4-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.hueke-posting + .hueke-posting {
+  margin-top: var(--size-4-3);
+}
+
+.hueke-posting-facts {
+  margin: var(--size-4-2) 0 0;
+}
+
+.hueke-breakdown-title {
+  margin-top: var(--size-4-2);
+}
+
+.hueke-breakdown td,
+.hueke-breakdown th {
+  padding-top: var(--size-2-1);
+  padding-bottom: var(--size-2-1);
+}
+
+.hueke-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+}
+
+.hueke-detail-head h3 {
+  margin: 0;
+}
+
+/* A transaction's source: one link, path and icon, that opens the ledger file there. */
+.hueke-source {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.hueke-source-text {
+  overflow-wrap: anywhere;
+}
+
+.hueke-source-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.hueke-source-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.hueke-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--size-2-2) var(--size-4-4);
+  margin: var(--size-4-4) 0;
+  font-size: var(--font-ui-small);
+}
+
+.hueke-facts dt {
+  color: var(--text-muted);
+}
+
+.hueke-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+  white-space: pre-wrap;
+}
+
+.hueke-postings {
+  display: flex;
+  flex-direction: column;
+}
+
+.hueke-breakdown {
+  font-size: var(--font-ui-small);
+}
+
+.hueke-detail-note {
+  margin: var(--size-4-1) 0;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}
+
+.hueke-derived {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* One obligation's repayment, heading its linked records: what remains, large, and whether settled. */
+.hueke-obligation-summary + .hueke-obligation-summary {
+  margin-top: var(--size-4-3);
+}
+
+.hueke-obligation-remaining {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-1);
+}
+
+.hueke-obligation-remaining .hueke-amount {
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+}
+
+/* The entity tab: the entity's declaration, above its totals. */
+.hueke-entity-facts {
+  margin-top: 0;
+}
+
+@container hueke (max-width: 420px) {
+  .hueke-facts {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .hueke-facts dd {
+    margin-bottom: var(--size-4-2);
+  }
+}
+
+/* A refund's progress, heading its linked records: the state as a whole, then each account. */
+.hueke-refund-state {
+  margin-bottom: var(--size-4-2);
+}
+
+.hueke-refund-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--size-4-2);
+  font-weight: var(--font-semibold);
+}
+
+.hueke-refund-line .hueke-facts {
+  margin: var(--size-2-2) 0 var(--size-4-3);
+}
+
+/* A dialog over the page, such as a transaction's details: wider than Obsidian's default on a
+   large screen; on a phone, Obsidian's own full-screen layout stays. */
+body:not(.is-phone) .modal.hueke-dialog {
+  width: min(720px, calc(100vw - 2 * var(--size-4-8)));
+}
