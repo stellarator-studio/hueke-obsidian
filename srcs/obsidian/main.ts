@@ -1,0 +1,395 @@
+// The Hueke plugin: finds and loads the ledgers in the vault, keeps them current, and opens the
+// views. The views themselves are the platform-free panels of `srcs/ui/`; this file gives them
+// the vault, the workspace and Obsidian's icons.
+
+import type { EditorView } from "@codemirror/view";
+import {
+  addIcon,
+  editorInfoField,
+  getLanguage,
+  MarkdownView,
+  Menu,
+  Platform,
+  Plugin,
+  setIcon,
+  TFile,
+  type TAbstractFile,
+  type WorkspaceLeaf,
+} from "obsidian";
+import { chooseLanguage, setPlatformLanguage, t, type MessageKey } from "../i18n";
+import type { Place } from "../ledger/place";
+import { ledgerEditor } from "../ui/editor";
+import type { Host, PageLink } from "../ui/host";
+import { ICON, ICON_SVG } from "../ui/icon";
+import { setIconDrawer } from "../ui/icons";
+import { isLedgerPath, LedgerStore } from "../ledger/store";
+import { CATALOG_VIEW, CatalogView } from "../ui/views/catalog";
+import { LEDGER_VIEW, LedgerPage, pageState } from "../ui/views/page";
+import { openDialog } from "./dialog";
+import { DEFAULT_SETTINGS, HuekeSettingTab, settingsFrom, type HuekeSettings } from "./settings";
+import { addEntries, panelViews, PanelView } from "./view";
+
+export default class HuekePlugin extends Plugin {
+  override settings: HuekeSettings = DEFAULT_SETTINGS;
+  store!: LedgerStore;
+  /** What the panels get from the plugin. */
+  host!: Host;
+  #status!: HTMLElement;
+  /** The last .hueke file opened in an editor; views follow its ledger by default. */
+  #lastFile: string | undefined;
+  /** The dashboard button in the header of editors showing a root. */
+  readonly #actions = new WeakMap<MarkdownView, HTMLElement>();
+
+  override async onload(): Promise<void> {
+    // The interface language comes before anything is named, such as the commands.
+    setPlatformLanguage(getLanguage());
+    this.settings = settingsFrom(await this.loadData());
+    chooseLanguage(this.settings.language);
+    addIcon(ICON, ICON_SVG);
+    setIconDrawer(setIcon);
+    const { vault } = this.app;
+    this.store = new LedgerStore(
+      {
+        list: () => vault.getFiles().map((f) => f.path),
+        read: async (path) => {
+          const file = vault.getFileByPath(path);
+          return file ? await vault.cachedRead(file) : undefined;
+        },
+      },
+      () => this.settings,
+    );
+    this.host = {
+      store: this.store,
+      settings: () => this.settings,
+      update: (change, reload) => this.update(change, reload),
+      activeRoot: () => this.activeRoot(),
+      pageRoot: () => this.#pageRoot(),
+      reveal: (place) => void this.reveal(place),
+      openPage: (root, link) => void this.openView(LEDGER_VIEW, pageState(root, link)),
+      openCatalog: () => void this.openCatalog(),
+      openSettings: () => {
+        this.#openSettings();
+      },
+      showMenu: (entries, at) => {
+        const menu = new Menu();
+        addEntries(menu, entries);
+        const rect = at.getBoundingClientRect();
+        menu.showAtPosition({ x: rect.left, y: rect.bottom });
+      },
+      openDialog: (dialog) => openDialog(this.app, dialog),
+    };
+
+    this.registerView(
+      LEDGER_VIEW,
+      // The catalog follows the ledger page's ledger, so a change there redraws it.
+      panelViews(
+        LEDGER_VIEW,
+        () => new LedgerPage(this.host),
+        () => {
+          this.#refreshCatalog();
+        },
+      ),
+    );
+    // The id is from when the page was called the dashboard; it stays so hotkeys still work.
+    this.addCommand({
+      id: "open-dashboard",
+      name: t("command.page"),
+      callback: () => void this.openView(LEDGER_VIEW),
+    });
+    // A command for each tab of the page, in the menu's order, so each can have a hotkey. The
+    // ids of the tabs that were views of their own once stay as they were; reconciling is now a
+    // mode of the account tab, so the account and reconcile commands each open one mode.
+    const tabs: readonly (readonly [string, PageLink, MessageKey])[] = [
+      ["calendar", { tab: "calendar" }, "command.calendar"],
+      ["flow", { tab: "flow" }, "command.flow"],
+      ["balances", { tab: "balances" }, "command.balances"],
+      ["obligations", { tab: "obligations" }, "command.obligations"],
+      ["reports", { tab: "reports" }, "command.reports"],
+      ["account", { tab: "account", mode: "postings" }, "command.account"],
+      ["reconcile", { tab: "account", mode: "reconcile" }, "command.reconcile"],
+      ["query", { tab: "query" }, "command.query"],
+      ["diagnostics", { tab: "diagnostics" }, "command.diagnostics"],
+    ];
+    for (const [id, link, name] of tabs)
+      this.addCommand({
+        id: `open-${id}`,
+        name: t(name),
+        callback: () => {
+          this.#openTab(link);
+        },
+      });
+    // The catalog belongs in a sidebar: it opens in the right one, and stays wherever the user
+    // moves it.
+    this.registerView(
+      CATALOG_VIEW,
+      panelViews(CATALOG_VIEW, () => new CatalogView(this.host)),
+    );
+    this.addCommand({
+      id: "open-catalog",
+      name: t("command.catalog"),
+      callback: () => void this.openCatalog(),
+    });
+    this.addRibbonIcon(ICON, t("command.page"), () => {
+      void this.openView(LEDGER_VIEW, pageState(this.activeRoot() ?? ""));
+    });
+    this.addCommand({
+      id: "reload",
+      name: t("command.reload"),
+      callback: () => void this.store.reload(),
+    });
+
+    // .hueke files open in the Markdown editor; the editor extension colors them.
+    try {
+      this.registerExtensions(["hueke"], "markdown");
+    } catch {
+      // Another plugin already handles .hueke files.
+    }
+    this.registerEditorExtension(ledgerEditor(this.store, pathOf));
+    this.registerEvent(
+      this.app.workspace.on("file-open", (file) => {
+        if (file?.extension !== "hueke") return;
+        const before = this.activeRoot();
+        this.#lastFile = file.path;
+        void this.#toSourceMode();
+        // Only the views that follow the active file's ledger change, and only when it moves.
+        if (this.activeRoot() === before) return;
+        this.#refreshViews();
+        this.#showStatus();
+      }),
+    );
+    this.registerEvent(
+      this.app.workspace.on("layout-change", () => {
+        this.#updateActions();
+        // The ledger page may have opened or closed.
+        this.#refreshCatalog();
+      }),
+    );
+    this.registerEvent(
+      this.app.workspace.on("file-menu", (menu, file) => {
+        const root = this.store.rootOf(file.path);
+        if (!(file instanceof TFile) || root === undefined) return;
+        menu.addItem((item) =>
+          item
+            .setTitle(t("command.page"))
+            .setIcon(ICON)
+            .onClick(() => void this.openView(LEDGER_VIEW, pageState(root))),
+        );
+      }),
+    );
+
+    this.#status = this.addStatusBarItem();
+    this.#status.addClass("hueke-status", "mod-clickable");
+    this.#status.addEventListener("click", () => {
+      this.#openTab({ tab: "diagnostics" });
+    });
+    this.register(
+      this.store.on(() => {
+        this.#showStatus();
+        this.#updateActions();
+      }),
+    );
+
+    const changed = (file: TAbstractFile): void => {
+      if (isLedgerPath(file.path)) this.store.schedule();
+    };
+    this.registerEvent(this.app.vault.on("create", changed));
+    this.registerEvent(this.app.vault.on("modify", changed));
+    this.registerEvent(this.app.vault.on("delete", changed));
+    this.registerEvent(
+      this.app.vault.on("rename", (file, old) => {
+        if (isLedgerPath(file.path) || isLedgerPath(old)) this.store.schedule();
+      }),
+    );
+
+    this.addSettingTab(new HuekeSettingTab(this.app, this));
+    // The vault's files are known only once the layout is ready.
+    this.app.workspace.onLayoutReady(() => {
+      void this.store.reload();
+      void this.#ensureCatalog();
+    });
+  }
+
+  override onunload(): void {
+    this.store.dispose();
+  }
+
+  /** Saves a settings change; `reload` when it changes which ledgers there are or how they load. */
+  async update(change: Partial<HuekeSettings>, reload: boolean): Promise<void> {
+    this.settings = { ...this.settings, ...change };
+    await this.saveData(this.settings);
+    if (change.language !== undefined) {
+      // Every text drawn so far is in the old language, the controls too.
+      chooseLanguage(this.settings.language);
+      this.app.workspace.iterateAllLeaves((leaf) => {
+        if (leaf.view instanceof PanelView) leaf.view.panel.rebuild();
+      });
+      this.#showStatus();
+    }
+    if (reload) await this.store.reload();
+    else this.#refreshViews();
+  }
+
+  /** The ledger of the last .hueke file opened, if any ledger reads it. */
+  activeRoot(): string | undefined {
+    return this.store.rootOf(this.#lastFile);
+  }
+
+  /**
+   * Shows a view: the open one of its type, or a new tab, with the given state. On a view already
+   * open, the new state is a step in its history.
+   */
+  async openView(type: string, state?: Record<string, unknown>): Promise<void> {
+    const { workspace } = this.app;
+    let leaf: WorkspaceLeaf | null = workspace.getLeavesOfType(type)[0] ?? null;
+    if (leaf?.view instanceof PanelView && state) {
+      leaf.view.navigate({ ...leaf.view.panel.getState(), ...state });
+    } else if (!leaf || state) {
+      leaf ??= workspace.getLeaf("tab");
+      await leaf.setViewState({ type, active: true, ...(state && { state }) });
+    }
+    await workspace.revealLeaf(leaf);
+    // On a phone the sidebars are drawers over the page: one left open, such as the catalog's
+    // after choosing in it, would hide what was just opened.
+    if (Platform.isMobile) {
+      workspace.leftSplit.collapse();
+      workspace.rightSplit.collapse();
+    }
+  }
+
+  /**
+   * Opens Obsidian's settings at Hueke's tab. Obsidian has no public API for it; `setting` is
+   * what plugins commonly use, and without it nothing happens.
+   */
+  #openSettings(): void {
+    const setting = (
+      this.app as unknown as {
+        readonly setting?: { open(): void; openTabById(id: string): unknown };
+      }
+    ).setting;
+    setting?.open();
+    setting?.openTabById(this.manifest.id);
+  }
+
+  /** Shows the catalog: the open one, or a new one in the right sidebar. */
+  async openCatalog(): Promise<void> {
+    const { workspace } = this.app;
+    const leaf = workspace.getLeavesOfType(CATALOG_VIEW)[0] ?? workspace.getRightLeaf(false);
+    if (!leaf) return;
+    if (leaf.view.getViewType() !== CATALOG_VIEW)
+      await leaf.setViewState({ type: CATALOG_VIEW, active: true });
+    await workspace.revealLeaf(leaf);
+  }
+
+  /** Opens a module at a place, in a tab already showing it when there is one. */
+  async reveal(place: Place): Promise<void> {
+    const file = this.app.vault.getFileByPath(place.source);
+    if (!(file instanceof TFile)) return;
+    const { workspace } = this.app;
+    const leaf =
+      workspace
+        .getLeavesOfType("markdown")
+        .find((l) => l.view instanceof MarkdownView && l.view.file?.path === file.path) ??
+      workspace.getLeaf("tab");
+    if (!(leaf.view instanceof MarkdownView && leaf.view.file?.path === file.path))
+      await leaf.openFile(file);
+    await workspace.revealLeaf(leaf);
+    const view = leaf.view;
+    if (!(view instanceof MarkdownView) || place.line === undefined) return;
+    const pos = { line: place.line - 1, ch: (place.column ?? 1) - 1 };
+    view.editor.setCursor(pos);
+    view.editor.scrollIntoView({ from: pos, to: pos }, true);
+    view.editor.focus();
+  }
+
+  /** Opens the ledger page at a tab, on the active file's ledger. */
+  #openTab(link: PageLink): void {
+    void this.openView(LEDGER_VIEW, pageState(this.activeRoot() ?? "", link));
+  }
+
+  /** The ledger the first open ledger page shows. */
+  #pageRoot(): string | undefined {
+    const leaf = this.app.workspace.getLeavesOfType(LEDGER_VIEW)[0];
+    if (!leaf) return undefined;
+    if (leaf.view instanceof PanelView) return leaf.view.panel.shownRoot();
+    // A page in a tab not shown since start-up is not loaded yet; its saved state has the ledger.
+    const saved: unknown = leaf.getViewState().state?.ledger;
+    return typeof saved === "string" && this.store.ledgers.has(saved) ? saved : undefined;
+  }
+
+  /** Redraws the catalog when the ledger it should show has moved. */
+  #refreshCatalog(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(CATALOG_VIEW))
+      if (leaf.view instanceof PanelView && leaf.view.panel instanceof CatalogView)
+        leaf.view.panel.follow();
+  }
+
+  /**
+   * Puts the catalog in the right sidebar at start-up when no catalog is open, without taking the
+   * focus. Closing it lasts until the next start.
+   */
+  async #ensureCatalog(): Promise<void> {
+    const { workspace } = this.app;
+    if (workspace.getLeavesOfType(CATALOG_VIEW).length > 0) return;
+    await workspace.getRightLeaf(false)?.setViewState({ type: CATALOG_VIEW, active: false });
+  }
+
+  /** Redraws the ledger views, for those that follow the active file's ledger. */
+  #refreshViews(): void {
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      if (leaf.view instanceof PanelView) leaf.view.panel.refresh();
+    });
+  }
+
+  async #toSourceMode(): Promise<void> {
+    if (!this.settings.sourceMode) return;
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (view?.file?.extension !== "hueke") return;
+    const state = view.getState();
+    if (state.mode === "source" && state.source === true) return;
+    await view.setState({ ...state, mode: "source", source: true }, { history: false });
+  }
+
+  /** A dashboard button in the header of every editor showing a ledger's root, and only there. */
+  #updateActions(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
+      const view = leaf.view;
+      if (!(view instanceof MarkdownView)) continue;
+      const path = view.file?.path;
+      const isRoot = path !== undefined && this.store.ledgers.has(path);
+      const action = this.#actions.get(view);
+      if (isRoot && !action)
+        this.#actions.set(
+          view,
+          view.addAction(ICON, t("command.page"), () => {
+            const root = view.file?.path;
+            if (root !== undefined) void this.openView(LEDGER_VIEW, pageState(root));
+          }),
+        );
+      if (!isRoot && action) {
+        action.remove();
+        this.#actions.delete(view);
+      }
+    }
+  }
+
+  #showStatus(): void {
+    const root = this.activeRoot() ?? this.store.ledgers.keys().next().value;
+    const entry = root === undefined ? undefined : this.store.ledgers.get(root);
+    if (!entry) {
+      this.#status.setText(t("status.none"));
+      return;
+    }
+    const errors = entry.diagnostics.filter((d) => d.severity === "error").length;
+    const warnings = entry.diagnostics.filter((d) => d.severity === "warning").length;
+    this.#status.setText(
+      errors + warnings === 0 ? t("status.ok") : t("status.problems", { errors, warnings }),
+    );
+    this.#status.setAttribute("aria-label", entry.root);
+  }
+}
+
+/** The vault path of the .hueke file an editor shows. */
+function pathOf(view: EditorView): string | undefined {
+  const file = view.state.field(editorInfoField, false)?.file;
+  return file?.extension === "hueke" ? file.path : undefined;
+}
