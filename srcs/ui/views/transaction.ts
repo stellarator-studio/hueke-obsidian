@@ -1,0 +1,231 @@
+// One transaction's details, in a dialog over the page: everything about it, its postings with
+// all of theirs (state, times, entities, tags, comments, metadata, breakdown), and the only link
+// to where it is written in the ledger file: the source, which opens the file there. Accounts open
+// the account tab; plain tags and entities open the query tab on them; an obligation, or a tag of
+// another scope, opens the linked records in a dialog above.
+
+import {
+  type Breakdown,
+  type Figure,
+  type Posting,
+  type Reference,
+  type Tag,
+  type Transaction,
+} from "@hueke/hueke";
+import { t } from "../../i18n";
+import { accountLink, entityLink, tagLink } from "../host";
+import { figureText, lineTotal, quantityText } from "../../ledger/breakdowns";
+import type { Presenter } from "../../ledger/display";
+import {
+  postingNotes,
+  postingReferences,
+  referenceText,
+  transactionNotes,
+} from "../../ledger/notes";
+import { placeOf, placeText } from "../../ledger/place";
+import { postingOrder } from "../../ledger/sides";
+import { statusOf } from "../../ledger/status";
+import { obligationOf, shownAccount } from "../../ledger/navigation";
+import { linkedSubject } from "../../ledger/linked";
+import { accountOpener, subjectMark } from "./feed";
+import { linkMark } from "./timeline";
+import { anchorOfKey, tagKey, tagText } from "../../ledger/tags";
+import type { PageContext, PopupContent } from "./page";
+import { statusIcon } from "./status";
+import { activatable, createDiv, createEl, createSpan } from "../dom";
+import { icon } from "../icons";
+import { amountText, entityChip, factList, table } from "./controls";
+
+export class TransactionDetails implements PopupContent {
+  constructor(readonly id: string) {}
+
+  title(): string {
+    return t("popup.transaction");
+  }
+
+  render(c: PageContext, el: HTMLElement): void {
+    const tx = c.ledger.transactions.find((x) => x.id === this.id);
+    if (!tx) {
+      // Such as after the ledger changed while the dialog was open.
+      createDiv(el, { cls: "hueke-empty", text: t("transaction.none") });
+      return;
+    }
+    const head = createDiv(el, { cls: "hueke-detail-head" });
+    createEl(head, "h3", { text: tx.description ?? t("transaction.untitled") });
+    // Linked by tags of other scopes and on no obligation: the mark is by the title. On an
+    // obligation, each posting on it has its mark.
+    const whole = linkedSubject(c.ledger, tx);
+    const top = whole.obligations.length === 0 ? subjectMark(c, whole).link : undefined;
+    if (top) linkMark(head, top);
+    // The comments read as the transaction's explanation, under its title.
+    notes(el, transactionNotes(tx));
+    const place = placeOf(c.ledger, tx.source, tx.span);
+
+    const facts = createEl(el, "dl", { cls: "hueke-facts" });
+    const fact = factList(facts);
+    fact(t("transaction.effective"), tx.effective.literal);
+    if (tx.accounting.literal !== tx.effective.literal)
+      fact(t("transaction.accounting"), tx.accounting.literal);
+    fact(t("transaction.status"), undefined, (dd) => {
+      statusIcon(dd, statusOf(tx));
+      dd.append(t(`status.${statusOf(tx)}`));
+    });
+    // Generated IDs (`~3`) change when records are added before them; only anchors are shown.
+    if (!tx.id.startsWith("~")) fact(t("transaction.id"), `%${tx.id}`);
+    if (tx.primaryTag !== undefined) fact(t("transaction.primaryTag"), `^${tx.primaryTag}`);
+    if (tx.tags.length > 0)
+      fact(t("transaction.tags"), undefined, (dd) => {
+        tagChips(c, dd, tx.tags);
+      });
+    if (tx.refs.length > 0)
+      fact(t("transaction.entities"), undefined, (dd) => {
+        entityChips(c, dd, tx.refs);
+      });
+    for (const [key, value] of Object.entries(tx.meta)) fact(key, value);
+    // The source as one link that opens the ledger file there.
+    if (place)
+      fact(t("transaction.source"), undefined, (dd) => {
+        const open = createSpan(dd, {
+          cls: "hueke-link hueke-source",
+          attr: { title: t("transaction.openSource") },
+        });
+        createSpan(open, { cls: "hueke-source-text", text: placeText(place) });
+        icon(createSpan(open, { cls: "hueke-source-icon" }), "external-link");
+        activatable(open, () => {
+          c.host.reveal(place);
+        });
+      });
+
+    createEl(el, "h4", { text: t("transaction.postings") });
+    const list = createDiv(el, { cls: "hueke-postings" });
+    // Where the money went first, then where it came from, as the cards list them.
+    for (const p of postingOrder(c.ledger, tx.postings)) posting(c, list, tx, p);
+  }
+}
+
+function posting(c: PageContext, el: HTMLElement, tx: Transaction, p: Posting): void {
+  const { show } = c;
+  const box = createDiv(el, { cls: "hueke-posting" });
+  const head = createDiv(box, { cls: "hueke-card-head" });
+  const account = createDiv(head, { cls: "hueke-card-title hueke-link" });
+  // A posting's state is shown only where it differs from the transaction's.
+  if (statusOf(tx, p) !== statusOf(tx)) statusIcon(account, statusOf(tx, p));
+  // Up to the obligation account: an obligation's own name is never shown.
+  const shown = shownAccount(c.ledger, p.account);
+  account.append(shown);
+  // On an obligation, the account and its state are one link to its linked records.
+  account.addEventListener(
+    "click",
+    accountOpener(
+      c,
+      p.account,
+      () => {
+        c.open(accountLink(shown));
+      },
+      tx,
+    ),
+  );
+  if (obligationOf(c.ledger, p.account) !== undefined) {
+    const { link } = subjectMark(c, linkedSubject(c.ledger, tx, [p]));
+    // The account opens them already: the state is part of that link.
+    if (link)
+      linkMark(account, { ...(link.settled !== undefined && { settled: link.settled }) }, true);
+  }
+  amountText(head, show, p.amount, p.account, { tag: "div", cls: "hueke-amount" });
+  notes(box, postingNotes(p));
+
+  const facts = createEl(box, "dl", { cls: "hueke-facts hueke-posting-facts" });
+  const fact = factList(facts);
+  if (p.price) fact(t("transaction.price"), show.amount(p.price));
+  if (p.cost) fact(t("transaction.cost"), show.amount(p.cost));
+  if (p.effective.literal !== tx.effective.literal)
+    fact(t("transaction.effective"), p.effective.literal);
+  if (!p.id.startsWith("~")) fact(t("transaction.id"), `%${p.id}`);
+  const refs = postingReferences(tx, p);
+  if (refs.length > 0)
+    fact(t("transaction.entities"), undefined, (dd) => {
+      entityChips(c, dd, refs);
+    });
+  // A posting's tags include its transaction's, shown once above.
+  const inherited = new Set(tx.tags.map(tagKey));
+  const own = p.tags.filter((x) => !inherited.has(tagKey(x)));
+  if (own.length > 0)
+    fact(t("transaction.tags"), undefined, (dd) => {
+      tagChips(c, dd, own);
+    });
+  for (const [key, value] of Object.entries(p.meta)) fact(key, value);
+  if (facts.childElementCount === 0) facts.remove();
+
+  if (p.breakdown.length > 0) breakdown(box, p.breakdown, show);
+}
+
+/**
+ * The breakdown lines as a table: name, quantity, unit price, total, the figures written as
+ * amounts are (`figureText`). A total that is not written but follows from quantity × unit price
+ * is worked out, and shown as derived. With amounts hidden, the unit price and total are
+ * `HIDDEN`; the quantity is not money and stays.
+ */
+function breakdown(el: HTMLElement, lines: readonly Breakdown[], show: Presenter): void {
+  createDiv(el, { cls: "hueke-sub hueke-breakdown-title", text: t("transaction.breakdown") });
+  const body = table(
+    el,
+    [
+      t("transaction.breakdown.name"),
+      t("transaction.breakdown.quantity"),
+      t("transaction.breakdown.unitPrice"),
+      t("transaction.breakdown.total"),
+    ],
+    "hueke-breakdown",
+    [1, 2, 3],
+  );
+  const figure = (f: Figure | undefined): string => (f ? figureText(f, show) : "");
+  for (const b of lines) {
+    const row = createEl(body, "tr");
+    createEl(row, "td", { text: b.name });
+    createEl(row, "td", {
+      cls: "hueke-amount",
+      text: b.quantity ? quantityText(b.quantity) : "",
+    });
+    createEl(row, "td", { cls: "hueke-amount", text: figure(b.unitPrice) });
+    const sum = lineTotal(b);
+    const derived = sum?.derived === true;
+    const total = createEl(row, "td", {
+      cls: `hueke-amount${derived ? " hueke-derived" : ""}`,
+      text: figure(sum),
+    });
+    if (derived) total.setAttribute("title", t("transaction.breakdown.derived"));
+  }
+}
+
+/** Comments, one paragraph each, as an explanation under a title. */
+function notes(el: HTMLElement, list: readonly string[]): void {
+  for (const note of list) createDiv(el, { cls: "hueke-detail-note", text: note });
+}
+
+/**
+ * Tag chips that open the tag: a plain tag's query; another scope's linked records, by anchor,
+ * except `system`'s.
+ */
+function tagChips(c: PageContext, el: HTMLElement, tags: readonly Tag[]): void {
+  for (const x of tags) {
+    // A `system` tag marks what Core generates, such as a pad's transaction; it links nothing.
+    if (x.scope === "system") {
+      createSpan(el, { cls: "hueke-chip", text: tagText(x) });
+      continue;
+    }
+    const chip = createSpan(el, { cls: "hueke-chip hueke-link", text: tagText(x) });
+    const key = tagKey(x);
+    chip.addEventListener("click", () => {
+      if (x.scope === "tag") c.open(tagLink(key));
+      else c.popup({ kind: "linked", subject: { obligations: [], anchors: [anchorOfKey(key)] } });
+    });
+  }
+}
+
+/** Entity chips that open the entity. */
+function entityChips(c: PageContext, el: HTMLElement, refs: readonly Reference[]): void {
+  for (const r of refs)
+    entityChip(el, referenceText(r), () => {
+      c.open(entityLink(r.entity));
+    });
+}

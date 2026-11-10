@@ -1,0 +1,472 @@
+/* Timelines and their cards: transactions, postings, Balance assertions, and the chips on them. */
+
+/* The end of a timeline drawn in part: comes into view to draw more, or is clicked. */
+
+.hueke-timeline {
+  position: relative;
+  margin: var(--size-4-2) 0;
+  padding-left: 22px;
+}
+
+.hueke-timeline::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 8px;
+  width: 2px;
+  background: var(--background-modifier-border);
+}
+
+.hueke-timeline-day {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-4-2);
+  margin: var(--size-4-4) 0 var(--size-4-2);
+  font-weight: var(--font-semibold);
+}
+
+/* 10px dot: its center at 22px - 18px + 5px = 9px, on the line. */
+.hueke-timeline-day::before {
+  content: "";
+  position: absolute;
+  left: -18px;
+  top: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--interactive-accent);
+}
+
+.hueke-timeline-weekday {
+  color: var(--text-muted);
+  font-weight: normal;
+  font-size: var(--font-ui-smaller);
+}
+
+.hueke-timeline-item {
+  position: relative;
+  margin: var(--size-4-2) 0;
+}
+
+/* 6px dot, centered on the line like the day's. */
+.hueke-timeline-item::before {
+  content: "";
+  position: absolute;
+  left: -16px;
+  top: 1.1em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+
+/* Cards have no frame: the space between them separates them. */
+.hueke-card {
+  padding: var(--size-2-3) var(--size-4-2);
+  border-radius: var(--radius-m);
+}
+
+.hueke-card.hueke-link:hover {
+  background: var(--background-modifier-hover);
+}
+
+/*
+ * A link inside a card, such as an entity or account chip, opens a page of its own: hovering it
+ * shows only the chip as hovered, not the card around it.
+ */
+.hueke-card.hueke-link:hover:has(.hueke-link:hover) {
+  color: inherit;
+  background: none;
+}
+
+/* Timeline cards: no frame, a clear rule between cards of the same day. */
+.hueke-timeline-item + .hueke-timeline-item {
+  margin-top: var(--size-4-2);
+  padding-top: var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+/* Keep the dot level with the card below its rule. */
+.hueke-timeline-item + .hueke-timeline-item::before {
+  top: calc(1.1em + var(--size-4-2));
+}
+
+/* Comments: smaller and fainter than the posting lines, set off by a bar like a quote. */
+.hueke-card-note {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: var(--size-2-3);
+  padding-left: var(--size-4-2);
+  border-left: 2px solid var(--background-modifier-border-hover);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
+/* A posting's cost and price, under its amount. */
+.hueke-card-price {
+  text-align: end;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hueke-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+  margin-top: var(--size-2-3);
+}
+
+.hueke-card-chips .hueke-chip {
+  padding: 0 var(--size-4-1);
+}
+
+/* A long account or name on a card's chips is cut short, so it never widens the card. */
+.hueke-card-chips .hueke-chip:not(.is-named) {
+  /* A block of text, not a flex box, so the ellipsis applies. */
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A card's plain labels, such as breakdown names: their own color, kept when the card is hovered. */
+.hueke-chip.hueke-card-label {
+  color: var(--text-normal);
+}
+
+/* Breakdown names from the transaction's other postings: faint, with a dashed edge. */
+.hueke-chip.hueke-chip-borrowed {
+  color: var(--text-faint);
+  border-style: dashed;
+}
+
+.hueke-chip.hueke-entity {
+  color: var(--hueke-entity);
+  border-color: color-mix(in srgb, var(--hueke-entity) 40%, transparent);
+}
+
+/*
+ * An entity with a display name, in two parts: `@` (and the role) in bright yellow on a dark
+ * yellow, then the name in dark text on a light yellow. The yellows keep the theme's hue, at full
+ * saturation, and set only the lightness; where relative colors are not supported, mixes stand
+ * in. Each part has its own background and border, rounded on its outer side, and fills the
+ * chip's height, so neither color shows past the other.
+ */
+.hueke-chip.hueke-entity.is-named {
+  --hueke-entity-mark: color-mix(in srgb, var(--hueke-entity) 50%, black);
+  --hueke-entity-at: var(--hueke-entity);
+  --hueke-entity-name: color-mix(in srgb, var(--hueke-entity) 50%, white);
+  --hueke-entity-edge: color-mix(in srgb, var(--hueke-entity) 85%, black);
+  display: inline-flex;
+  align-items: stretch;
+  gap: 0;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.hueke-chip.hueke-entity.is-named.hueke-link:hover {
+  --hueke-entity-mark: color-mix(in srgb, var(--hueke-entity) 40%, black);
+  --hueke-entity-name: color-mix(in srgb, var(--hueke-entity) 65%, white);
+  --hueke-entity-edge: color-mix(in srgb, var(--hueke-entity) 70%, black);
+}
+
+.hueke-chip.hueke-entity.is-named .hueke-chip-mark,
+.hueke-chip.hueke-entity.is-named .hueke-chip-name {
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
+}
+
+.hueke-chip.hueke-entity.is-named .hueke-chip-mark {
+  flex: 0 0 auto;
+  padding: 0 var(--size-4-1);
+  color: var(--hueke-entity-at);
+  background: var(--hueke-entity-mark);
+  border-color: var(--hueke-entity-mark);
+  border-inline-end: none;
+  border-start-start-radius: var(--radius-l);
+  border-end-start-radius: var(--radius-l);
+  font-weight: var(--font-semibold);
+}
+
+.hueke-chip.hueke-entity.is-named .hueke-chip-name {
+  /* A block of text, so a long name is cut short with an ellipsis. */
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 var(--size-4-2) 0 var(--size-4-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #222;
+  background: var(--hueke-entity-name);
+  border-color: var(--hueke-entity-edge);
+  border-inline-start: none;
+  border-start-end-radius: var(--radius-l);
+  border-end-end-radius: var(--radius-l);
+}
+
+.hueke-card-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-2-2);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+/* A card's entity chips: a long name is cut short, so a narrow card keeps its layout. */
+.hueke-card-when {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--size-2-2) var(--size-4-1);
+  min-width: 0;
+}
+
+.hueke-card-time {
+  font-family: var(--font-monospace);
+}
+
+.hueke-card-running {
+  color: var(--text-muted);
+}
+
+.hueke-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--size-4-2);
+}
+
+/* The description, at most two lines on a card. */
+.hueke-card-title {
+  min-width: 0;
+  font-weight: var(--font-medium);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.hueke-card-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--size-4-2);
+  margin-top: var(--size-2-1);
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+}
+
+.hueke-card-line-price {
+  flex: 0 0 auto;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.hueke-card-account {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Link marks keep a chip's own size, as they have after an account. */
+.hueke-card-when .hueke-chip:not(.hueke-link-mark) {
+  padding: 0 var(--size-4-1);
+}
+
+/* Two accounts on one line, each cut short on its own, an arrow between them. */
+.hueke-card-account.is-pair {
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-4-1);
+}
+
+.hueke-card-account-part {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hueke-card-arrow {
+  flex: 0 0 auto;
+  color: var(--text-faint);
+}
+
+/* Under a card's headline amount, its lines' amounts are faint. */
+.hueke-card-line .hueke-amount.hueke-card-line-amount:not(.hueke-negative) {
+  color: var(--text-muted);
+}
+
+.hueke-card-more {
+  margin-top: var(--size-2-1);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
+.hueke-chip.hueke-account-chip {
+  color: var(--hueke-account);
+  border-color: color-mix(in srgb, var(--hueke-account) 40%, transparent);
+}
+
+.hueke-chip.hueke-account-chip.hueke-link:hover {
+  color: var(--text-accent);
+}
+
+.hueke-picker .hueke-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * A transaction card's posting line: its breakdown's names and entities on a row under it, set in
+ * past the account's dot. A long name is cut short with an ellipsis.
+ */
+.hueke-card-chips.hueke-card-line-chips {
+  margin-top: var(--size-2-1);
+  padding-inline-start: var(--size-4-3);
+}
+
+.hueke-card-when .hueke-chip.hueke-entity {
+  max-width: 12em;
+}
+
+.hueke-card-when .hueke-chip.hueke-entity:not(.is-named) {
+  display: inline-block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A Balance assertion on a timeline: its result in place of a state. */
+.hueke-assertion .hueke-card {
+  border: 1px dashed var(--background-modifier-border);
+}
+
+/* A chip naming a card's kind, in place of its state; each kind has its own color. */
+.hueke-kind {
+  font-family: var(--font-monospace);
+}
+
+/* A card's primary tag, among the tags a query is on: in the colors of Obsidian's own tags. */
+.hueke-chip.hueke-primary-tag {
+  color: var(--tag-color);
+  background: var(--tag-background);
+  border-color: transparent;
+}
+
+.hueke-kind-balance {
+  color: var(--hueke-balance);
+  border-color: color-mix(in srgb, var(--hueke-balance) 50%, transparent);
+  background: color-mix(in srgb, var(--hueke-balance) 10%, transparent);
+}
+
+.hueke-kind-balance.is-failed {
+  color: var(--hueke-error);
+  border-color: color-mix(in srgb, var(--hueke-error) 50%, transparent);
+  background: color-mix(in srgb, var(--hueke-error) 10%, transparent);
+}
+
+.hueke-assertion.is-failed .hueke-card {
+  border-color: var(--hueke-error);
+}
+
+/* The days a transaction over several days covers, as a day's marker. */
+.hueke-timeline-span .hueke-timeline-date {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The calendar day's transactions without a time of day, and its Balances: cards above the
+   timeline, off its line. */
+.hueke-untimed {
+  margin: var(--size-4-2) 0;
+}
+
+.hueke-untimed .hueke-timeline-item::before {
+  display: none;
+}
+
+@supports (color: hsl(from red h s l)) {
+  .hueke-chip.hueke-entity.is-named {
+    --hueke-entity-mark: hsl(from var(--hueke-entity) h 100% 26%);
+    --hueke-entity-at: hsl(from var(--hueke-entity) h 100% 62%);
+    --hueke-entity-name: hsl(from var(--hueke-entity) h 100% 82%);
+    --hueke-entity-edge: hsl(from var(--hueke-entity) h 100% 66%);
+  }
+
+  .hueke-chip.hueke-entity.is-named.hueke-link:hover {
+    --hueke-entity-mark: hsl(from var(--hueke-entity) h 100% 20%);
+    --hueke-entity-name: hsl(from var(--hueke-entity) h 100% 74%);
+    --hueke-entity-edge: hsl(from var(--hueke-entity) h 100% 56%);
+  }
+}
+
+@container hueke (max-width: 420px) {
+  .hueke-card-line {
+    flex-wrap: wrap;
+  }
+
+  .hueke-card-line-price {
+    order: 3;
+    flex-basis: 100%;
+    text-align: end;
+  }
+}
+
+/* The obligation a posting is on: whether it is settled; after an account on a line, or after the
+   time and entities on a card's top line. */
+.hueke-obligation-mark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--size-2-2);
+  margin-inline-start: var(--size-2-3);
+}
+
+/*
+ * "Linked records", on a card's top line, in the refunds' color; and in the linked records, how
+ * far a transaction or posting is refunded, in the colors of a state, as an obligation's: done,
+ * in part, beyond.
+ */
+.hueke-chip.hueke-link-mark {
+  color: var(--hueke-refund);
+}
+
+.hueke-chip.hueke-link-mark.is-refund-full {
+  color: var(--hueke-cleared);
+}
+
+.hueke-chip.hueke-link-mark.is-refund-partial {
+  color: var(--hueke-uncleared);
+}
+
+.hueke-chip.hueke-link-mark.is-refund-exceeds {
+  color: var(--hueke-negative);
+}
+
+.hueke-chip.hueke-link-mark.is-refund-none {
+  color: var(--text-muted);
+}
+
+/* A state that opens something, a refund's or an obligation's: the chip is hovered, in its color. */
+.hueke-chip.hueke-obligation-state.hueke-link:hover,
+.hueke-chip.hueke-link-mark.hueke-link:hover {
+  background: var(--background-modifier-hover);
+}

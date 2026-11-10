@@ -1,0 +1,324 @@
+import { describe, expect, it } from "vitest";
+import {
+  accountChanges,
+  accountingRange,
+  axisTicks,
+  BALANCE_SHEET,
+  categoryShares,
+  balanceSheet,
+  cashFlow,
+  flowRoots,
+  incomeExpense,
+  mainCommodity,
+  periodsBetween,
+  periodTime,
+  plainAccounts,
+  rootTotals,
+  shiftDate,
+} from "../../srcs/ledger/dashboard";
+import { netWorth } from "../../srcs/ledger/trend";
+import { DECLARATIONS, ledger } from "../helpers";
+
+const hueke = ledger(`${DECLARATIONS}
+account Bank:Checking
+    primary NTD
+account Liabilities:Card
+    primary NTD
+
+2026-09-25 * "Salary"
+    Bank:Checking        50000 NTD
+    Income:Salary       -50000 NTD
+
+2026-10-11 * "Lunch" @NAT
+    Expenses:Food                   600 NTD
+    Assets:Receivable:lunch-1011    400 NTD
+    Assets:Cash                   -1000 NTD
+
+2026-10-12 * "Groceries"
+    Expenses:Food        300 NTD
+    Liabilities:Card    -300 NTD
+
+2026-10-31=2026-11-01 * "Late salary"
+    Bank:Checking        1000 NTD
+    Income:Salary       -1000 NTD
+`);
+
+describe("balanceSheet", () => {
+  it("lists assets and liabilities without obligations", () => {
+    expect(plainAccounts(hueke, BALANCE_SHEET)).not.toContain("Assets:Receivable");
+    expect(plainAccounts(hueke, BALANCE_SHEET)).not.toContain("Assets");
+    const rows = balanceSheet(hueke, "2026-11-30").map((r) => [
+      r.account,
+      r.amounts.map((a) => a.value),
+    ]);
+    expect(rows).toContainEqual(["Assets:Cash", ["-1000"]]);
+    expect(rows).toContainEqual(["Bank:Checking", ["51000"]]);
+    expect(rows).toContainEqual(["Liabilities:Card", ["-300"]]);
+    expect(rows.some(([a]) => String(a).includes("Receivable"))).toBe(false);
+    expect(rows.some(([a]) => String(a).startsWith("Expenses"))).toBe(false);
+  });
+
+  it("counts postings up to the given time", () => {
+    const rows = balanceSheet(hueke, "2026-09-30");
+    expect(rows.find((r) => r.account === "Bank:Checking")?.amounts).toEqual([
+      { value: "50000", commodity: "NTD" },
+    ]);
+  });
+});
+
+describe("accountChanges", () => {
+  const changes = (period: string): (readonly [string, string[]])[] =>
+    accountChanges(hueke, "month", period)
+      .filter((r) => r.depth > 1)
+      .map((r) => [r.account, r.amounts.map((a) => a.value)] as const);
+
+  it("lists every account that changed in the period on the accounting axis", () => {
+    expect(changes("2026-10")).toEqual([
+      ["Assets:Cash", ["-1000"]],
+      ["Assets:Receivable", ["400"]],
+      ["Expenses:Food", ["900"]],
+      ["Liabilities:Card", ["-300"]],
+    ]);
+  });
+
+  it("puts a transaction in the period of its accounting time", () => {
+    expect(changes("2026-11")).toEqual([
+      ["Bank:Checking", ["1000"]],
+      ["Income:Salary", ["-1000"]],
+    ]);
+  });
+});
+
+describe("rootTotals", () => {
+  it("adds up the roots of the types asked for, from their subtotals", () => {
+    const rows = accountChanges(hueke, "month", "2026-10");
+    // The receivable counts in the assets' subtotal.
+    expect(rootTotals(hueke, rows, ["asset"])).toEqual([{ value: "-600", commodity: "NTD" }]);
+    expect(rootTotals(hueke, rows, ["liability"])).toEqual([{ value: "-300", commodity: "NTD" }]);
+    expect(rootTotals(hueke, rows, ["asset", "liability"])).toEqual([
+      { value: "-900", commodity: "NTD" },
+    ]);
+    expect(rootTotals(hueke, rows, ["equity"])).toEqual([]);
+  });
+
+  it("counts every root of a type, such as two asset roots", () => {
+    const rows = accountChanges(hueke, "month", "2026-11");
+    expect(rootTotals(hueke, rows, ["asset"])).toEqual([{ value: "1000", commodity: "NTD" }]);
+    expect(rootTotals(hueke, rows, ["liability"])).toEqual([]);
+  });
+});
+
+describe("cashFlow", () => {
+  const flow = (start: string, end: string): (readonly [string, string[]])[] =>
+    cashFlow(hueke, start, end)
+      .filter((r) => !r.subtotal)
+      .map((r) => [r.account, r.amounts.map((a) => a.value)] as const);
+
+  it("gives the asset accounts' net change on the effective axis, without obligations", () => {
+    expect(flow("2026-10-01", "2026-10-31")).toEqual([
+      ["Assets:Cash", ["-1000"]],
+      ["Bank:Checking", ["1000"]],
+    ]);
+  });
+
+  it("stops at the end date", () => {
+    expect(flow("2026-10-01", "2026-10-30")).toEqual([["Assets:Cash", ["-1000"]]]);
+  });
+});
+
+describe("netWorth by accounting time", () => {
+  it("counts a transaction in the period of its accounting time", () => {
+    const periods = periodsBetween(hueke, "month", "2026-09-01", "2026-11-30");
+    expect(netWorth(hueke, "month", periods, "NTD", "accounting")).toEqual({
+      assets: ["50000", "49400", "50400"],
+      liabilities: ["0", "-300", "-300"],
+      net: ["50000", "49100", "50100"],
+    });
+    expect(netWorth(hueke, "month", periods, "NTD").assets).toEqual(["50000", "50400", "50400"]);
+  });
+});
+
+describe("incomeExpense", () => {
+  it("totals income and expense by period on the accounting axis, empty periods included", () => {
+    const periods = periodsBetween(hueke, "month", "2026-09-30", "2026-12-15");
+    expect(periods.map((p) => p.label)).toEqual(["2026-09", "2026-10", "2026-11", "2026-12"]);
+    expect(
+      incomeExpense(hueke, "month", periods).map((p) => [
+        p.period.label,
+        p.income.map((a) => a.value),
+        p.expense.map((a) => a.value),
+        p.total.map((a) => a.value),
+      ]),
+    ).toEqual([
+      ["2026-09", ["-50000"], [], ["-50000"]],
+      ["2026-10", [], ["900"], ["900"]],
+      ["2026-11", ["-1000"], [], ["-1000"]],
+      ["2026-12", [], [], []],
+    ]);
+    expect(mainCommodity(incomeExpense(hueke, "month", periods))).toBe("NTD");
+    expect(flowRoots(hueke)).toEqual({ income: "Income", expense: "Expenses" });
+  });
+
+  it("keeps only the chosen commodity", () => {
+    const periods = periodsBetween(hueke, "year", "2026-11-03", "2026-11-03");
+    expect(incomeExpense(hueke, "year", periods, ["USD"])[0]?.income).toEqual([]);
+    expect(incomeExpense(hueke, "year", periods, ["NTD"])[0]?.income).toEqual([
+      { value: "-51000", commodity: "NTD" },
+    ]);
+  });
+});
+
+describe("periods", () => {
+  it("steps through each kind of period, with Core's labels", () => {
+    const labels = (bucket: Parameters<typeof periodsBetween>[1], first: string, last: string) =>
+      periodsBetween(hueke, bucket, first, last).map((p) => p.label);
+    expect(labels("quarter", "2025-08-10", "2026-02-10")).toEqual([
+      "2025-Q3",
+      "2025-Q4",
+      "2026-Q1",
+    ]);
+    expect(labels("week", "2026-12-26", "2027-01-02")).toEqual(["2026-W52", "2027-W01"]);
+    expect(labels("day", "2026-02-28", "2026-03-01")).toEqual(["2026-02-28", "2026-03-01"]);
+    expect(labels("year", "2025-05-05", "2026-05-05")).toEqual(["2025", "2026"]);
+  });
+});
+
+describe("shiftDate", () => {
+  it("moves days and weeks from the date, longer periods from the 1st", () => {
+    expect(shiftDate("2026-03-01", "day", -1)).toBe("2026-02-28");
+    expect(shiftDate("2026-12-28", "week", 1)).toBe("2027-01-04");
+    expect(shiftDate("2026-01-31", "month", 1)).toBe("2026-02-01");
+    expect(shiftDate("2026-01-15", "month", -1)).toBe("2025-12-01");
+    expect(shiftDate("2026-11-20", "quarter", 1)).toBe("2027-02-01");
+    expect(shiftDate("2026-05-05", "year", -2)).toBe("2024-05-01");
+  });
+});
+
+describe("periodTime", () => {
+  it("turns a quarter label into the months it covers", () => {
+    expect(periodTime("quarter", "2026-Q4")).toBe("2026-10..2026-12");
+    expect(periodTime("quarter", "2026-Q1")).toBe("2026-01..2026-03");
+    expect(periodTime("month", "2026-10")).toBe("2026-10");
+    expect(periodTime("week", "2026-W45")).toBe("2026-W45");
+  });
+});
+
+describe("axisTicks", () => {
+  it("marks where a year starts", () => {
+    expect(axisTicks("month", ["2025-12", "2026-01", "2026-02"])).toEqual([
+      { short: "12", marker: { year: "2025" } },
+      { short: "1", marker: { year: "2026" } },
+      { short: "2" },
+    ]);
+    expect(axisTicks("quarter", ["2026-Q4", "2027-Q1"]).map((x) => x.marker?.year)).toEqual([
+      "2026",
+      "2027",
+    ]);
+    expect(axisTicks("week", ["2026-W52", "2027-W01"])).toEqual([
+      { short: "W52", marker: { year: "2026" } },
+      { short: "W01", marker: { year: "2027" } },
+    ]);
+    expect(axisTicks("year", ["2025", "2026"])).toEqual([{ short: "2025" }, { short: "2026" }]);
+  });
+
+  it("marks months and years for days", () => {
+    expect(axisTicks("day", ["2026-12-31", "2027-01-01", "2027-01-02", "2027-02-01"])).toEqual([
+      { short: "31", marker: { year: "2026", month: "12" } },
+      { short: "1", marker: { year: "2027", month: "01" } },
+      { short: "2" },
+      { short: "1", marker: { month: "02" } },
+    ]);
+  });
+});
+
+describe("periodsBetween", () => {
+  it("lists every period from the first date's to the last date's", () => {
+    const labels = (bucket: Parameters<typeof periodsBetween>[1], a: string, b: string) =>
+      periodsBetween(hueke, bucket, a, b).map((p) => p.label);
+    expect(labels("month", "2026-09-25", "2026-12-01")).toEqual([
+      "2026-09",
+      "2026-10",
+      "2026-11",
+      "2026-12",
+    ]);
+    expect(labels("quarter", "2026-09-25", "2026-10-01")).toEqual(["2026-Q3", "2026-Q4"]);
+    expect(labels("week", "2026-12-28", "2027-01-05")).toEqual(["2027-W01", "2027-W02"]);
+    expect(labels("year", "2026-01-01", "2026-12-31")).toEqual(["2026"]);
+  });
+
+  it("knows the dates the ledger covers on the accounting axis", () => {
+    expect(accountingRange(hueke)).toEqual({ first: "2026-09-25", last: "2026-11-01" });
+  });
+
+  it("leaves planned and cancelled transactions out of the range", () => {
+    const later = ledger(`${DECLARATIONS}
+2026-10-01 * "Lunch"
+    Expenses:Food     120 NTD
+    Assets:Cash
+
+2030-01-01 ! "Loan payment"
+    Expenses:Interest   500 NTD
+    Assets:Cash
+
+2031-01-01 # "Cancelled"
+    Expenses:Food     100 NTD
+    Assets:Cash
+`);
+    expect(accountingRange(later)).toEqual({ first: "2026-10-01", last: "2026-10-01" });
+  });
+});
+
+describe("categoryShares", () => {
+  const spending = ledger(`${DECLARATIONS}
+2026-10-01 * "Lunch"
+    Expenses:Food:Lunch     120 NTD
+    Expenses:Food:Dinner    200 NTD
+    Expenses:Transport       50 NTD
+    Expenses:Transport       2.50 USD
+    Expenses                 10 NTD
+    Assets:Cash            -380 NTD
+    Assets:Cash           -2.50 USD
+
+2026-10-02 * "Salary"
+    Assets:Cash            1000 NTD
+    Income:Salary         -1000 NTD
+`);
+  const shares = (type: "income" | "expense", commodity: string, of = spending): unknown[] =>
+    categoryShares(of, "month", "2026-10", type, commodity).map((s) => [s.account, s.amount.value]);
+
+  it("gives each top-level category with its sub-accounts, and a root's own postings", () => {
+    expect(shares("expense", "NTD")).toEqual([
+      ["Expenses", "10"],
+      ["Expenses:Food", "320"],
+      ["Expenses:Transport", "50"],
+    ]);
+    expect(shares("income", "NTD")).toEqual([["Income:Salary", "-1000"]]);
+  });
+
+  it("takes a quarter as the months it covers", () => {
+    expect(
+      categoryShares(hueke, "quarter", "2026-Q4", "expense", "NTD").map((x) => x.amount.value),
+    ).toEqual(["900"]);
+    expect(categoryShares(hueke, "month", "2026-11", "expense", "NTD")).toEqual([]);
+  });
+
+  it("keeps only the categories with the commodity", () => {
+    expect(shares("expense", "USD")).toEqual([["Expenses:Transport", "2.5"]]);
+  });
+
+  it("keeps the two sides apart when income and expense are combined", () => {
+    const combined = ledger(`option income-expense on
+${DECLARATIONS}
+2026-10-01 * "Refund and lunch"
+    Expenses:Food     300 NTD
+    Income:Food      -100 NTD
+    Income:Salary   -1000 NTD
+    Assets:Cash       800 NTD
+`);
+    expect(shares("expense", "NTD", combined)).toEqual([["IncomeExpenses:Food", "300"]]);
+    expect(shares("income", "NTD", combined)).toEqual([
+      ["IncomeExpenses:Food", "-100"],
+      ["IncomeExpenses:Salary", "-1000"],
+    ]);
+  });
+});

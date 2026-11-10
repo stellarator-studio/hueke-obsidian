@@ -1,0 +1,136 @@
+/* The calendar: the month's grid, its days and their entries. */
+
+.hueke-calendar {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--font-ui-smaller);
+  margin-top: var(--size-4-2);
+}
+
+.hueke-calendar th {
+  color: var(--text-muted);
+  font-weight: var(--font-medium);
+  padding-bottom: var(--size-2-2);
+}
+
+.hueke-calendar td {
+  position: relative;
+  height: 7.5em;
+  vertical-align: top;
+  border: 1px solid var(--background-modifier-border);
+  padding: var(--size-2-1);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.hueke-calendar td.hueke-outside {
+  background: var(--background-secondary);
+  color: var(--text-faint);
+}
+
+.hueke-calendar .hueke-day {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  line-height: 1.4;
+}
+
+/* A day with a Balance assertion: a dot in its top right corner, in the color of Balance chips. */
+.hueke-balance-dot {
+  position: absolute;
+  top: var(--size-2-3);
+  right: var(--size-2-3);
+  z-index: 1;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--hueke-balance);
+}
+
+.hueke-calendar td.hueke-outside .hueke-dot {
+  opacity: 0.15;
+}
+
+.hueke-calendar td.hueke-today .hueke-day {
+  color: var(--text-accent);
+  font-weight: var(--font-bold);
+}
+
+.hueke-calendar td.hueke-selected {
+  background: var(--background-modifier-hover);
+  box-shadow: inset 0 0 0 2px var(--interactive-accent);
+}
+
+.hueke-entry,
+.hueke-more {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hueke-more {
+  color: var(--text-faint);
+}
+
+.hueke-dot {
+  display: none;
+}
+
+@container hueke (max-width: 640px) {
+  .hueke-calendar td {
+    height: 6em;
+  }
+}
+
+@container hueke (max-width: 420px) {
+  /* The date in the middle of the cell, over a translucent dot centered behind it. */
+  .hueke-calendar td {
+    position: relative;
+    height: 3.2em;
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  .hueke-calendar .hueke-day {
+    position: relative;
+    z-index: 1;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  .hueke-calendar .hueke-entry,
+  .hueke-calendar .hueke-more {
+    display: none;
+  }
+
+  .hueke-dot {
+    display: block;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: var(--interactive-accent);
+    opacity: 0.35;
+  }
+
+  .hueke-dot-1 {
+    width: 18px;
+    height: 18px;
+  }
+
+  .hueke-dot-2 {
+    width: 23px;
+    height: 23px;
+  }
+
+  .hueke-dot-3 {
+    width: 28px;
+    height: 28px;
+  }
+
+  .hueke-dot-4 {
+    width: 33px;
+    height: 33px;
+  }
+}

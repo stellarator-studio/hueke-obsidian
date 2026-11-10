@@ -1,0 +1,420 @@
+/* Charts: the overview's bars, lines and donuts, their axes and legends. */
+
+.hueke-dashboard-section {
+  border-top: 1px solid var(--background-modifier-border);
+  padding-top: var(--size-4-2);
+}
+
+.hueke-chart {
+  margin: var(--size-4-2) 0 var(--size-4-4);
+}
+
+.hueke-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-4);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.hueke-chart-key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+}
+
+.hueke-chart-swatch {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 2px;
+}
+
+.hueke-chart-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  cursor: grab;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.hueke-chart-scroll.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.hueke-chart-svg {
+  display: block;
+  margin-left: auto;
+}
+
+.hueke-chart-chosen {
+  fill: var(--background-modifier-hover);
+}
+
+.hueke-chart-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.hueke-chart-marker {
+  stroke: var(--text-faint);
+  stroke-dasharray: 3 3;
+}
+
+.hueke-chart-marker-label {
+  fill: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.hueke-period-label {
+  font-weight: var(--font-semibold);
+}
+
+.hueke-chart-axis {
+  stroke: var(--background-modifier-border);
+}
+
+.hueke-chart-label {
+  fill: var(--text-muted);
+  font-size: 9px;
+}
+
+.hueke-bar-income {
+  fill: var(--hueke-chart-income);
+  background: var(--hueke-chart-income);
+}
+
+.hueke-bar-expense {
+  fill: var(--hueke-chart-expense);
+  background: var(--hueke-chart-expense);
+}
+
+/* Line charts: the line takes the series' color as its stroke, a point as its fill, and the
+   legend's swatch as its background. */
+.hueke-chart-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.hueke-chart-point {
+  stroke: var(--background-primary);
+  stroke-width: 1;
+}
+
+.hueke-line-net {
+  --hueke-series: var(--hueke-chart-balance);
+}
+
+.hueke-chart-line.hueke-line-net {
+  stroke: var(--hueke-series);
+}
+
+.hueke-chart-point.hueke-line-net,
+.hueke-chart-swatch.hueke-line-net {
+  fill: var(--hueke-series);
+  background: var(--hueke-series);
+}
+
+.hueke-chart-line.hueke-line-net {
+  stroke-width: 3;
+}
+
+.hueke-share {
+  margin-top: var(--size-4-3);
+  padding: var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+
+/* Income above, expense below, apart by a thin rule. */
+.hueke-share-part {
+  padding: var(--size-4-3) 0;
+}
+
+.hueke-share-part + .hueke-share-part {
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.hueke-donut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-3) var(--size-4-6);
+}
+
+.hueke-donut-figure {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.hueke-donut-svg {
+  display: block;
+  transform: rotate(-90deg);
+}
+
+.hueke-donut-svg circle {
+  fill: none;
+}
+
+.hueke-donut-track {
+  stroke: var(--background-modifier-border);
+}
+
+.hueke-donut-slice {
+  stroke: currentColor;
+}
+
+/* The total in the hole, in text colors; the ring carries the colors. */
+.hueke-donut-hole {
+  position: absolute;
+  pointer-events: none;
+  inset: 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  font-size: var(--font-ui-smaller);
+}
+
+.hueke-donut-total {
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.hueke-donut-legend {
+  flex: 1 1 14em;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--size-2-2) var(--size-4-2);
+  font-size: var(--font-ui-small);
+}
+
+.hueke-donut-row {
+  display: contents;
+}
+
+.hueke-donut-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hueke-donut-percent {
+  min-width: 3em;
+  text-align: end;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The period's change of the balance sheet, then its income and expense, side by side. */
+.hueke-share-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--size-4-2) var(--size-4-8);
+  margin-top: var(--size-4-2);
+  padding-bottom: var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.hueke-share-totals-title {
+  grid-column: 1 / -1;
+  justify-self: start;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.hueke-share-totals {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: end;
+  justify-items: end;
+  align-items: baseline;
+  gap: var(--size-2-2) var(--size-4-2);
+  font-size: var(--font-ui-small);
+}
+
+/* Slice colors, in a fixed order from the largest share; the theme's own hues. */
+.hueke-slice-0 {
+  color: var(--color-blue);
+  background: var(--color-blue);
+}
+
+.hueke-slice-1 {
+  color: var(--color-orange);
+  background: var(--color-orange);
+}
+
+.hueke-slice-2 {
+  color: var(--color-green);
+  background: var(--color-green);
+}
+
+.hueke-slice-3 {
+  color: var(--color-purple);
+  background: var(--color-purple);
+}
+
+.hueke-slice-4 {
+  color: var(--color-yellow);
+  background: var(--color-yellow);
+}
+
+.hueke-slice-5 {
+  color: var(--color-cyan);
+  background: var(--color-cyan);
+}
+
+.hueke-slice-6 {
+  color: var(--color-pink);
+  background: var(--color-pink);
+}
+
+.hueke-slice-other {
+  color: var(--text-faint);
+  background: var(--text-faint);
+}
+
+/* A short line under a section's title, such as which time axis it counts on. */
+.hueke-dashboard-section > h4 {
+  margin-bottom: var(--size-2-2);
+}
+
+.hueke-section-desc {
+  margin: 0 0 var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+@container hueke (max-width: 420px) {
+  .hueke-donut {
+    justify-content: center;
+  }
+
+  .hueke-donut-legend {
+    flex-basis: 100%;
+  }
+}
+
+/* The account tab's calendar heatmap: the weekdays fixed at the left, the weeks scrolling. Each
+   side of zero has four steps, mixed from its color into the background, so the steps keep their
+   order of lightness in light and dark themes alike. */
+
+.hueke-heat-body {
+  display: flex;
+  align-items: flex-start;
+}
+
+.hueke-heat-weekdays {
+  flex: none;
+  box-sizing: border-box;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.hueke-heat-weekday {
+  display: flex;
+  align-items: center;
+}
+
+.hueke-heat-body .hueke-chart-scroll {
+  flex: 1;
+  min-width: 0;
+}
+
+.hueke-heat-scale {
+  gap: 2px;
+}
+
+.hueke-heat-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.hueke-heatmap {
+  position: relative;
+}
+
+.hueke-heatmap.is-color-blind {
+  --hueke-heat-positive: var(--color-blue);
+  --hueke-heat-negative: var(--color-orange);
+}
+
+/* Each color's cells are one path: squares inset by a pixel, stroked in their own color with
+   round joins, which gives them their size and rounded corners. */
+.hueke-heat-cells {
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.hueke-heat-blank {
+  --hueke-heat: var(--background-secondary);
+}
+
+.hueke-heat-zero {
+  --hueke-heat: var(--background-modifier-border);
+}
+
+.hueke-heat-outline {
+  fill: none;
+  stroke: var(--text-normal);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.hueke-heat-tip {
+  position: absolute;
+  z-index: var(--layer-tooltip, 40);
+  padding: var(--size-2-1) var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.hueke-heat-positive-1 {
+  --hueke-heat: color-mix(in oklab, var(--hueke-heat-positive) 30%, var(--background-primary));
+}
+.hueke-heat-positive-2 {
+  --hueke-heat: color-mix(in oklab, var(--hueke-heat-positive) 52%, var(--background-primary));
+}
+.hueke-heat-positive-3 {
+  --hueke-heat: color-mix(in oklab, var(--hueke-heat-positive) 76%, var(--background-primary));
+}
+.hueke-heat-positive-4 {
+  --hueke-heat: var(--hueke-heat-positive);
+}
+.hueke-heat-negative-1 {
+  --hueke-heat: color-mix(in oklab, var(--hueke-heat-negative) 30%, var(--background-primary));
+}
+.hueke-heat-negative-2 {
+  --hueke-heat: color-mix(in oklab, var(--hueke-heat-negative) 52%, var(--background-primary));
+}
+.hueke-heat-negative-3 {
+  --hueke-heat: color-mix(in oklab, var(--hueke-heat-negative) 76%, var(--background-primary));
+}
+.hueke-heat-negative-4 {
+  --hueke-heat: var(--hueke-heat-negative);
+}
+
+.hueke-heat-blank,
+.hueke-heat-zero,
+[class*="hueke-heat-positive-"],
+[class*="hueke-heat-negative-"] {
+  fill: var(--hueke-heat);
+  stroke: var(--hueke-heat);
+  background: var(--hueke-heat);
+}

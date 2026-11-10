@@ -1,0 +1,30 @@
+/* The catalog sidebar. */
+
+.hueke-catalog-ledger {
+  padding: 0 var(--size-2-2);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hueke-catalog-toggle {
+  cursor: pointer;
+}
+
+/*
+ * The header: Obsidian's sidebar header (nav-header) draws the buttons and the active one. It sits
+ * outside the scrolling content, between the view's header and its content, as in Obsidian's own
+ * outline and properties views, so it stays while the list scrolls; their styles apply as they are.
+ * The content below it keeps the small top padding those views have.
+ */
+.hueke-header + .view-content.hueke-view {
+  padding-top: var(--size-4-1);
+}
+
+.hueke-catalog-note {
+  margin-inline-start: var(--size-4-2);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}

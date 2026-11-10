@@ -1,0 +1,52 @@
+/* Colors and names every component uses, on Obsidian's own variables. */
+
+/*
+ * Palette: what each color stands for, from the theme's own hues, so a theme's colors carry
+ * over. Set on the body, where Obsidian sets the theme's colors, so the views and the editor share
+ * it. The accent (`--text-accent`) is kept for hovering and the account names in the editor.
+ */
+body {
+  /* Records: the kinds of name a ledger writes. */
+  --hueke-account: var(--color-cyan);
+  --hueke-entity: var(--color-yellow);
+  --hueke-tag: var(--color-cyan);
+  --hueke-anchor: var(--color-pink);
+  /* Balance assertions: the kind chip, and the calendar's dot on their days. */
+  --hueke-balance: var(--color-pink);
+  --hueke-refund: var(--color-purple);
+
+  /* Account types: the dot before an account, in the trees and on cards. */
+  --hueke-asset: var(--color-blue);
+  --hueke-liability: var(--color-orange);
+  --hueke-equity: var(--color-purple);
+  --hueke-income: var(--color-green);
+  --hueke-expense: var(--color-red);
+
+  /* States. */
+  --hueke-cleared: var(--color-green);
+  --hueke-pending: var(--text-faint);
+  --hueke-planned: var(--color-blue);
+  --hueke-cancelled: var(--color-red);
+  /* Reconciling: the mark on a posting not yet cleared. */
+  --hueke-uncleared: var(--color-orange);
+
+  /* Amounts and diagnostics. */
+  --hueke-negative: var(--color-red);
+  --hueke-warning: var(--color-orange);
+  --hueke-error: var(--text-error);
+
+  /* Charts: income and expense bars, and the balance lines. */
+  --hueke-chart-income: var(--hueke-income);
+  --hueke-chart-expense: var(--hueke-expense);
+  --hueke-chart-balance: var(--interactive-accent);
+  /* A heatmap's two sides of zero: green and red; the color-blind setting gives blue and orange,
+     which every kind of color vision tells apart (charts.css, `.is-color-blind`). */
+  --hueke-heat-positive: var(--color-green);
+  --hueke-heat-negative: var(--color-red);
+
+  /* The editor's other tokens. */
+  --hueke-syntax-string: var(--color-green);
+  --hueke-syntax-time: var(--color-blue);
+  --hueke-syntax-keyword: var(--color-purple);
+  --hueke-syntax-operator: var(--color-orange);
+}

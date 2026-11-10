@@ -1,0 +1,280 @@
+// What every ledger view shares: a choice of ledger, controls that stay while the ledgers reload,
+// a body drawn again on every change, and the message shown when there is no ledger. A panel is
+// drawn into an element the platform gives it, such as an Obsidian view's content.
+//
+// Drawing again keeps the scroll position; a step of navigation starts at the top. The ledger
+// shown is not part of the history: going back or forward moves between tabs and accounts but
+// stays on the ledger last chosen.
+
+import { presenter, type Presenter } from "../ledger/display";
+import { formatLocale, t } from "../i18n";
+import { clear, createDiv, errorBox } from "./dom";
+import type { Host, MenuItem, TitlePart } from "./host";
+import { savedObject } from "../ledger/saved";
+import type { LedgerEntry, StoreProblem } from "../ledger/store";
+
+export abstract class LedgerPanel {
+  /** Called when the panel's own state changes, for the platform to save it. */
+  onStateChange: () => void = () => {
+    // Nothing to save until the platform asks.
+  };
+  /**
+   * Moves the panel to a new state as one step of navigation, such as another tab or account. A
+   * platform with history records the step, so going back returns to the state before it.
+   * Without one, the panel just takes the new state.
+   */
+  onNavigate: (state: Record<string, unknown>) => void = (state) => {
+    this.setState(state);
+    this.onStateChange();
+  };
+  /** The chosen ledger's root; "" follows the active file. */
+  #root = "";
+  /**
+   * Counts the changes of ledger. It is saved with the state, so a state saved before the last
+   * change, such as an earlier step of the history, does not bring back the ledger it showed.
+   */
+  #rootVersion = 0;
+  /** Set by a step of navigation: the next drawing starts at the top. */
+  #toTop = false;
+  // Created when the panel is mounted; state can be set before that.
+  #container: HTMLElement | undefined;
+  #controlsEl: HTMLElement | undefined;
+  #bodyEl: HTMLElement | undefined;
+
+  constructor(protected readonly host: Host) {}
+
+  /**
+   * Whether moving around inside the panel is navigation, kept in the platform's history (back
+   * and forward). A platform may then also open other things in its place, as it does for notes.
+   */
+  readonly navigable: boolean = false;
+
+  /**
+   * Whether the controls are a header that stays above the scrolling body, as in a sidebar view.
+   * The platform then gives `mount` a place for them outside the scrolling container.
+   */
+  readonly fixedHeader: boolean = false;
+
+  /** A name for the kind of view, unique among the panels. */
+  abstract readonly type: string;
+  /** The icon's name (see `icons.ts`). */
+  abstract readonly icon: string;
+  abstract title(): string;
+
+  /**
+   * What the title is part of, shown before it as a path is, such as the page whose tab the title
+   * names; empty for a panel whose title stands alone.
+   */
+  titlePath(): readonly TitlePart[] {
+    return [];
+  }
+
+  /** What the title opens as a menu, such as the tabs of a page; empty when it opens nothing. */
+  titleMenu(): readonly MenuItem[] {
+    return [];
+  }
+
+  /** Buttons beside the panel's menu, such as a filter; `checked` marks one as active. */
+  actions(): readonly MenuItem[] {
+    return [];
+  }
+
+  /** Draws the controls once; call `refresh` when they change. */
+  protected abstract buildControls(el: HTMLElement): void;
+
+  /** Draws the body from the ledger. It may throw, such as on time text the API rejects. */
+  protected abstract render(entry: LedgerEntry, el: HTMLElement): void;
+
+  /** The panel's own state, saved by the platform. */
+  protected viewState(): Record<string, unknown> {
+    return {};
+  }
+
+  protected applyState(_state: Record<string, unknown>): void {
+    // Panels without state of their own keep nothing.
+  }
+
+  /** The entries of the panel's own menu. */
+  menu(): readonly MenuItem[] {
+    return [];
+  }
+
+  getState(): Record<string, unknown> {
+    return { ...this.viewState(), ledger: this.#root, ledgerVersion: this.#rootVersion };
+  }
+
+  setState(state: unknown): void {
+    this.#apply(state);
+    this.rebuild();
+  }
+
+  #apply(state: unknown): void {
+    const s = savedObject(state);
+    if (typeof s.ledger === "string" && s.ledger !== this.#root) {
+      const version = typeof s.ledgerVersion === "number" ? s.ledgerVersion : this.#rootVersion;
+      if (version >= this.#rootVersion) {
+        this.#root = s.ledger;
+        this.#rootVersion = version + 1;
+      }
+    }
+    this.applyState(s);
+  }
+
+  /**
+   * Navigates: `change` edits the panel's state, and the new state goes to the platform as one
+   * step. The panel is put back as it was first, so the platform sees where the step started.
+   */
+  protected navigate(change: () => void): void {
+    const before = this.getState();
+    change();
+    const after = this.getState();
+    this.#apply(before);
+    this.#toTop = true;
+    this.onNavigate(after);
+  }
+
+  /**
+   * Draws the panel into `container`, which scrolls, and follows the store; returns a function
+   * that stops it. With a `header`, outside the scrolling container, the controls go there.
+   */
+  mount(container: HTMLElement, header?: HTMLElement): () => void {
+    clear(container);
+    container.classList.add("hueke-view");
+    this.#container = container;
+    if (header) clear(header);
+    this.#controlsEl = createDiv(header ?? container, { cls: "hueke-controls" });
+    this.#bodyEl = createDiv(container, { cls: "hueke-body" });
+    this.buildControls(this.#controlsEl);
+    const off = this.host.store.on(() => {
+      this.refresh();
+    });
+    this.refresh();
+    return off;
+  }
+
+  /** Rebuilds the controls, for state set after the panel was mounted. */
+  rebuild(): void {
+    if (!this.#controlsEl) return;
+    clear(this.#controlsEl);
+    this.buildControls(this.#controlsEl);
+    this.refresh();
+  }
+
+  refresh(): void {
+    const body = this.#bodyEl;
+    if (!body) return;
+    const top = this.#toTop ? 0 : this.scrollPosition();
+    this.#toTop = false;
+    clear(body);
+    const entry = this.entry();
+    if (!entry) {
+      createDiv(body, { cls: "hueke-empty", text: problemText(this.host.store.problem) });
+      return;
+    }
+    try {
+      this.render(entry, body);
+    } catch (e) {
+      clear(body);
+      errorBox(body, e);
+    }
+    // Clearing the body shortened it, which moved the view up; back to where it was.
+    this.scrollTo(top);
+  }
+
+  /** The ledger shown: the chosen one, else the active file's, else the first. */
+  protected entry(): LedgerEntry | undefined {
+    const { ledgers } = this.host.store;
+    return (
+      ledgers.get(this.#root) ??
+      ledgers.get(this.host.activeRoot() ?? "") ??
+      ledgers.values().next().value
+    );
+  }
+
+  /** The root of the ledger shown, if there is one. */
+  shownRoot(): string | undefined {
+    return this.entry()?.root;
+  }
+
+  /** How amounts are shown in a ledger, by the display settings. */
+  protected presenter(entry: LedgerEntry): Presenter {
+    return presenter(entry.ledger, this.host.settings());
+  }
+
+  /** How far the panel is scrolled down, in pixels. */
+  scrollPosition(): number {
+    return this.#container?.scrollTop ?? 0;
+  }
+
+  /** Scrolls the panel, such as back to where a step of the history was left. */
+  scrollTo(top: number): void {
+    if (this.#container) this.#container.scrollTop = top;
+  }
+
+  /** The ledgers to choose from, the chosen one ("" follows the active file), and the choosing. */
+  protected ledgerChoice(entry: LedgerEntry | undefined): LedgerChoice {
+    const roots = [...this.host.store.ledgers.keys()];
+    return {
+      value: this.#root,
+      options:
+        roots.length === 0
+          ? []
+          : [
+              { root: "", text: t("view.ledger.active", { root: entry?.root ?? "—" }) },
+              ...roots.map((r) => ledgerOption(this.host.store.ledgers.get(r), r)),
+            ],
+      choose: (root) => {
+        if (root !== this.#root) {
+          this.#root = root;
+          this.#rootVersion++;
+        }
+        this.refresh();
+        this.onStateChange();
+      },
+    };
+  }
+}
+
+/** Why there is no ledger to show, in words. */
+export function problemText(problem: StoreProblem | undefined): string {
+  switch (problem?.kind) {
+    case "loading":
+      return t("store.loading");
+    case "failed":
+      return t("store.failed", { message: problem.message });
+    case "none":
+    case undefined:
+      return t("store.none");
+  }
+}
+
+/**
+ * A ledger as an option of the choice: its root, with how many transactions and files it has as
+ * a note beside it.
+ */
+export function ledgerOption(entry: LedgerEntry | undefined, root: string): LedgerOption {
+  if (!entry) return { root, text: root };
+  const count = new Intl.NumberFormat(formatLocale());
+  return {
+    root,
+    text: root,
+    note: t("view.ledger.summary", {
+      transactions: count.format(entry.ledger.transactions.length),
+      files: count.format(entry.files.size),
+    }),
+  };
+}
+
+/** An option of the choice of ledger: its root, "" following the active file. */
+export interface LedgerOption {
+  readonly root: string;
+  readonly text: string;
+  readonly note?: string;
+}
+
+/** A choice of ledger: its options, and the one chosen. */
+export interface LedgerChoice {
+  readonly value: string;
+  readonly options: readonly LedgerOption[];
+  readonly choose: (root: string) => void;
+}
