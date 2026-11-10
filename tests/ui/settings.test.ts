@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { chooseLanguage, setPlatformLanguage } from "../../srcs/i18n";
+import {
+  DEFAULT_LEDGER_SETTINGS,
+  ledgerSettingsFrom,
+  SHARED_SETTINGS,
+} from "../../srcs/ui/settings";
+
+const fields = SHARED_SETTINGS.flatMap((g) => g.fields);
+const field = (name: string) => {
+  const f = fields.find((x) => x.name === name);
+  if (!f) throw new Error(`no setting ${name}`);
+  return f;
+};
+
+describe("SHARED_SETTINGS", () => {
+  it("reads each setting and changes only it", () => {
+    for (const f of fields) {
+      if (f.kind === "toggle") {
+        const change = f.set(!f.get(DEFAULT_LEDGER_SETTINGS));
+        expect(Object.keys(change)).toHaveLength(1);
+        expect(f.get({ ...DEFAULT_LEDGER_SETTINGS, ...change })).toBe(
+          !f.get(DEFAULT_LEDGER_SETTINGS),
+        );
+      } else {
+        const values = f.options().map(([v]) => v);
+        expect(values).toContain(f.get(DEFAULT_LEDGER_SETTINGS));
+        for (const v of values) expect(f.get({ ...DEFAULT_LEDGER_SETTINGS, ...f.set(v) })).toBe(v);
+      }
+    }
+  });
+
+  it("falls back to the default for a choice it does not know", () => {
+    const negative = field("settings.negative");
+    if (negative.kind !== "choice") throw new Error("not a choice");
+    expect(negative.set("brackets")).toEqual({ negative: "minus" });
+  });
+
+  it("reloads the ledgers only for the strict mode", () => {
+    expect(fields.filter((f) => f.reload).map((f) => f.name)).toEqual(["settings.strict"]);
+  });
+
+  it("names its choices in the current language", () => {
+    const negative = field("settings.negative");
+    if (negative.kind !== "choice") throw new Error("not a choice");
+    const parentheses = (): string | undefined =>
+      negative.options().find(([v]) => v === "parentheses")?.[1];
+    chooseLanguage("es");
+    expect(parentheses()).toBe("Paréntesis: (1,234)");
+    chooseLanguage("en");
+    expect(parentheses()).toBe("Parentheses: (1,234)");
+  });
+});
+
+describe("the interface language", () => {
+  it("offers the platform's language first, then each language named in itself", () => {
+    const language = field("settings.language");
+    if (language.kind !== "choice") throw new Error("not a choice");
+    setPlatformLanguage("es");
+    expect(language.options()).toEqual([
+      ["auto", "Same as Obsidian (Español)"],
+      ["en", "English"],
+      ["es", "Español"],
+      ["nan", "台文"],
+      ["nan-Latn", "Tâi-gí"],
+      ["hak", "客文（四縣）"],
+    ]);
+    setPlatformLanguage("en");
+    expect(language.set("zh-TW")).toEqual({ language: "auto" });
+    expect(ledgerSettingsFrom({ language: "nan" }).language).toBe("nan");
+    expect(ledgerSettingsFrom({ language: "nan-Latn" }).language).toBe("nan-Latn");
+    expect(ledgerSettingsFrom({ language: "zh-TW" }).language).toBe("auto");
+  });
+});
+
+describe("ledgerSettingsFrom", () => {
+  it("takes the default for anything missing or unknown", () => {
+    expect(ledgerSettingsFrom(undefined)).toEqual(DEFAULT_LEDGER_SETTINGS);
+    expect(ledgerSettingsFrom({ negative: "parentheses", weekStart: "monday", scope: 3 })).toEqual({
+      ...DEFAULT_LEDGER_SETTINGS,
+      negative: "parentheses",
+    });
+  });
+});

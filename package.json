@@ -1,0 +1,39 @@
+{
+  "name": "@hueke/hueke-obsidian",
+  "version": "0.0.2",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.15.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "pnpm core && tsc && node --env-file-if-exists=.env esbuild.config.js",
+    "dev": "pnpm core && node --env-file-if-exists=.env esbuild.config.js --watch",
+    "core": "node -e \"if (/link:\\.\\.\\/hueke/.test(fs.readFileSync('pnpm-workspace.yaml', 'utf8'))) child_process.execSync('pnpm --dir ../hueke build', { stdio: 'inherit' })\"",
+    "hueke:link": "pnpm --dir ../hueke build && pnpm link ../hueke",
+    "hueke:unlink": "pnpm unlink @hueke/hueke",
+    "hueke:released": "node -e \"if (/link:\\.\\.\\/hueke/.test(fs.readFileSync('pnpm-workspace.yaml', 'utf8'))) { console.error('@hueke/hueke is linked to ../hueke; run pnpm hueke:unlink before committing'); process.exit(1) }\"",
+    "check": "pnpm core && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm hueke:released",
+    "typecheck": "tsc && tsc -p tsconfig.shared.json",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.43.13",
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.5",
+    "esbuild": "0.28.2",
+    "eslint": "10.13.0",
+    "eslint-config-prettier": "10.1.8",
+    "@hueke/hueke": "0.0.2",
+    "obsidian": "1.14.4",
+    "prettier": "3.9.10",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.0",
+    "vitest": "5.0.5"
+  }
+}

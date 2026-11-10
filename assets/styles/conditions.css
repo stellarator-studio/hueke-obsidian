@@ -1,0 +1,129 @@
+/* Fields and controls: the panel of query conditions, toggles, a dropdown in a sentence, tabs. */
+
+.hueke-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2) var(--size-4-4);
+}
+
+/* A dropdown is as wide as its longest option, such as a report's name; it never gets wider
+   than the view, and long options are cut short. */
+.hueke-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.hueke-field input[type="text"] {
+  width: 10em;
+}
+
+.hueke-field select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+.hueke-field input[type="text"].hueke-narrow,
+.hueke-narrow {
+  width: 4em;
+}
+
+.hueke-dashboard-section > .hueke-filters {
+  margin-bottom: var(--size-4-2);
+}
+
+.hueke-sentence {
+  gap: var(--size-4-2);
+  color: var(--text-normal);
+}
+
+.hueke-conditions {
+  padding-bottom: var(--size-4-2);
+  margin-bottom: var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.hueke-conditions-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-3);
+}
+
+.hueke-picker-field-wrap > .hueke-field-label {
+  flex: none;
+}
+
+.hueke-mode-bar .hueke-tabs {
+  flex: 0 1 auto;
+}
+
+.hueke-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.hueke-tabs button {
+  height: auto;
+  padding: var(--size-2-2) var(--size-4-3);
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.hueke-tabs button:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.hueke-tabs button.is-active {
+  background: var(--background-modifier-active-hover);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+@container hueke (max-width: 640px) {
+  .hueke-filters {
+    gap: var(--size-4-2);
+  }
+
+  .hueke-filters .hueke-field:not(.hueke-toggle) {
+    flex: 1 1 45%;
+  }
+
+  .hueke-field input[type="text"] {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .hueke-field select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .hueke-conditions {
+    position: relative;
+  }
+}
+
+@container hueke (max-width: 420px) {
+  .hueke-filters .hueke-field:not(.hueke-toggle) {
+    flex-basis: 100%;
+  }
+
+  .hueke-filters .hueke-field > span {
+    flex: 0 0 4.5em;
+  }
+}

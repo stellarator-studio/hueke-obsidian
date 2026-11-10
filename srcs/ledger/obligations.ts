@@ -1,0 +1,120 @@
+// The obligations listed for a set of conditions. Core's `obligations` takes one entity at most;
+// with several, the obligations of any of them are listed: Core is asked once per entity, and the
+// rows kept are those of its answer with no entity, so they stay in its order.
+
+import {
+  obligations,
+  type Amount,
+  type Hueke,
+  type Id,
+  type ObligationProgress,
+  type Posting,
+} from "@hueke/hueke";
+import { sumByCommodity } from "./amounts";
+import { perLedger } from "./memo";
+import { compareText } from "./order";
+import { postingIndex, postingRows, type PostingRow } from "./rows";
+import { dateOf } from "./timeline";
+
+export interface ObligationConditions {
+  /** Empty for every obligation account. */
+  readonly accounts: readonly Id[];
+  /** Empty for everyone's. */
+  readonly entities: readonly Id[];
+  /** "" for every posting. */
+  readonly at: string;
+  readonly all: boolean;
+}
+
+/** Throws on a time `at` that Core rejects. */
+export function obligationRows(ledger: Hueke, c: ObligationConditions): ObligationProgress[] {
+  const base = {
+    // An empty list of accounts would match none.
+    ...(c.accounts.length > 0 && { accounts: c.accounts }),
+    ...(c.at !== "" && { at: c.at }),
+    all: c.all,
+  };
+  const rows = obligations(ledger, base);
+  if (c.entities.length === 0) return rows;
+  const key = (r: ObligationProgress): string => `${r.account}\u0000${r.commodity}`;
+  const kept = new Set(
+    c.entities.flatMap((entity) => obligations(ledger, { ...base, entity }).map(key)),
+  );
+  return rows.filter((r) => kept.has(key(r)));
+}
+
+/** One entity's obligations: their postings, and their total. */
+export interface EntityObligations {
+  /** null for obligations with no entity. */
+  readonly entity: Id | null;
+  /**
+   * In the ledger's order; a posting of an obligation with several entities is in each group.
+   */
+  readonly postings: readonly Posting[];
+  /** The postings with their transactions, newest first by effective date; a day's in reverse. */
+  readonly rows: readonly PostingRow[];
+  /**
+   * The postings' amounts added up, one per commodity, in the ledger's signs: what is owed to
+   * you is positive, what you owe negative.
+   */
+  readonly total: readonly Amount[];
+}
+
+/**
+ * The rows grouped by entity, as Core gives each obligation its entities: an obligation with
+ * several is in each of their groups. With `only`, just those entities' groups. The group with the
+ * most recent posting first; on the same date, by the entities' IDs, with the obligations that
+ * have none last.
+ */
+export function obligationsByEntity(
+  ledger: Hueke,
+  rows: readonly ObligationProgress[],
+  only: readonly Id[] = [],
+): EntityObligations[] {
+  const index = postingIndex(ledger);
+  // The postings of several obligations together, in the order the ledger has them.
+  const position = new Map([...index.keys()].map((id, i) => [id, i]));
+  const ids = new Map<Id | null, Set<Id>>();
+  for (const r of rows)
+    for (const entity of r.entities.length === 0 ? [null] : r.entities) {
+      if (only.length > 0 && (entity === null || !only.includes(entity))) continue;
+      const set = ids.get(entity) ?? new Set<Id>();
+      for (const id of r.postings) set.add(id);
+      ids.set(entity, set);
+    }
+  const order = (e: Id | null): string => (e === null ? "\uffff" : e);
+  return [...ids]
+    .sort(([a], [b]) => compareText(order(a), order(b)))
+    .map(([entity, set]): EntityObligations => {
+      const postings = [...set]
+        .sort((a, b) => (position.get(a) ?? 0) - (position.get(b) ?? 0))
+        .flatMap((id) => index.get(id) ?? []);
+      const rows = postingRows(ledger, postings, "effective")
+        .sort((a, b) => compareText(a.date, b.date))
+        .reverse();
+      return {
+        entity,
+        postings,
+        rows,
+        total: [...sumByCommodity(postings.map((p) => p.amount))].map(([commodity, value]) => ({
+          value,
+          commodity,
+        })),
+      };
+    })
+    .sort((a, b) => compareText(latest(b), latest(a)));
+}
+
+/** The date of a group's most recent posting; the sort above keeps groups of one date in order. */
+const latest = (g: EntityObligations): string => dateOf(g.rows[0]?.date ?? "");
+
+/**
+ * Whether each obligation is settled, over all its postings, by its account: settled when it is
+ * in every commodity it has (hueke docs/core/obligations.md).
+ */
+export const obligationSettled = perLedger((ledger: Hueke): ReadonlyMap<Id, boolean> => {
+  const settled = new Map<Id, boolean>();
+  for (const r of obligations(ledger, { all: true }))
+    settled.set(r.account, (settled.get(r.account) ?? true) && r.settled);
+  return settled;
+});

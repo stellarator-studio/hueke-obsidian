@@ -1,0 +1,266 @@
+// The filters the views share, turned into one query the way the CLI's filter options are
+// (hueke docs/cli.md, "Filters"). Empty text means the filter is not set.
+
+import { query, type Axis, type Hueke, type Query, type Transaction } from "@hueke/hueke";
+import { savedObject, savedText } from "./saved";
+import { keyOfTag, tagKey } from "./tags";
+import { feed, type FeedItem } from "./timeline";
+
+export interface Filters {
+  readonly accounts: string; // account arguments, comma-separated
+  readonly commodity: string; // only amounts in these commodities, comma-separated; shown, not queried
+  readonly involves: boolean; // only transactions with every commodity chosen: Core's `involves`
+  readonly period: string; // --period: within
+  readonly at: string; // --at: until
+  readonly axis: Axis | ""; // "" leaves the default of each API
+  readonly who: string; // entities, comma-separated
+  readonly tag: string; // tags, comma-separated
+  readonly breakdown: string; // breakdown names, one per line: a name may hold a comma
+  readonly all: boolean; // also list settled obligations
+  readonly names: boolean; // display names in place of IDs
+}
+
+export const NO_FILTERS: Filters = {
+  accounts: "",
+  commodity: "",
+  involves: false,
+  period: "",
+  at: "",
+  axis: "",
+  who: "",
+  tag: "",
+  breakdown: "",
+  all: false,
+  names: false,
+};
+
+export const AXES: readonly Axis[] = ["effective", "accounting", "txn-effective"];
+
+/** Filters read back from saved view state; anything unknown falls back to no filter. */
+export function filtersFrom(state: unknown): Filters {
+  const s = savedObject(state);
+  const text = (key: string): string => savedText(s, key, "");
+  const axis = text("axis");
+  return {
+    accounts: text("accounts"),
+    commodity: text("commodity"),
+    involves: s.involves === true,
+    period: text("period"),
+    at: text("at"),
+    axis: (AXES as readonly string[]).includes(axis) ? (axis as Axis) : "",
+    who: text("who"),
+    tag: text("tag"),
+    breakdown: text("breakdown"),
+    all: s.all === true,
+    names: s.names === true,
+  };
+}
+
+/**
+ * The conditions a view offers, as a person sets them: `time` is the period or the date as of
+ * which (`period` and `at`); `at` is the date as of which alone, for a view that has no period;
+ * `involves` keeps the transactions that have every commodity chosen; each other condition is one
+ * field.
+ */
+export type Condition =
+  | "accounts"
+  | "commodity"
+  | "involves"
+  | "time"
+  | "at"
+  | "axis"
+  | "who"
+  | "tag"
+  | "breakdown"
+  | "all"
+  | "names";
+
+/** The filters' fields a condition sets. */
+const FIELDS: Readonly<Record<Condition, readonly (keyof Filters)[]>> = {
+  accounts: ["accounts"],
+  commodity: ["commodity"],
+  involves: ["involves"],
+  time: ["period", "at"],
+  at: ["at"],
+  axis: ["axis"],
+  who: ["who"],
+  tag: ["tag"],
+  breakdown: ["breakdown"],
+  all: ["all"],
+  names: ["names"],
+};
+
+/** The filters with only the given conditions kept; the others are not set. */
+export function onlyConditions(f: Filters, conditions: readonly Condition[]): Filters {
+  const kept: Record<string, unknown> = { ...NO_FILTERS };
+  for (const c of conditions) for (const k of FIELDS[c]) kept[k] = f[k];
+  return kept as unknown as Filters;
+}
+
+/** The filters with one condition no longer set. */
+export function withoutCondition(f: Filters, condition: Condition): Filters {
+  const cleared: Record<string, unknown> = { ...f };
+  // Every commodity chosen in one transaction means nothing without commodities.
+  const fields =
+    condition === "commodity" ? [...FIELDS.commodity, ...FIELDS.involves] : FIELDS[condition];
+  for (const k of fields) cleared[k] = NO_FILTERS[k];
+  return cleared as unknown as Filters;
+}
+
+/** Whether a condition is set; `involves` only with commodities chosen. */
+export function isSet(f: Filters, condition: Condition): boolean {
+  if (condition === "involves") return f.involves && list(f.commodity).length > 0;
+  return FIELDS[condition].some((k) => f[k] !== NO_FILTERS[k]);
+}
+
+/**
+ * Whether anything narrows what is listed. Settled obligations and display names change how a
+ * listing is shown, not what it is of, so they alone do not count.
+ */
+export function hasConditions(f: Filters): boolean {
+  return (["accounts", "commodity", "time", "axis", "who", "tag", "breakdown"] as const).some((c) =>
+    isSet(f, c),
+  );
+}
+
+/**
+ * The time condition as it is set: the date as of which (`at`), or a period (`period`), written
+ * `start..end` or as one time, such as a month. `ranged` is which of the two.
+ */
+export interface TimeCondition {
+  readonly ranged: boolean;
+  readonly text: string;
+}
+
+export function timeCondition(f: Filters): TimeCondition {
+  const period = f.period.trim();
+  return period === "" ? { ranged: false, text: f.at.trim() } : { ranged: true, text: period };
+}
+
+export function withTime(f: Filters, time: TimeCondition): Filters {
+  const text = time.text.trim();
+  return time.ranged ? { ...f, at: "", period: text } : { ...f, at: text, period: "" };
+}
+
+/** What a time alone finds, or why Core cannot read it. */
+export type TimeCheck =
+  { readonly ok: true; readonly count: number } | { readonly ok: false; readonly message: string };
+
+/**
+ * Checks a time as the condition `time` would use it, on `axis` (the default when ""), and counts
+ * the transactions it finds alone, with no other condition. Core reads the text and counts; the
+ * plugin does not read time text itself. Undefined for an empty time.
+ */
+export function checkTime(
+  ledger: Hueke,
+  time: TimeCondition,
+  axis: Axis | "",
+): TimeCheck | undefined {
+  const text = time.text.trim();
+  if (text === "") return undefined;
+  try {
+    let q = query(ledger);
+    if (axis !== "") q = q.axis(axis);
+    q = time.ranged ? q.within(text) : q.until(text);
+    return { ok: true, count: [...q].length };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/**
+ * Whether an amount's commodity is among those chosen; every commodity is when none is. The
+ * condition is a comma-separated list.
+ */
+export function inCommodities(f: Filters): (commodity: string) => boolean {
+  const chosen = new Set(list(f.commodity));
+  return (commodity) => chosen.size === 0 || chosen.has(commodity);
+}
+
+/** The breakdown names of a condition, one per line, as written apart from the line's ends. */
+export const lines = (text: string): string[] =>
+  text
+    .split("\n")
+    .map((s) => s.trim())
+    .filter((s) => s !== "");
+
+export const list = (text: string): string[] =>
+  text
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s !== "");
+
+/**
+ * The query for the filters, on the given accounts, else on the filters' own. Throws on time text
+ * the API cannot read.
+ */
+export function filtered(ledger: Hueke, f: Filters, accounts: readonly string[] = []): Query {
+  let q = query(ledger);
+  if (f.axis !== "") q = q.axis(f.axis);
+  const on = accounts.length > 0 ? accounts : list(f.accounts);
+  if (on.length > 0) q = q.accounts(...on);
+  if (f.at.trim() !== "") q = q.until(f.at.trim());
+  if (f.period.trim() !== "") q = q.within(f.period.trim());
+  const who = list(f.who);
+  if (who.length > 0) q = q.entities(...who);
+  const names = lines(f.breakdown);
+  if (names.length > 0) q = q.breakdown(...names);
+  // Every commodity chosen, in the same transaction, such as both sides of an exchange.
+  const commodities = list(f.commodity);
+  if (f.involves && commodities.length > 0) q = q.involves(...commodities);
+  const tags = list(f.tag).map(keyOfTag);
+  return tags.length > 0 ? taggedOrPrimary(q, tags) : q;
+}
+
+/**
+ * The query narrowed to the tags `keys`, where a plain tag, `tag:travel`, also matches the
+ * transactions whose primary tag is `^travel`, with all their postings. Core's `tags` and
+ * `primaryTag` are separate clauses with no "or" between them, so the postings either matches
+ * are kept by ID; Core still works out everything from the query.
+ */
+function taggedOrPrimary(q: Query, keys: readonly string[]): Query {
+  const tagged = q.tags(...keys);
+  const primaries = keys.flatMap((k) => (k.startsWith(PLAIN) ? [k.slice(PLAIN.length)] : []));
+  if (primaries.length === 0) return tagged;
+  const ids = new Set(tagged.postings().map((p) => p.id));
+  for (const anchor of primaries) for (const p of q.primaryTag(anchor).postings()) ids.add(p.id);
+  // With nothing matched, the tags alone already match nothing.
+  return ids.size === 0 ? tagged : q.ids(...ids);
+}
+
+/** The scope of plain tags, the only one a primary tag has. */
+const PLAIN = "tag:";
+
+/** Whether a transaction's primary tag is one of the tags `keys`. */
+export function hasPrimaryTag(tx: Transaction, keys: readonly string[]): boolean {
+  return tx.primaryTag !== undefined && keys.includes(`${PLAIN}${tx.primaryTag}`);
+}
+
+/**
+ * What the filters match as one feed, in Core's order, dated on their axis. With no account
+ * chosen, a transaction that itself names one of the entities chosen and carries one of the tags
+ * chosen, or has one as its primary tag (each only when that condition is set), is one entry, with all its postings; so is every
+ * transaction matched under time or commodity alone. The other postings matched, and every
+ * posting under accounts, stay postings. Only entries in the commodities chosen. Throws on time
+ * text the API cannot read.
+ */
+export function queryFeed(ledger: Hueke, f: Filters): FeedItem[] {
+  const accounts = list(f.accounts);
+  const who = list(f.who);
+  const tags = list(f.tag).map(keyOfTag);
+  const whole = (tx: Transaction): boolean =>
+    accounts.length === 0 &&
+    (who.length === 0 || tx.refs.some((r) => who.includes(r.entity))) &&
+    (tags.length === 0 || tx.tags.some((x) => tags.includes(tagKey(x))) || hasPrimaryTag(tx, tags));
+  const chosen = inCommodities(f);
+  return feed(
+    ledger,
+    filtered(ledger, f).postings(),
+    whole,
+    f.axis === "" ? "effective" : f.axis,
+  ).filter((x) =>
+    x.kind === "transaction"
+      ? x.transaction.postings.some((p) => chosen(p.amount.commodity))
+      : chosen(x.row.posting.amount.commodity),
+  );
+}

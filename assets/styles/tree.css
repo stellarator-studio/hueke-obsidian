@@ -1,0 +1,194 @@
+/* Account trees: rows with twisties, guides and type dots; the obligations by entity. */
+
+.hueke-tree {
+  font-size: var(--font-ui-small);
+}
+
+.hueke-tree-row {
+  display: flex;
+  align-items: baseline;
+  position: relative;
+  padding: var(--nav-item-padding);
+  margin-bottom: var(--nav-item-margin-bottom);
+  border-radius: var(--nav-item-radius);
+  color: var(--nav-item-color);
+  line-height: var(--line-height-tight);
+}
+
+.hueke-tree-row::before {
+  content: "\200b";
+}
+
+.hueke-tree-row:hover {
+  color: var(--nav-item-color-hover);
+  background-color: var(--nav-item-background-hover);
+}
+
+.hueke-tree-row.hueke-depth-1 {
+  font-weight: var(--font-semibold);
+}
+
+.hueke-tree-twisty {
+  position: absolute;
+  margin-inline-start: calc(-1 * var(--size-4-5));
+  width: var(--size-4-4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--nav-collapse-icon-color);
+}
+
+.hueke-tree-twisty::before {
+  content: "\200b";
+}
+
+.hueke-tree-toggle {
+  cursor: var(--cursor);
+}
+
+.hueke-tree-twisty svg {
+  width: 10px;
+  height: 10px;
+  stroke-width: 4px;
+  transition: transform 0.1s ease-in-out;
+}
+
+.hueke-tree-twisty.hueke-collapsed {
+  color: var(--nav-collapse-icon-color-collapsed);
+}
+
+.hueke-tree-twisty.hueke-collapsed svg {
+  transform: rotate(calc(var(--direction) * -1 * 90deg));
+}
+
+.hueke-tree-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hueke-tree-amounts {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  padding-inline-start: var(--size-4-2);
+  text-align: right;
+  font-family: var(--font-monospace);
+  white-space: nowrap;
+}
+
+.hueke-tree-children {
+  margin-inline-start: var(--nav-item-children-margin-start);
+  padding-inline-start: var(--nav-item-children-padding-start);
+  border-inline-start: var(--nav-indentation-guide-width) solid var(--nav-indentation-guide-color);
+}
+
+.hueke-tree-marker {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-inline-end: var(--size-4-2);
+  border-radius: 50%;
+  background: var(--text-faint);
+  vertical-align: middle;
+}
+
+.hueke-tree-name {
+  display: inline;
+}
+
+.hueke-type-asset {
+  background: var(--hueke-asset);
+}
+
+.hueke-type-liability {
+  background: var(--hueke-liability);
+}
+
+.hueke-type-equity {
+  background: var(--hueke-equity);
+}
+
+.hueke-type-income {
+  background: var(--hueke-income);
+}
+
+.hueke-type-expense {
+  background: var(--hueke-expense);
+}
+
+/* Only top-level entries with entries under them are bold; flat lists stay plain. */
+.hueke-catalog .hueke-tree-row.hueke-depth-1 {
+  font-weight: var(--font-normal);
+}
+
+.hueke-catalog .hueke-tree-row.hueke-catalog-group {
+  font-weight: var(--font-semibold);
+}
+
+.hueke-card-account .hueke-tree-marker {
+  margin-inline-end: var(--size-4-1);
+}
+
+/* Catalog: a whole row is clicked, as in Obsidian's own trees, with the hover on all of it. */
+.hueke-catalog .hueke-tree-row.is-clickable {
+  cursor: var(--cursor);
+}
+
+/* The text keeps its own colors on hover; only the row's background changes. */
+.hueke-catalog .hueke-tree-row.is-clickable:hover {
+  background-color: var(--nav-item-background-hover);
+}
+
+/* The obligations tab: entities as a tree, each opening to its postings. */
+.hueke-obligation-tree .hueke-tree-row.is-clickable {
+  cursor: var(--cursor);
+  border-radius: var(--radius-s);
+}
+
+.hueke-obligation-tree .hueke-tree-row.is-clickable:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.hueke-obligation-posting .hueke-tree-label {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  min-width: 0;
+}
+
+/* The date, and after it, smaller, the time when one is written. */
+.hueke-obligation-date {
+  flex: none;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hueke-obligation-time {
+  margin-inline-start: var(--size-4-1);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
+/* A hovered posting changes as a whole: its date, time, title and amount, not just its title. */
+.hueke-obligation-posting:hover .hueke-obligation-date,
+.hueke-obligation-posting:hover .hueke-obligation-time,
+.hueke-obligation-posting:hover .hueke-obligation-description,
+.hueke-obligation-posting:hover .hueke-tree-amounts {
+  color: var(--text-accent);
+}
+
+.hueke-obligation-description {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+@container hueke (max-width: 420px) {
+  .hueke-tree-amounts {
+    font-size: var(--font-ui-smaller);
+  }
+}

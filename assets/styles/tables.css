@@ -1,0 +1,85 @@
+/* Tables: the figures, states of rows and the diagnostics. */
+
+.hueke-error,
+tr.hueke-error td {
+  color: var(--hueke-error);
+}
+
+.hueke-roots ul {
+  margin: var(--size-4-1) 0 var(--size-4-4);
+}
+
+.hueke-root-failed {
+  color: var(--hueke-error);
+}
+
+.hueke-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.hueke-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-ui-small);
+}
+
+.hueke-table th {
+  text-align: left;
+  color: var(--text-muted);
+  font-weight: var(--font-medium);
+  border-bottom: 1px solid var(--background-modifier-border);
+  white-space: nowrap;
+}
+
+.hueke-table td,
+.hueke-table th {
+  padding: var(--size-2-2) var(--size-4-2);
+  vertical-align: top;
+}
+
+.hueke-table tbody tr + tr td {
+  border-top: 1px solid var(--background-modifier-border-hover);
+}
+
+.hueke-planned,
+.hueke-cancelled {
+  color: var(--text-faint);
+}
+
+.hueke-cancelled {
+  text-decoration: line-through;
+}
+
+tr.hueke-uncleared td:first-child {
+  box-shadow: inset 3px 0 0 var(--hueke-uncleared);
+}
+
+tr.hueke-figure td {
+  font-weight: var(--font-semibold);
+}
+
+tr.hueke-warning td:nth-child(2) {
+  color: var(--hueke-warning);
+}
+
+tr.hueke-error td:nth-child(2) {
+  font-weight: var(--font-semibold);
+}
+
+.is-mobile .hueke-table td {
+  padding-top: var(--size-4-2);
+  padding-bottom: var(--size-4-2);
+}
+
+.hueke-table th.hueke-figure-head {
+  text-align: right;
+}
+
+@container hueke (max-width: 640px) {
+  .hueke-table td,
+  .hueke-table th {
+    padding-left: var(--size-2-3);
+    padding-right: var(--size-2-3);
+  }
+}

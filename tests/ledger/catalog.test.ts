@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import { accountsWithoutObligations, catalog, type AccountNode } from "../../srcs/ledger/catalog";
+import { DECLARATIONS, ledger } from "../helpers";
+
+const hueke = ledger(`${DECLARATIONS}
+commodity CAMERA
+    item
+
+account Bank:Checking
+    display-name Main checking account
+
+entity NAT
+    display-name "Natalie"
+
+2026-10-11 * %lunch-1011 "Lunch" @NAT #claim
+    Expenses:Food:Lunch     600 NTD
+    Assets:Cash            -600 NTD
+
+2026-10-18 * "Flight" ^tokyo-trip #travel
+    Expenses:Transport     12000 NTD
+    Bank:Checking         -12000 NTD
+
+2026-10-20 * "Lunch refund" #refund:lunch-1011
+    Assets:Cash             200 NTD
+    Spending:Food          -200 NTD
+
+2026-10-19 * "Camera"
+    Assets:Gear             1 CAMERA {{30000 NTD}}
+    Bank:Checking      -30000 NTD
+`);
+
+/** Each account with its depth, in tree order. */
+function outline(nodes: readonly AccountNode[], depth = 0): string[] {
+  return nodes.flatMap((n) => [
+    `${"  ".repeat(depth)}${n.name}`,
+    ...outline(n.children, depth + 1),
+  ]);
+}
+
+describe("catalog", () => {
+  const c = catalog(hueke);
+
+  it("nests the accounts by name, with parents that exist only through their children", () => {
+    expect(outline(c.accounts)).toEqual([
+      "Assets",
+      "  Cash",
+      "  Gear",
+      "  Receivable",
+      "Expenses",
+      "  Food",
+      "    Lunch",
+      "  Transport",
+      "Bank",
+      "  Checking",
+      "Spending",
+      "  Food",
+    ]);
+  });
+
+  it("gives an account its root's type and its display name", () => {
+    const bank = c.accounts.find((n) => n.account === "Bank");
+    expect(bank?.type).toBe("asset");
+    expect(bank?.children[0]?.displayName).toBe("Main checking account");
+    expect(bank && "displayName" in bank).toBe(false);
+    // A root the ledger does not know comes after the known ones, with no type.
+    expect(c.accounts.find((n) => n.account === "Spending")).not.toHaveProperty("type");
+  });
+
+  it("lists entities with their display names", () => {
+    expect(c.entities).toEqual([{ id: "NAT", name: "Natalie" }]);
+  });
+
+  it("lists tags by scope, and primary tags apart", () => {
+    expect(c.tags).toEqual([
+      { scope: "refund", anchors: ["lunch-1011"] },
+      { scope: "tag", anchors: ["claim", "travel"] },
+    ]);
+    expect(c.primaryTags).toEqual(["tokyo-trip"]);
+  });
+
+  it("lists commodities and marks items", () => {
+    expect(c.commodities).toEqual([
+      { id: "NTD", item: false },
+      { id: "USD", item: false },
+      { id: "CAMERA", item: true },
+    ]);
+  });
+});
+
+describe("accountsWithoutObligations", () => {
+  it("keeps an obligation account but not the obligations under it", () => {
+    const owed = ledger(`${DECLARATIONS}
+2026-10-11 * "Lunch"
+    Expenses:Food                   600 NTD
+    Assets:Receivable:lunch-1011    400 NTD @NAT
+    Assets:Cash                   -1000 NTD
+`);
+    expect(outline(catalog(owed).accounts)).toContain("    lunch-1011");
+    expect(outline(accountsWithoutObligations(owed))).toEqual([
+      "Assets",
+      "  Cash",
+      "  Receivable",
+      "Expenses",
+      "  Food",
+    ]);
+  });
+});
+
+describe("catalog metadata", () => {
+  it("lists the metadata keys written, with how often, transactions and postings each once", () => {
+    const meta = ledger(`${DECLARATIONS}
+2026-10-11 * "Lunch"
+    ;; place: Taipei
+    Expenses:Food     300 NTD
+        ;; receipt: R-1
+    Assets:Cash
+
+2026-10-12 * "Dinner"
+    ;; place: Tainan
+    Expenses:Food     500 NTD
+    Assets:Cash
+`);
+    expect(catalog(meta).metadata).toEqual([
+      { key: "place", count: 2 },
+      { key: "receipt", count: 1 },
+    ]);
+  });
+});

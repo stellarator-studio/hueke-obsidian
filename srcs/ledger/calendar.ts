@@ -1,0 +1,227 @@
+// The calendar view's data: the transactions of one month on the txn-effective axis (hueke
+// docs/core/query.md, "Common queries"), by local date, the month laid out in weeks, and how busy
+// a day is compared with the rest of the ledger. The calendar is precise to the day: a
+// transaction whose time covers several days, such as a month or an interval, is on no day of it,
+// and is listed apart.
+
+import { periodLabel, query, type Hueke, type Transaction, type Weekday } from "@hueke/hueke";
+import { perLedger } from "./memo";
+import { compareText } from "./order";
+
+export const WEEKDAYS: readonly Weekday[] = [
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
+];
+
+/** Today's local date on this device, "2026-11-03". */
+export function today(): string {
+  const d = new Date();
+  const two = (n: number): string => String(n).padStart(2, "0");
+  return `${String(d.getFullYear())}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+/** "2026-11" for the month containing a local date "2026-11-03". */
+export const monthOf = (date: string): string => date.slice(0, 7);
+
+/** "2026-11" for a year and a month 1–12. */
+export function monthKey(year: number, month: number): string {
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
+}
+
+/** The month `delta` months after `month`. */
+export function shiftMonth(month: string, delta: number): string {
+  const [y = 0, m = 1] = month.split("-").map(Number);
+  const index = y * 12 + (m - 1) + delta;
+  return monthKey(Math.floor(index / 12), (index % 12) + 1);
+}
+
+function daysIn(month: string): number {
+  const [y = 0, m = 1] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+
+/** Monday 0 … Sunday 6. */
+function weekdayIndex(date: string): number {
+  const [y = 0, m = 1, d = 1] = date.split("-").map(Number);
+  return (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+}
+
+/** The weekday of a local date. */
+export function weekdayOf(date: string): Weekday {
+  return WEEKDAYS[weekdayIndex(date)] ?? "monday";
+}
+
+/** The weekday names in the order the ledger's weeks start. */
+export function weekdays(weekStart: Weekday): Weekday[] {
+  const start = WEEKDAYS.indexOf(weekStart);
+  return WEEKDAYS.map((_, i) => WEEKDAYS[(start + i) % 7] ?? "monday");
+}
+
+/** A local date moved by `n` days. */
+export function addDays(date: string, n: number): string {
+  const [y = 0, m = 1, d = 1] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/**
+ * The month laid out in whole weeks starting on the ledger's week start; the first and last week
+ * are filled with days of the months around it.
+ */
+export function monthGrid(month: string, weekStart: Weekday): string[][] {
+  const first = `${month}-01`;
+  const lead = (weekdayIndex(first) - WEEKDAYS.indexOf(weekStart) + 7) % 7;
+  const total = Math.ceil((lead + daysIn(month)) / 7) * 7;
+  const weeks: string[][] = [];
+  for (let i = 0; i < total; i += 7)
+    weeks.push(Array.from({ length: 7 }, (_, j) => addDays(first, i + j - lead)));
+  return weeks;
+}
+
+/** Whether a transaction's own effective time covers more than one local day. */
+export function spansDays(t: Transaction): boolean {
+  return t.effective.localEnd !== t.effective.localDate;
+}
+
+/**
+ * The transactions of one day each from `first` to `last`, by local date. Those that cover
+ * several days are left out; see `spanningBetween`.
+ */
+export function transactionsBetween(
+  ledger: Hueke,
+  first: string,
+  last: string,
+): Map<string, Transaction[]> {
+  const days = new Map<string, Transaction[]>();
+  for (const t of query(ledger).axis("txn-effective").overlaps(`${first}..${last}`)) {
+    if (spansDays(t)) continue;
+    const day = t.effective.localDate;
+    const list = days.get(day);
+    if (list) list.push(t);
+    else days.set(day, [t]);
+  }
+  return days;
+}
+
+/**
+ * The transactions that cover several days and overlap the days from `first` to `last`, by their
+ * first day, then their last.
+ */
+export function spanningBetween(ledger: Hueke, first: string, last: string): Transaction[] {
+  return [...query(ledger).axis("txn-effective").overlaps(`${first}..${last}`)]
+    .filter(spansDays)
+    .sort(
+      (a, b) =>
+        compareText(a.effective.localDate, b.effective.localDate) ||
+        compareText(a.effective.localEnd, b.effective.localEnd),
+    );
+}
+
+/** How many transactions of one day each local date has over the whole ledger. */
+export const dailyCounts = perLedger((ledger: Hueke): ReadonlyMap<string, number> => {
+  const counts = new Map<string, number>();
+  for (const t of ledger.transactions) {
+    if (spansDays(t)) continue;
+    const day = t.effective.localDate;
+    counts.set(day, (counts.get(day) ?? 0) + 1);
+  }
+  return counts;
+});
+
+/**
+ * The days, months and years that have a transaction of one day, as `2026-10-12`, `2026-10` and
+ * `2026`: the ones a date picker marks. Counted as the calendar counts days (`dailyCounts`).
+ */
+export const datesWithTransactions = perLedger((ledger: Hueke): ReadonlySet<string> => {
+  const dates = new Set<string>();
+  for (const day of dailyCounts(ledger).keys()) {
+    dates.add(day);
+    dates.add(day.slice(0, 7));
+    dates.add(day.slice(0, 4));
+  }
+  return dates;
+});
+
+/** A year, a month or a day as a date picker writes it: `2026`, `2026-10`, `2026-10-12`. */
+const PICKED = /^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/;
+
+/**
+ * The two ends of a time as a date picker shows it: a year, a month or a day, or two of the same
+ * precision joined by `..`; the same end twice for one. Undefined for any other text, which the
+ * picker leaves to Core. Only for drawing the picker: what the text means is Core's.
+ */
+export function pickedEnds(text: string): readonly [string, string] | undefined {
+  const [start = "", end, ...rest] = text.trim().split("..");
+  const last = end ?? start;
+  if (rest.length > 0 || !PICKED.test(start) || !PICKED.test(last)) return undefined;
+  return start.length === last.length ? [start, last] : undefined;
+}
+
+/**
+ * The period between two picks of the same precision, written as a date picker writes it: the
+ * earlier first, `start..end`, or one time when both are the same.
+ */
+export function pickedRange(a: string, b: string): string {
+  const [start, end] = compareText(a, b) <= 0 ? [a, b] : [b, a];
+  return start === end ? start : `${start}..${end}`;
+}
+
+/** A time a date picker offers in one press, such as this month. */
+export interface QuickTime {
+  readonly key: "today" | "thisWeek" | "thisMonth" | "lastMonth" | "thisYear";
+  readonly value: string;
+}
+
+/**
+ * Today, this week, this month, last month and this year, as of `date`, written as Core reads
+ * them; the week is Core's, as the ledger's week start makes it (`2026-W45`).
+ */
+export function quickTimes(ledger: Hueke, date: string): QuickTime[] {
+  const month = monthOf(date);
+  return [
+    { key: "today", value: date },
+    { key: "thisWeek", value: periodLabel(ledger, date, "week") },
+    { key: "thisMonth", value: month },
+    { key: "lastMonth", value: shiftMonth(month, -1) },
+    { key: "thisYear", value: date.slice(0, 4) },
+  ];
+}
+
+/**
+ * The percentile rank of a value among `values`, from 0 to 100: the share of values less than
+ * it, plus half of those equal to it, by `compare`. Such as a day's count of transactions among
+ * the days that have any, or the size of a day's change among the days with one.
+ */
+export function percentileRank<T>(
+  values: Iterable<T>,
+  compare: (a: T, b: T) => number,
+): (value: T) => number {
+  const sorted = [...values].sort(compare);
+  /** How many sorted values are less than `value`; with `equal`, those equal to it too. */
+  const before = (value: T, equal: boolean): number => {
+    let lo = 0;
+    let hi = sorted.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      const c = compare(sorted[mid] as T, value);
+      if (c < 0 || (equal && c === 0)) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  return (value) => {
+    if (sorted.length === 0) return 0;
+    const fewer = before(value, false);
+    const same = before(value, true) - fewer;
+    return ((fewer + same / 2) / sorted.length) * 100;
+  };
+}
+
+/** The size of a day's mark by its percentile rank: 1 below 25, 2 below 50, 3 below 75, else 4. */
+export function rankSize(rank: number): 1 | 2 | 3 | 4 {
+  return rank < 25 ? 1 : rank < 50 ? 2 : rank < 75 ? 3 : 4;
+}
