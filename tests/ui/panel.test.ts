@@ -26,6 +26,7 @@ function hostOf(store: LedgerStore): Host {
     openSettings: () => undefined,
     showMenu: () => undefined,
     openDialog: () => () => undefined,
+    applyPatches: () => Promise.resolve("applied"),
   };
 }
 
@@ -90,6 +91,16 @@ describe("LedgerPanel ledger choice", () => {
     const page = new Page(hostOf(emptyStore()));
     page.setState(saved.getState());
     expect(page.getState()).toMatchObject({ ledger: "b.hueke" });
+  });
+
+  it("keeps the ledger chosen in an open page when opened at a tab without a ledger", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState(pageState("a.hueke"));
+    page.choose("b.hueke");
+    expect(pageState(undefined)).not.toHaveProperty("ledger");
+    // The state is merged into the open page's, as the platform does.
+    page.setState({ ...page.getState(), ...pageState(undefined, { tab: "diagnostics" }) });
+    expect(page.getState()).toMatchObject({ ledger: "b.hueke", tab: "diagnostics" });
   });
 
   it("names a ledger with how many transactions and files it has", async () => {
@@ -173,7 +184,7 @@ describe("LedgerPage menus", () => {
     expect(opened).toEqual(["catalog"]);
   });
 
-  it("lists the ledgers with their size as a note, then the settings", async () => {
+  it("lists the ledgers with their size as a note, then the ledger's and Hueke's settings", async () => {
     const opened: string[] = [];
     const store = new LedgerStore(
       memory({
@@ -189,6 +200,7 @@ describe("LedgerPage menus", () => {
     expect(menu.map((m) => [m.group, m.title, m.note ?? "", m.checked])).toEqual([
       ["ledgers", "Active file (main.hueke)", "", true],
       ["ledgers", "main.hueke", "1 transactions · 1 files", false],
+      ["settings", "Ledger settings…", "", false],
       ["settings", "Settings…", "", false],
     ]);
     menu.at(-1)?.onClick();

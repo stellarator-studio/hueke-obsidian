@@ -26,6 +26,7 @@ import { CalendarTab } from "./calendar";
 import { conditionChips, conditionPanel } from "./conditions";
 import { DiagnosticsTab } from "./diagnostics";
 import { LinkedRecords } from "./linked";
+import { LedgerOptions } from "./options";
 import { ObligationsTab } from "./obligations";
 import { ReportsTab } from "./reports";
 import {
@@ -103,10 +104,14 @@ export interface PageContext {
   navigate(change: () => void): void;
 }
 
-/** What a dialog over the page shows: one transaction, or the records linked to a subject. */
+/**
+ * What a dialog over the page shows: one transaction, the records linked to a subject, or the
+ * ledger's settings.
+ */
 export type PopupLink =
   | { readonly kind: "transaction"; readonly id: string }
-  | { readonly kind: "linked"; readonly subject: LinkedSubject };
+  | { readonly kind: "linked"; readonly subject: LinkedSubject }
+  | { readonly kind: "options" };
 
 /** What a dialog draws: its title, and its body, drawn again when it redraws. */
 export interface PopupContent {
@@ -310,6 +315,19 @@ export class LedgerPage extends LedgerPanel {
     ];
   }
 
+  /** Opens the dialog of the settings the ledger's root file writes. */
+  #ledgerSettings(entry: LedgerEntry): MenuItem {
+    return {
+      title: t("page.settings.ledger"),
+      icon: "sliders-horizontal",
+      checked: false,
+      onClick: () => {
+        this.#popup(entry, { kind: "options" });
+      },
+      group: "settings",
+    };
+  }
+
   /** Opens the platform's settings, where the display settings and strict mode are. */
   #settings(): MenuItem {
     return {
@@ -414,6 +432,11 @@ export class LedgerPage extends LedgerPanel {
 
   protected buildControls(): void {
     // The tabs are in the title's menu; the pinned header is drawn with the body.
+  }
+
+  /** The dialogs follow the page's ledger, so with none they close. */
+  protected override withoutLedger(): void {
+    this.#closeDialogs();
   }
 
   protected render(entry: LedgerEntry, el: HTMLElement): void {
@@ -521,7 +544,7 @@ export class LedgerPage extends LedgerPanel {
 
   /**
    * The ledgers to show, the one shown checked: following the active file, then each ledger; and
-   * the settings.
+   * the settings, of this ledger and of the platform.
    */
   protected ledgerMenu(entry: LedgerEntry): readonly MenuItem[] {
     const choice = this.ledgerChoice(entry);
@@ -536,6 +559,7 @@ export class LedgerPage extends LedgerPanel {
         },
         group: "ledgers",
       })),
+      this.#ledgerSettings(entry),
       this.#settings(),
     ];
   }
@@ -550,7 +574,9 @@ export class LedgerPage extends LedgerPanel {
     const content: PopupContent =
       link.kind === "transaction"
         ? new TransactionDetails(link.id)
-        : new LinkedRecords(link.subject);
+        : link.kind === "linked"
+          ? new LinkedRecords(link.subject)
+          : new LedgerOptions();
     let body: HTMLElement | undefined;
     let shown = entry;
     const context = (): PageContext =>
@@ -643,8 +669,9 @@ function linkState(link: PageLink): Record<string, unknown> {
 
 /**
  * The state that opens a ledger's page, at a link or as it was left, for the platform to give the
- * page.
+ * page. Without a root, an open page keeps the ledger chosen in it, and a new one follows the
+ * active file.
  */
-export function pageState(root: string, link?: PageLink): Record<string, unknown> {
-  return { ledger: root, ...(link && linkState(link)) };
+export function pageState(root: string | undefined, link?: PageLink): Record<string, unknown> {
+  return { ...(root !== undefined && { ledger: root }), ...(link && linkState(link)) };
 }

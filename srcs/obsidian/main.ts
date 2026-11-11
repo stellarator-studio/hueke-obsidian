@@ -3,6 +3,7 @@
 // the vault, the workspace and Obsidian's icons.
 
 import type { EditorView } from "@codemirror/view";
+import type { TextPatch } from "@hueke/hueke";
 import {
   addIcon,
   editorInfoField,
@@ -17,6 +18,7 @@ import {
   type WorkspaceLeaf,
 } from "obsidian";
 import { chooseLanguage, setPlatformLanguage, t, type MessageKey } from "../i18n";
+import { applyPatches } from "../ledger/patch";
 import type { Place } from "../ledger/place";
 import { ledgerEditor } from "../ui/editor";
 import type { Host, PageLink } from "../ui/host";
@@ -77,6 +79,7 @@ export default class HuekePlugin extends Plugin {
         menu.showAtPosition({ x: rect.left, y: rect.bottom });
       },
       openDialog: (dialog) => openDialog(this.app, dialog),
+      applyPatches: (path, base, patches) => this.#applyPatches(path, base, patches),
     };
 
     this.registerView(
@@ -129,8 +132,9 @@ export default class HuekePlugin extends Plugin {
       name: t("command.catalog"),
       callback: () => void this.openCatalog(),
     });
+    // The page keeps the ledger chosen in it; a new one follows the active file.
     this.addRibbonIcon(ICON, t("command.page"), () => {
-      void this.openView(LEDGER_VIEW, pageState(this.activeRoot() ?? ""));
+      void this.openView(LEDGER_VIEW);
     });
     this.addCommand({
       id: "reload",
@@ -257,6 +261,28 @@ export default class HuekePlugin extends Plugin {
   }
 
   /**
+   * Applies Core's patches to a file in one step, against its text at that moment, then reloads
+   * without waiting for the change to settle, so the next change is made on the new text.
+   */
+  async #applyPatches(
+    path: string,
+    base: string,
+    patches: readonly TextPatch[],
+  ): Promise<"applied" | "changed"> {
+    const file = this.app.vault.getFileByPath(path);
+    // Set inside the callback, which runs against the file's text at that moment.
+    const outcome = { applied: false };
+    if (file)
+      await this.app.vault.process(file, (text) => {
+        const next = applyPatches(text, base, patches);
+        outcome.applied = next !== undefined;
+        return next ?? text;
+      });
+    await this.store.reload();
+    return outcome.applied ? "applied" : "changed";
+  }
+
+  /**
    * Opens Obsidian's settings at Hueke's tab. Obsidian has no public API for it; `setting` is
    * what plugins commonly use, and without it nothing happens.
    */
@@ -301,9 +327,12 @@ export default class HuekePlugin extends Plugin {
     view.editor.focus();
   }
 
-  /** Opens the ledger page at a tab, on the active file's ledger. */
+  /**
+   * Opens the ledger page at a tab, on the ledger chosen in it: an open page keeps its ledger, a
+   * new one follows the active file.
+   */
   #openTab(link: PageLink): void {
-    void this.openView(LEDGER_VIEW, pageState(this.activeRoot() ?? "", link));
+    void this.openView(LEDGER_VIEW, pageState(undefined, link));
   }
 
   /** The ledger the first open ledger page shows. */

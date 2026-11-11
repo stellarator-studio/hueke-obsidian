@@ -86,6 +86,11 @@ export abstract class LedgerPanel {
   protected abstract render(entry: LedgerEntry, el: HTMLElement): void;
 
   /** The panel's own state, saved by the platform. */
+  /** Called when there is no ledger to draw, such as after a reload in which every one failed. */
+  protected withoutLedger(): void {
+    // Nothing by default.
+  }
+
   protected viewState(): Record<string, unknown> {
     return {};
   }
@@ -168,6 +173,7 @@ export abstract class LedgerPanel {
     clear(body);
     const entry = this.entry();
     if (!entry) {
+      this.withoutLedger();
       createDiv(body, { cls: "hueke-empty", text: problemText(this.host.store.problem) });
       return;
     }

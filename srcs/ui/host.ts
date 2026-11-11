@@ -1,6 +1,7 @@
 // What the views need from the platform they run on: the ledgers, the settings, and ways to open
 // things the views do not draw themselves, such as a ledger file at a line or another view.
 
+import type { TextPatch } from "@hueke/hueke";
 import { NO_FILTERS, type Filters } from "../ledger/filters";
 import type { Place } from "../ledger/place";
 import type { LedgerSettings } from "./settings";
@@ -81,6 +82,16 @@ export interface Host {
    * from another shows above it. It is not a step of navigation. Returns what closes it.
    */
   openDialog(dialog: Dialog): () => void;
+  /**
+   * Applies Core's text patches to one ledger file and reloads the ledgers at once. "changed"
+   * when the file's text is no longer `base`, the module's text they were made from: then none
+   * is applied, and the ledgers reload all the same.
+   */
+  applyPatches(
+    path: string,
+    base: string,
+    patches: readonly TextPatch[],
+  ): Promise<"applied" | "changed">;
 }
 
 /** What a dialog shows: a title, and a body the views draw. */
