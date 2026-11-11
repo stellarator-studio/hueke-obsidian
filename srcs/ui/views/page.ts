@@ -434,9 +434,33 @@ export class LedgerPage extends LedgerPanel {
     // The tabs are in the title's menu; the pinned header is drawn with the body.
   }
 
-  /** The dialogs follow the page's ledger, so with none they close. */
-  protected override withoutLedger(): void {
+  /**
+   * The dialogs follow the page's ledger, so with none they close. The ledger's name stays, with
+   * its menu, so another ledger can be chosen while this one loads or after it failed.
+   */
+  protected override withoutLedger(el: HTMLElement): void {
     this.#closeDialogs();
+    const root = this.shownRoot();
+    if (root === undefined) return;
+    const top = createDiv(createDiv(el, { cls: "hueke-sticky" }), { cls: "hueke-sticky-top" });
+    createDiv(top, { cls: "hueke-chips hueke-filter-chips" });
+    this.#ledgerName(top, root, undefined);
+  }
+
+  /** The ledger's name, which opens the menu of the ledgers. */
+  #ledgerName(top: HTMLElement, root: string, entry: LedgerEntry | undefined): void {
+    const ledgerName = createSpan(createDiv(top, { cls: "hueke-sticky-ledger" }), {
+      cls: "hueke-ledger-name",
+      text: root,
+      attr: { title: t("page.ledger.change"), "aria-haspopup": "menu" },
+    });
+    activatable(
+      ledgerName,
+      () => {
+        this.host.showMenu(this.ledgerMenu(entry), ledgerName);
+      },
+      "button",
+    );
   }
 
   protected render(entry: LedgerEntry, el: HTMLElement): void {
@@ -482,18 +506,7 @@ export class LedgerPage extends LedgerPanel {
     // The first row: the conditions set, as chips, on the left; the ledger on the right.
     const top = createDiv(header, { cls: "hueke-sticky-top" });
     const chips = createDiv(top, { cls: "hueke-chips hueke-filter-chips" });
-    const ledgerName = createSpan(createDiv(top, { cls: "hueke-sticky-ledger" }), {
-      cls: "hueke-ledger-name",
-      text: root,
-      attr: { title: t("page.ledger.change"), "aria-haspopup": "menu" },
-    });
-    activatable(
-      ledgerName,
-      () => {
-        this.host.showMenu(this.ledgerMenu(entry), ledgerName);
-      },
-      "button",
-    );
+    this.#ledgerName(top, root, entry);
     const bar = createDiv(header, { cls: "hueke-sticky-bar" });
     const below = createDiv(header, { cls: "hueke-sticky-below" });
     const slots: HeaderSlots = {
@@ -544,9 +557,9 @@ export class LedgerPage extends LedgerPanel {
 
   /**
    * The ledgers to show, the one shown checked: following the active file, then each ledger; and
-   * the settings, of this ledger and of the platform.
+   * the settings, of this ledger once it is loaded and of the platform.
    */
-  protected ledgerMenu(entry: LedgerEntry): readonly MenuItem[] {
+  protected ledgerMenu(entry: LedgerEntry | undefined): readonly MenuItem[] {
     const choice = this.ledgerChoice(entry);
     return [
       ...choice.options.map(({ root, text, note }) => ({
@@ -559,7 +572,7 @@ export class LedgerPage extends LedgerPanel {
         },
         group: "ledgers",
       })),
-      this.#ledgerSettings(entry),
+      ...(entry ? [this.#ledgerSettings(entry)] : []),
       this.#settings(),
     ];
   }

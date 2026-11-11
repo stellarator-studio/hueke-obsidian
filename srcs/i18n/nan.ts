@@ -152,6 +152,7 @@ export const nan: Bilingual = {
   "transaction.cost": { hani: "成本", latn: "Sîng-pún" },
 
   "status.none": { hani: "Hueke：無數簿", latn: "Hueke: bô siàu-phōo" },
+  "status.loading": { hani: "Hueke：當咧載入…", latn: "Hueke: tng-leh tsài-ji̍p…" },
   "status.ok": { hani: "Hueke ✓", latn: "Hueke ✓" },
   "status.problems": {
     hani: "Hueke：{errors} 个錯誤、{warnings} 个警告",

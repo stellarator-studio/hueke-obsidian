@@ -86,13 +86,11 @@ export class CatalogView extends LedgerPanel {
    * The ledger page's ledger, else the active file's, else the first. A ledger saved in the
    * catalog's own state, as by an older version that had a choice, is ignored.
    */
-  protected override entry(): LedgerEntry | undefined {
-    const { ledgers } = this.host.store;
-    return (
-      ledgers.get(this.host.pageRoot() ?? "") ??
-      ledgers.get(this.host.activeRoot() ?? "") ??
-      ledgers.values().next().value
-    );
+  protected override rootToShow(): string | undefined {
+    const { roots } = this.host.store;
+    for (const root of [this.host.pageRoot(), this.host.activeRoot()])
+      if (root !== undefined && roots.has(root)) return root;
+    return roots.keys().next().value;
   }
 
   /** Redraws only when the ledger to show is not the one drawn. */

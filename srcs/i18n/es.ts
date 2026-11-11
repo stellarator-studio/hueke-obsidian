@@ -103,6 +103,7 @@ export const es: Messages = {
   "transaction.cost": "Coste",
 
   "status.none": "Hueke: sin libro",
+  "status.loading": "Hueke: cargando…",
   "status.ok": "Hueke ✓",
   "status.problems": "Hueke: {errors} errores, {warnings} avisos",
 

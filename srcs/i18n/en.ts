@@ -101,6 +101,7 @@ export const en = {
   "transaction.cost": "Cost",
 
   "status.none": "Hueke: no ledger",
+  "status.loading": "Hueke: loading…",
   "status.ok": "Hueke ✓",
   "status.problems": "Hueke: {errors} errors, {warnings} warnings",
 

@@ -139,7 +139,7 @@ export default class HuekePlugin extends Plugin {
     this.addCommand({
       id: "reload",
       name: t("command.reload"),
-      callback: () => void this.store.reload(),
+      callback: () => void this.store.reload(true),
     });
 
     // .hueke files open in the Markdown editor; the editor extension colors them.
@@ -154,6 +154,9 @@ export default class HuekePlugin extends Plugin {
         if (file?.extension !== "hueke") return;
         const before = this.activeRoot();
         this.#lastFile = file.path;
+        // Its diagnostics are drawn in the editor once its ledger is loaded.
+        const root = this.activeRoot();
+        if (root !== undefined) this.store.want(root);
         void this.#toSourceMode();
         // Only the views that follow the active file's ledger change, and only when it moves.
         if (this.activeRoot() === before) return;
@@ -342,7 +345,7 @@ export default class HuekePlugin extends Plugin {
     if (leaf.view instanceof PanelView) return leaf.view.panel.shownRoot();
     // A page in a tab not shown since start-up is not loaded yet; its saved state has the ledger.
     const saved: unknown = leaf.getViewState().state?.ledger;
-    return typeof saved === "string" && this.store.ledgers.has(saved) ? saved : undefined;
+    return typeof saved === "string" && this.store.roots.has(saved) ? saved : undefined;
   }
 
   /** Redraws the catalog when the ledger it should show has moved. */
@@ -384,7 +387,7 @@ export default class HuekePlugin extends Plugin {
       const view = leaf.view;
       if (!(view instanceof MarkdownView)) continue;
       const path = view.file?.path;
-      const isRoot = path !== undefined && this.store.ledgers.has(path);
+      const isRoot = path !== undefined && this.store.roots.has(path);
       const action = this.#actions.get(view);
       if (isRoot && !action)
         this.#actions.set(
@@ -401,11 +404,19 @@ export default class HuekePlugin extends Plugin {
     }
   }
 
+  /**
+   * The status of the active file's ledger, else the page's, else the first; one not loaded yet is
+   * asked for, and shown as loading meanwhile.
+   */
   #showStatus(): void {
-    const root = this.activeRoot() ?? this.store.ledgers.keys().next().value;
-    const entry = root === undefined ? undefined : this.store.ledgers.get(root);
+    const { store } = this;
+    const root = this.activeRoot() ?? this.#pageRoot() ?? store.roots.keys().next().value;
+    const entry = root === undefined ? undefined : store.ledgers.get(root);
     if (!entry) {
-      this.#status.setText(t("status.none"));
+      if (root !== undefined && !store.failures.has(root)) {
+        store.want(root);
+        this.#status.setText(t("status.loading"));
+      } else this.#status.setText(t("status.none"));
       return;
     }
     const errors = entry.diagnostics.filter((d) => d.severity === "error").length;

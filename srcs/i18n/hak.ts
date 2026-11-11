@@ -102,6 +102,7 @@ export const hak: Messages = {
   "transaction.cost": "成本",
 
   "status.none": "Hueke：無數簿",
+  "status.loading": "Hueke：載入中…",
   "status.ok": "Hueke ✓",
   "status.problems": "Hueke：{errors} 隻錯誤、{warnings} 隻警告",
 

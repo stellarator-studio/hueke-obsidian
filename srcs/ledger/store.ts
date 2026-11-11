@@ -1,8 +1,13 @@
-// The loaded ledgers, one per root, shared by every view. The platform lists and reads the ledger
-// files and calls `schedule` when one changes; the store reloads and tells its listeners.
+// The ledgers, one per root, shared by every view. The platform lists and reads the ledger files
+// and calls `schedule` when one changes; the store reloads and tells its listeners.
+//
+// Loading has two stages. Every file of the scope is parsed, which finds the roots, the files of
+// each ledger and how many transactions it writes. A ledger is initialized only once something
+// asks for it (`want`), such as a view showing it: a large ledger takes seconds to initialize,
+// and most are never shown in a session.
 
 import { check, parse, type Diagnostic, type Hueke, type ModuleData } from "@hueke/hueke";
-import { load, type Parsed } from "./load";
+import { collect, initLedger, type Parsed } from "./load";
 import { findRoots, inScope, scopeEntries } from "./roots";
 
 const DELAY = 500; // ms after the last change before reloading
@@ -34,6 +39,16 @@ export type StoreProblem =
   | { readonly kind: "none" }
   | { readonly kind: "failed"; readonly message: string };
 
+/** A ledger as parsing finds it, before it is initialized. */
+export interface LedgerRoot {
+  readonly root: string;
+  /** Every module the ledger reads. */
+  readonly files: ReadonlySet<string>;
+  /** How many transactions its modules write, not counting those Core generates. */
+  readonly transactions: number;
+}
+
+/** An initialized ledger. */
 export interface LedgerEntry {
   readonly root: string;
   readonly ledger: Hueke;
@@ -43,12 +58,21 @@ export interface LedgerEntry {
 }
 
 export class LedgerStore {
+  /** Every root found, with its files; known once the files are parsed. */
+  roots: ReadonlyMap<string, LedgerRoot> = new Map();
+  /** The ledgers initialized, those asked for; a ledger never asked for is not here. */
   ledgers: ReadonlyMap<string, LedgerEntry> = new Map();
   /** The roots whose ledger failed to load, with why; they are not in `ledgers`. */
   failures: ReadonlyMap<string, string> = new Map();
-  /** Set while there is no ledger to show: loading, none found, or every ledger failed. */
+  /** Set while there is no ledger to show: loading, none found, or reading the files failed. */
   problem: StoreProblem | undefined = { kind: "loading" };
   #parsed: ReadonlyMap<string, Parsed> = new Map();
+  /** How each ledger was loaded, so a reload keeps a ledger none of whose files changed. */
+  #loads: ReadonlyMap<string, LedgerLoad> = new Map();
+  /** The roots asked for; each is initialized and kept current from then on. */
+  readonly #wanted = new Set<string>();
+  /** Whether a reload is running; a ledger asked for meanwhile is loaded by it. */
+  #running = false;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #generation = 0;
   readonly #listeners = new Set<() => void>();
@@ -58,7 +82,10 @@ export class LedgerStore {
     private readonly settings: () => LoadSettings,
   ) {}
 
-  /** Calls `listener` after every reload; returns a function that stops it. */
+  /**
+   * Calls `listener` after every reload that changed something; returns a function that stops
+   * it.
+   */
   on(listener: () => void): () => void {
     this.#listeners.add(listener);
     return () => {
@@ -72,9 +99,37 @@ export class LedgerStore {
     this.#timer = setTimeout(() => void this.reload(), DELAY);
   }
 
-  async reload(): Promise<void> {
+  /**
+   * Asks for a ledger to be initialized, such as one a view is about to show; the listeners hear
+   * once it is. A root not found, or one asked for already, changes nothing.
+   */
+  want(root: string): void {
+    if (this.#wanted.has(root)) return;
+    this.#wanted.add(root);
+    // A reload running loads it before it ends; else one starts.
+    if (!this.#running && this.problem?.kind !== "loading") void this.reload();
+  }
+
+  /** Whether a ledger found has been asked for and is not loaded or failed yet. */
+  loading(root: string): boolean {
+    return (
+      this.problem?.kind === "loading" ||
+      (this.roots.has(root) &&
+        this.#wanted.has(root) &&
+        !this.ledgers.has(root) &&
+        !this.failures.has(root))
+    );
+  }
+
+  /**
+   * Reads the ledger files again: parses what changed, finds the roots, and loads the ledgers
+   * asked for whose files changed. A ledger none of whose files changed is kept, unless `fresh`,
+   * as when the user asks to reload.
+   */
+  async reload(fresh = false): Promise<void> {
     clearTimeout(this.#timer);
     const generation = ++this.#generation;
+    this.#running = true;
     const { scope, strict } = this.settings();
     try {
       const texts = new Map<string, string | undefined>();
@@ -93,44 +148,134 @@ export class LedgerStore {
           parsed.set(path, before?.text === text ? before : { text, module: parse(path, text) });
         }
       const modules = new Map<string, ModuleData>([...parsed].map(([p, x]) => [p, x.module]));
-      const ledgers = new Map<string, LedgerEntry>();
-      const failures = new Map<string, string>();
-      // Each ledger loads on its own, so one that fails leaves the others shown.
+      const roots = new Map<string, LedgerRoot>();
+      const collected = new Map<string, ReadonlyMap<string, Parsed>>();
+      const reads = new Map<string, Map<string, string | undefined>>();
       for (const root of findRoots(modules, entries)) {
-        try {
-          const loaded = await load(root, read, { strict }, parsed);
-          for (const [path, x] of loaded.parsed) parsed.set(path, x);
-          ledgers.set(root, {
-            root,
-            ledger: loaded.ledger,
-            diagnostics: check(loaded.ledger),
-            files: new Set(loaded.parsed.keys()),
-          });
-        } catch (e) {
-          failures.set(root, messageOf(e));
-        }
+        // Every file the ledger asks for, missing ones too: one that appears changes the ledger.
+        const asked = new Map<string, string | undefined>();
+        const files = await collect(
+          root,
+          async (path) => {
+            const text = await read(path);
+            asked.set(path, text);
+            return text;
+          },
+          parsed,
+        );
+        for (const [path, x] of files) parsed.set(path, x);
+        collected.set(root, files);
+        reads.set(root, asked);
+        let transactions = 0;
+        for (const x of files.values())
+          for (const item of x.module.items) if (item.kind === "transaction") transactions++;
+        roots.set(root, { root, files: new Set(files.keys()), transactions });
       }
       if (generation !== this.#generation) return; // a newer reload has started
       this.#parsed = parsed;
-      this.#set(ledgers, failures, problemOf(ledgers, failures));
+      const rootsChanged = !sameRoots(this.roots, roots);
+      this.roots = roots;
+      const problem: StoreProblem | undefined = roots.size === 0 ? { kind: "none" } : undefined;
+      const problemChanged = this.problem?.kind !== problem?.kind;
+      this.problem = problem;
+
+      // The ledgers kept as they were, and those to load again, of the roots asked for. One loaded
+      // again stays shown as it was until its new load is done, so a view never blinks to loading.
+      // A ledger that failed is tried again only when its files changed, as one loaded is.
+      const ledgers = new Map<string, LedgerEntry>();
+      const failures = new Map<string, string>();
+      const loads = new Map<string, LedgerLoad>();
+      const pending: string[] = [];
+      for (const root of this.#wanted) {
+        if (!roots.has(root)) continue;
+        const before = this.#loads.get(root);
+        const asked = reads.get(root) ?? new Map<string, string | undefined>();
+        if (!fresh && before?.strict === strict && sameReads(before.reads, asked)) {
+          if (before.entry) ledgers.set(root, before.entry);
+          if (before.failure !== undefined) failures.set(root, before.failure);
+          loads.set(root, before);
+        } else {
+          pending.push(root);
+          // Until its new load is done, the views keep what they showed, or why it failed.
+          const shown = this.ledgers.get(root);
+          if (shown) ledgers.set(root, shown);
+          const failed = this.failures.get(root);
+          if (failed !== undefined) failures.set(root, failed);
+        }
+      }
+      this.#loads = loads;
+      if (
+        rootsChanged ||
+        problemChanged ||
+        !sameEntries(this.ledgers, ledgers) ||
+        !sameFailures(this.failures, failures)
+      )
+        this.#set(ledgers, failures);
+
+      // One ledger at a time, each shown once it is loaded; one asked for meanwhile joins.
+      for (;;) {
+        // Those asked for meanwhile: neither loaded nor failed yet.
+        const root =
+          pending.shift() ??
+          [...this.#wanted].find(
+            (r) => roots.has(r) && !this.ledgers.has(r) && !this.failures.has(r),
+          );
+        if (root === undefined) break;
+        // Let the views draw that it is loading before the work that blocks them.
+        await nextFrame();
+        if (generation !== this.#generation) return;
+        const files = collected.get(root) ?? new Map<string, Parsed>();
+        const next = new Map(this.ledgers);
+        const failed = new Map(this.failures);
+        try {
+          const ledger = initLedger(root, files, { strict });
+          const entry: LedgerEntry = {
+            root,
+            ledger,
+            diagnostics: check(ledger),
+            files: new Set(files.keys()),
+          };
+          next.set(root, entry);
+          failed.delete(root);
+          this.#remember(root, { entry, strict, reads: reads.get(root) ?? new Map() });
+        } catch (e) {
+          const failure = messageOf(e);
+          next.delete(root);
+          failed.set(root, failure);
+          this.#remember(root, { failure, strict, reads: reads.get(root) ?? new Map() });
+        }
+        this.#set(next, failed);
+      }
     } catch (e) {
       if (generation !== this.#generation) return;
-      this.#set(new Map(), new Map(), { kind: "failed", message: messageOf(e) });
+      this.roots = new Map();
+      this.problem = { kind: "failed", message: messageOf(e) };
+      this.#set(new Map(), new Map());
+    } finally {
+      if (generation === this.#generation) this.#running = false;
     }
   }
 
   /** The ledger a file belongs to: the one it is the root of, else the first that reads it. */
   rootOf(path: string | undefined): string | undefined {
     if (path === undefined) return undefined;
-    if (this.ledgers.has(path)) return path;
-    return [...this.ledgers.values()].find((e) => e.files.has(path))?.root;
+    if (this.roots.has(path)) return path;
+    return [...this.roots.values()].find((r) => r.files.has(path))?.root;
   }
 
-  /** The diagnostics in one file, from every ledger that reads it, each once. */
+  /**
+   * The diagnostics in one file, from every loaded ledger that read its current text, each once;
+   * for a file no such ledger reads, those found parsing it. A ledger shown while it loads again
+   * read an older text, whose places would be off in the current one.
+   */
   diagnosticsIn(path: string): Diagnostic[] {
     const seen = new Set<string>();
     const out: Diagnostic[] = [];
-    for (const entry of this.ledgers.values())
+    const text = this.textOf(path);
+    let read = false;
+    for (const entry of this.ledgers.values()) {
+      if (!entry.files.has(path) || entry.ledger.data.get(path)?.text !== text) continue;
+      read = true;
       for (const d of entry.diagnostics) {
         if (d.source !== path) continue;
         const id = JSON.stringify([d.code, d.span, d.message]);
@@ -138,6 +283,8 @@ export class LedgerStore {
         seen.add(id);
         out.push(d);
       }
+    }
+    if (!read) out.push(...(this.#parsed.get(path)?.module.diagnostics ?? []));
     return out;
   }
 
@@ -152,29 +299,92 @@ export class LedgerStore {
     this.#listeners.clear();
   }
 
-  #set(
-    ledgers: ReadonlyMap<string, LedgerEntry>,
-    failures: ReadonlyMap<string, string>,
-    problem: StoreProblem | undefined,
-  ): void {
+  #remember(root: string, load: LedgerLoad): void {
+    const loads = new Map(this.#loads);
+    loads.set(root, load);
+    this.#loads = loads;
+  }
+
+  #set(ledgers: ReadonlyMap<string, LedgerEntry>, failures: ReadonlyMap<string, string>): void {
     this.ledgers = ledgers;
     this.failures = failures;
-    this.problem = problem;
     for (const listener of [...this.#listeners]) listener();
   }
 }
 
-function messageOf(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+/**
+ * How a ledger was loaded: the result, or why it failed, the mode, and the text of every file
+ * asked for.
+ */
+interface LedgerLoad {
+  readonly entry?: LedgerEntry;
+  readonly failure?: string;
+  readonly strict: boolean;
+  readonly reads: ReadonlyMap<string, string | undefined>;
 }
 
-/** Why there is no ledger to show, if there is none: every root failed, or none was found. */
-function problemOf(
-  ledgers: ReadonlyMap<string, LedgerEntry>,
-  failures: ReadonlyMap<string, string>,
-): StoreProblem | undefined {
-  if (ledgers.size > 0) return undefined;
-  if (failures.size === 0) return { kind: "none" };
-  const message = [...failures].map(([root, m]) => `${root}: ${m}`).join("\n");
-  return { kind: "failed", message };
+/** Whether a ledger asked for the same files and read the same text in each. */
+function sameReads(
+  a: ReadonlyMap<string, string | undefined>,
+  b: ReadonlyMap<string, string | undefined>,
+): boolean {
+  if (a.size !== b.size) return false;
+  for (const [path, text] of a) if (!b.has(path) || b.get(path) !== text) return false;
+  return true;
+}
+
+/** Whether two sets of ledgers hold the same entries. */
+function sameEntries(
+  a: ReadonlyMap<string, LedgerEntry>,
+  b: ReadonlyMap<string, LedgerEntry>,
+): boolean {
+  if (a.size !== b.size) return false;
+  for (const [root, entry] of a) if (b.get(root) !== entry) return false;
+  return true;
+}
+
+/** Whether two sets of failures name the same roots with the same reasons. */
+function sameFailures(a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>): boolean {
+  if (a.size !== b.size) return false;
+  for (const [root, why] of a) if (b.get(root) !== why) return false;
+  return true;
+}
+
+/**
+ * Resolves after the next frame is drawn, so what the views just set is on screen; a window not
+ * drawn, such as one in the background, waits a short while instead.
+ */
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    const done = (): void => {
+      clearTimeout(fallback);
+      resolve();
+    };
+    const fallback = setTimeout(done, 50);
+    if (typeof requestAnimationFrame === "function")
+      requestAnimationFrame(() => setTimeout(done, 0));
+  });
+}
+
+/** Whether two findings of roots have the same roots, files and counts. */
+function sameRoots(
+  a: ReadonlyMap<string, LedgerRoot>,
+  b: ReadonlyMap<string, LedgerRoot>,
+): boolean {
+  if (a.size !== b.size) return false;
+  for (const [root, x] of a) {
+    const y = b.get(root);
+    if (
+      !y ||
+      x.transactions !== y.transactions ||
+      x.files.size !== y.files.size ||
+      [...x.files].some((f) => !y.files.has(f))
+    )
+      return false;
+  }
+  return true;
+}
+
+function messageOf(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
 }

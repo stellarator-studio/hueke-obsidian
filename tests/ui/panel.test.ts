@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Host, MenuItem } from "../../srcs/ui/host";
 import { ledgerOption, problemText } from "../../srcs/ui/panel";
 import { DEFAULT_LEDGER_SETTINGS } from "../../srcs/ui/settings";
@@ -57,8 +57,12 @@ class Page extends LedgerPage {
       ?.onClick();
   }
 
-  ledgers(entry: LedgerEntry): readonly MenuItem[] {
+  ledgers(entry: LedgerEntry | undefined): readonly MenuItem[] {
     return this.ledgerMenu(entry);
+  }
+
+  shown(): LedgerEntry | undefined {
+    return this.entry();
   }
 }
 
@@ -119,15 +123,34 @@ describe("LedgerPanel ledger choice", () => {
       () => DEFAULT_LEDGER_SETTINGS,
     );
     await store.reload();
-    expect(ledgerOption(store.ledgers.get("main.hueke"), "main.hueke")).toEqual({
+    // Known from parsing: the ledger is not loaded.
+    expect(store.ledgers.size).toBe(0);
+    const found = store.roots.get("main.hueke");
+    if (!found) throw new Error("no root");
+    expect(ledgerOption(found)).toEqual({
       root: "main.hueke",
       text: "main.hueke",
       note: "2 transactions · 2 files",
     });
-    expect(ledgerOption(undefined, "gone.hueke")).toEqual({
-      root: "gone.hueke",
-      text: "gone.hueke",
+  });
+
+  it("shows the ledger to show only once it is loaded, asking the store for it", async () => {
+    const store = new LedgerStore(
+      memory({ "a.hueke": DECLARATIONS, "b.hueke": DECLARATIONS }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    await store.reload();
+    const page = new Page(hostOf(store));
+    page.setState(pageState("b.hueke"));
+    expect(page.shown()).toBeUndefined();
+    expect(store.loading("b.hueke")).toBe(false);
+    store.want("b.hueke");
+    await vi.waitFor(() => {
+      expect(store.ledgers.has("b.hueke")).toBe(true);
     });
+    expect(page.shown()).toBe(store.ledgers.get("b.hueke"));
+    expect(page.shown()?.root).toBe("b.hueke");
+    expect(store.ledgers.has("a.hueke")).toBe(false);
   });
 });
 
@@ -184,6 +207,23 @@ describe("LedgerPage menus", () => {
     expect(opened).toEqual(["catalog"]);
   });
 
+  it("lists the ledgers and Hueke's settings while the ledger shown is not loaded", async () => {
+    const store = new LedgerStore(
+      memory({ "a.hueke": DECLARATIONS, "b.hueke": DECLARATIONS }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    await store.reload();
+    const page = new Page(hostOf(store));
+    page.setState(pageState("b.hueke"));
+    const menu = page.ledgers(undefined);
+    expect(menu.map((m) => [m.group, m.title, m.checked])).toEqual([
+      ["ledgers", "Active file (—)", false],
+      ["ledgers", "a.hueke", false],
+      ["ledgers", "b.hueke", true],
+      ["settings", "Settings…", false],
+    ]);
+  });
+
   it("lists the ledgers with their size as a note, then the ledger's and Hueke's settings", async () => {
     const opened: string[] = [];
     const store = new LedgerStore(
@@ -192,6 +232,7 @@ describe("LedgerPage menus", () => {
       }),
       () => DEFAULT_LEDGER_SETTINGS,
     );
+    store.want("main.hueke");
     await store.reload();
     const page = new Page({ ...hostOf(store), openSettings: () => opened.push("settings") });
     const entry = store.ledgers.get("main.hueke");

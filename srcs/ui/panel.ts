@@ -11,7 +11,7 @@ import { formatLocale, t } from "../i18n";
 import { clear, createDiv, errorBox } from "./dom";
 import type { Host, MenuItem, TitlePart } from "./host";
 import { savedObject } from "../ledger/saved";
-import type { LedgerEntry, StoreProblem } from "../ledger/store";
+import type { LedgerEntry, LedgerRoot, StoreProblem } from "../ledger/store";
 
 export abstract class LedgerPanel {
   /** Called when the panel's own state changes, for the platform to save it. */
@@ -85,12 +85,15 @@ export abstract class LedgerPanel {
   /** Draws the body from the ledger. It may throw, such as on time text the API rejects. */
   protected abstract render(entry: LedgerEntry, el: HTMLElement): void;
 
-  /** The panel's own state, saved by the platform. */
-  /** Called when there is no ledger to draw, such as after a reload in which every one failed. */
-  protected withoutLedger(): void {
+  /**
+   * Called when there is no ledger to draw: it is loading, it failed, or there is none. `el` is the
+   * body, empty, before the text that says why.
+   */
+  protected withoutLedger(_el: HTMLElement): void {
     // Nothing by default.
   }
 
+  /** The panel's own state, saved by the platform. */
   protected viewState(): Record<string, unknown> {
     return {};
   }
@@ -173,8 +176,8 @@ export abstract class LedgerPanel {
     clear(body);
     const entry = this.entry();
     if (!entry) {
-      this.withoutLedger();
-      createDiv(body, { cls: "hueke-empty", text: problemText(this.host.store.problem) });
+      this.withoutLedger(body);
+      createDiv(body, { cls: "hueke-empty", text: this.#waiting() });
       return;
     }
     try {
@@ -187,19 +190,41 @@ export abstract class LedgerPanel {
     this.scrollTo(top);
   }
 
-  /** The ledger shown: the chosen one, else the active file's, else the first. */
-  protected entry(): LedgerEntry | undefined {
-    const { ledgers } = this.host.store;
-    return (
-      ledgers.get(this.#root) ??
-      ledgers.get(this.host.activeRoot() ?? "") ??
-      ledgers.values().next().value
-    );
+  /**
+   * The root of the ledger to show, loaded or not: the chosen one, else the active file's, else
+   * the first.
+   */
+  protected rootToShow(): string | undefined {
+    const { roots } = this.host.store;
+    if (roots.has(this.#root)) return this.#root;
+    const active = this.host.activeRoot();
+    if (active !== undefined && roots.has(active)) return active;
+    return roots.keys().next().value;
   }
 
-  /** The root of the ledger shown, if there is one. */
+  /** The ledger shown, once it is loaded; asking for it is left to drawing. */
+  protected entry(): LedgerEntry | undefined {
+    const root = this.rootToShow();
+    return root === undefined ? undefined : this.host.store.ledgers.get(root);
+  }
+
+  /** The root of the ledger shown, loaded or not, if there is one. */
   shownRoot(): string | undefined {
-    return this.entry()?.root;
+    return this.rootToShow();
+  }
+
+  /**
+   * What is said instead of the ledger: why it failed, or that it is loading, asking the store
+   * for it; else why there is none.
+   */
+  #waiting(): string {
+    const { store } = this.host;
+    const root = this.rootToShow();
+    if (root === undefined) return problemText(store.problem);
+    const failed = store.failures.get(root);
+    if (failed !== undefined) return t("store.failed", { message: failed });
+    store.want(root);
+    return t("store.loading");
   }
 
   /** How amounts are shown in a ledger, by the display settings. */
@@ -219,15 +244,15 @@ export abstract class LedgerPanel {
 
   /** The ledgers to choose from, the chosen one ("" follows the active file), and the choosing. */
   protected ledgerChoice(entry: LedgerEntry | undefined): LedgerChoice {
-    const roots = [...this.host.store.ledgers.keys()];
+    const { roots } = this.host.store;
     return {
       value: this.#root,
       options:
-        roots.length === 0
+        roots.size === 0
           ? []
           : [
               { root: "", text: t("view.ledger.active", { root: entry?.root ?? "—" }) },
-              ...roots.map((r) => ledgerOption(this.host.store.ledgers.get(r), r)),
+              ...[...roots.values()].map(ledgerOption),
             ],
       choose: (root) => {
         if (root !== this.#root) {
@@ -255,18 +280,17 @@ export function problemText(problem: StoreProblem | undefined): string {
 }
 
 /**
- * A ledger as an option of the choice: its root, with how many transactions and files it has as
- * a note beside it.
+ * A ledger as an option of the choice: its root, with how many transactions it writes and how
+ * many files it has as a note beside it; known from parsing, so a ledger not loaded has it too.
  */
-export function ledgerOption(entry: LedgerEntry | undefined, root: string): LedgerOption {
-  if (!entry) return { root, text: root };
+export function ledgerOption(found: LedgerRoot): LedgerOption {
   const count = new Intl.NumberFormat(formatLocale());
   return {
-    root,
-    text: root,
+    root: found.root,
+    text: found.root,
     note: t("view.ledger.summary", {
-      transactions: count.format(entry.ledger.transactions.length),
-      files: count.format(entry.files.size),
+      transactions: count.format(found.transactions),
+      files: count.format(found.files.size),
     }),
   };
 }
