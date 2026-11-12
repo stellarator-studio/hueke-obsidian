@@ -111,7 +111,7 @@ export class ObligationsTab implements PageTab<ObligationsState> {
             const obligation = obligationOf(ledger, p.posting.account);
             const title = createSpan(text, {
               cls: "hueke-obligation-description",
-              text: transactionTitle(p.transaction),
+              text: transactionTitle(ledger, p.transaction),
             });
             if (obligation !== undefined) {
               title.classList.add("hueke-link");

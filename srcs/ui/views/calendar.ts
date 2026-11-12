@@ -196,7 +196,7 @@ export class CalendarTab implements PageTab<CalendarState> {
         for (const tx of list.slice(0, SHOWN_PER_DAY))
           createDiv(cell, {
             cls: `hueke-entry ${occurrenceClass(tx)}`,
-            text: transactionTitle(tx) || "—",
+            text: transactionTitle(ledger, tx) || "—",
           });
         // On a narrow screen the descriptions give way to a dot sized by the day's percentile rank.
         if (list.length > 0) {

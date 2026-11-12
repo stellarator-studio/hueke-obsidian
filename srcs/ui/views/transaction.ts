@@ -98,8 +98,8 @@ export class TransactionDetails implements PopupContent {
 
     createEl(el, "h4", { text: t("transaction.postings") });
     const list = createDiv(el, { cls: "hueke-postings" });
-    // Where the money went first, then where it came from, as the cards list them.
-    for (const p of postingOrder(c.ledger, tx.postings)) posting(c, list, tx, p);
+    // Where the money came from first, then where it went, as the cards list them.
+    for (const p of postingOrder(tx.postings)) posting(c, list, tx, p);
   }
 }
 
