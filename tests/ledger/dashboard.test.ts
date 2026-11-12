@@ -1,21 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
+  accountBalances,
   accountChanges,
   accountingRange,
   axisTicks,
   BALANCE_SHEET,
   categoryShares,
-  balanceSheet,
   cashFlow,
   flowRoots,
   incomeExpense,
   mainCommodity,
+  periodDays,
   periodsBetween,
   periodTime,
   plainAccounts,
   rootTotals,
   shiftDate,
 } from "../../srcs/ledger/dashboard";
+import { NO_FILTERS, type Filters } from "../../srcs/ledger/filters";
 import { netWorth } from "../../srcs/ledger/trend";
 import { DECLARATIONS, ledger } from "../helpers";
 
@@ -43,26 +45,36 @@ account Liabilities:Card
     Income:Salary       -1000 NTD
 `);
 
-describe("balanceSheet", () => {
-  it("lists assets and liabilities without obligations", () => {
+describe("accountBalances", () => {
+  const rows = (f: Partial<Filters> = {}): (readonly [string, string[]])[] =>
+    accountBalances(hueke, { ...NO_FILTERS, ...f }, "2026-11-30").map(
+      (r) => [r.account, r.amounts.map((a) => a.value)] as const,
+    );
+
+  it("gives the balances as of today of assets, liabilities and equity only", () => {
     expect(plainAccounts(hueke, BALANCE_SHEET)).not.toContain("Assets:Receivable");
-    expect(plainAccounts(hueke, BALANCE_SHEET)).not.toContain("Assets");
-    const rows = balanceSheet(hueke, "2026-11-30").map((r) => [
-      r.account,
-      r.amounts.map((a) => a.value),
-    ]);
-    expect(rows).toContainEqual(["Assets:Cash", ["-1000"]]);
-    expect(rows).toContainEqual(["Bank:Checking", ["51000"]]);
-    expect(rows).toContainEqual(["Liabilities:Card", ["-300"]]);
-    expect(rows.some(([a]) => String(a).includes("Receivable"))).toBe(false);
-    expect(rows.some(([a]) => String(a).startsWith("Expenses"))).toBe(false);
+    const all = rows();
+    expect(all).toContainEqual(["Assets:Cash", ["-1000"]]);
+    expect(all).toContainEqual(["Bank:Checking", ["51000"]]);
+    expect(all).toContainEqual(["Liabilities:Card", ["-300"]]);
+    expect(all.some(([a]) => a.startsWith("Expenses") || a.startsWith("Income"))).toBe(false);
   });
 
-  it("counts postings up to the given time", () => {
-    const rows = balanceSheet(hueke, "2026-09-30");
-    expect(rows.find((r) => r.account === "Bank:Checking")?.amounts).toEqual([
-      { value: "50000", commodity: "NTD" },
-    ]);
+  it("lists an obligation account as one row, without its obligations", () => {
+    const all = rows();
+    expect(all).toContainEqual(["Assets:Receivable", ["400"]]);
+    expect(all.some(([a]) => a.includes("lunch-1011"))).toBe(false);
+  });
+
+  it("counts postings up to the date as of which", () => {
+    expect(rows({ at: "2026-09-30" })).toContainEqual(["Bank:Checking", ["50000"]]);
+  });
+
+  it("gives every account's change in a period, income and expense too", () => {
+    const changed = rows({ period: "2026-10" });
+    expect(changed).toContainEqual(["Expenses:Food", ["900"]]);
+    expect(changed).toContainEqual(["Assets:Cash", ["-1000"]]);
+    expect(changed.some(([a]) => a === "Income:Salary")).toBe(true);
   });
 });
 
@@ -109,20 +121,20 @@ describe("rootTotals", () => {
 });
 
 describe("cashFlow", () => {
-  const flow = (start: string, end: string): (readonly [string, string[]])[] =>
-    cashFlow(hueke, start, end)
+  const flow = (period: string): (readonly [string, string[]])[] =>
+    cashFlow(hueke, period)
       .filter((r) => !r.subtotal)
       .map((r) => [r.account, r.amounts.map((a) => a.value)] as const);
 
   it("gives the asset accounts' net change on the effective axis, without obligations", () => {
-    expect(flow("2026-10-01", "2026-10-31")).toEqual([
+    expect(flow("2026-10")).toEqual([
       ["Assets:Cash", ["-1000"]],
       ["Bank:Checking", ["1000"]],
     ]);
   });
 
-  it("stops at the end date", () => {
-    expect(flow("2026-10-01", "2026-10-30")).toEqual([["Assets:Cash", ["-1000"]]]);
+  it("stops at the end of the period", () => {
+    expect(flow("2026-10-01..2026-10-30")).toEqual([["Assets:Cash", ["-1000"]]]);
   });
 });
 
@@ -191,6 +203,32 @@ describe("shiftDate", () => {
     expect(shiftDate("2026-01-15", "month", -1)).toBe("2025-12-01");
     expect(shiftDate("2026-11-20", "quarter", 1)).toBe("2027-02-01");
     expect(shiftDate("2026-05-05", "year", -2)).toBe("2024-05-01");
+  });
+});
+
+describe("periodDays", () => {
+  it("gives a period's first and last days, a week from the ledger's first day of the week", () => {
+    expect(periodDays(hueke, "week", "2026-11-13")).toEqual({
+      first: "2026-11-09",
+      last: "2026-11-15",
+    });
+    const sunday = ledger(`option week-start sunday\n${DECLARATIONS}`);
+    expect(periodDays(sunday, "week", "2026-11-13")).toEqual({
+      first: "2026-11-08",
+      last: "2026-11-14",
+    });
+    expect(periodDays(hueke, "month", "2028-02-10")).toEqual({
+      first: "2028-02-01",
+      last: "2028-02-29",
+    });
+    expect(periodDays(hueke, "quarter", "2026-08-15")).toEqual({
+      first: "2026-07-01",
+      last: "2026-09-30",
+    });
+    expect(periodDays(hueke, "year", "2026-08-15")).toEqual({
+      first: "2026-01-01",
+      last: "2026-12-31",
+    });
   });
 });
 

@@ -1,7 +1,8 @@
-// The Hueke ledger page: one ledger in tabs. Calendar, shown first; the overview of income and
-// expense by accounting time, and of balances and cash flow by effective time; obligations; custom
-// reports; one account, its postings or its reconciliation; the query, where accounts, entities,
-// tags and breakdown names are conditions; diagnostics. One transaction's
+// The Hueke ledger page: one ledger in tabs. Calendar, shown first; one account, its postings or
+// its reconciliation, and with none, the balances of every account; the overview of income and
+// expense and of each account's changes by accounting time, and of cash flow by effective time;
+// obligations; custom reports; the query, where accounts, entities, tags and breakdown names are
+// conditions; diagnostics. One transaction's
 // details, and the records linked to one, open in dialogs over the page, which are not steps of
 // navigation; one opened from another shows above it. The view's title names the tab, after the
 // page, and opens the list of tabs, which the view's menu also has, with the catalog and the
@@ -21,7 +22,6 @@ import { ICON } from "../icon";
 import { LedgerPanel } from "../panel";
 import type { LedgerEntry } from "../../ledger/store";
 import { AccountTab } from "./account/tab";
-import { BalancesTab } from "./balances";
 import { CalendarTab } from "./calendar";
 import { conditionChips, conditionPanel } from "./conditions";
 import { DiagnosticsTab } from "./diagnostics";
@@ -50,18 +50,16 @@ type Tab = PageTabName;
 /** The tabs in the menu's order, a group's tabs together. */
 const TABS: readonly Tab[] = [
   "calendar",
+  "account",
   "flow",
-  "balances",
   "obligations",
   "reports",
-  "account",
   "query",
   "diagnostics",
 ];
 const ICONS: Readonly<Record<Tab, string>> = {
   calendar: "calendar-days",
   flow: "layout-dashboard",
-  balances: "scale",
   obligations: "handshake",
   reports: "bar-chart-3",
   account: "wallet",
@@ -74,11 +72,10 @@ const ICONS: Readonly<Record<Tab, string>> = {
  */
 const GROUPS: Readonly<Record<Tab, "ledger" | "lookup">> = {
   calendar: "ledger",
+  account: "ledger",
   flow: "ledger",
-  balances: "ledger",
   obligations: "ledger",
   reports: "ledger",
-  account: "lookup",
   query: "lookup",
   diagnostics: "lookup",
 };
@@ -254,8 +251,11 @@ export interface PageTab<S> {
   header?(context: PageContext, slots: HeaderSlots): void;
   /** The tab's query conditions; a tab without them has no filter button. */
   readonly conditions?: TabConditions;
-  /** The order of the tab's dates; a tab without one has no sort button. */
-  readonly order?: TabOrder;
+  /**
+   * The order of the tab's dates; a tab without one has no sort button. A getter gives undefined
+   * while the tab shows nothing with dates, such as the account tab's top.
+   */
+  readonly order?: TabOrder | undefined;
   render(context: PageContext, el: HTMLElement): void;
 }
 
@@ -271,7 +271,6 @@ export class LedgerPage extends LedgerPanel {
   readonly #tabs: Readonly<Record<Tab, PageTab<unknown>>> = {
     calendar: new CalendarTab(),
     flow: new OverviewTab(),
-    balances: new BalancesTab(),
     obligations: new ObligationsTab(),
     reports: new ReportsTab(this.host),
     account: new AccountTab(),
@@ -419,7 +418,10 @@ export class LedgerPage extends LedgerPanel {
    * is, so a link that sets a query's conditions keeps its order of dates.
    */
   protected override applyState(state: Record<string, unknown>): void {
-    const tab = TABS.find((x) => x === state.tab) ?? this.#tab;
+    // The balances overview is gone; the balances of every account are at the account tab's top.
+    const balances = state.tab === "balances";
+    const tab = balances ? "account" : (TABS.find((x) => x === state.tab) ?? this.#tab);
+    if (balances) state = { ...state, account: { account: "", mode: "postings" } };
     if (tab !== this.#tab) this.#filtering = false;
     this.#tab = tab;
     for (const tab of TABS) {

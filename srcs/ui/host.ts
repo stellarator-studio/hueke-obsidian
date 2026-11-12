@@ -9,14 +9,7 @@ import type { LedgerStore } from "../ledger/store";
 
 /** The tabs of the ledger page. */
 export type PageTabName =
-  | "calendar"
-  | "flow"
-  | "balances"
-  | "obligations"
-  | "reports"
-  | "account"
-  | "query"
-  | "diagnostics";
+  "calendar" | "account" | "flow" | "obligations" | "reports" | "query" | "diagnostics";
 
 /** What the account tab shows: the account's postings, or its reconciliation. */
 export type AccountMode = "postings" | "reconcile";
@@ -77,6 +70,11 @@ export interface Host {
   openSettings(): void;
   /** Shows a menu of entries under an element, in the platform's own style. */
   showMenu(entries: readonly MenuItem[], at: HTMLElement): void;
+  /**
+   * Shows a tooltip over an element, one line per entry, in the platform's own style, until the
+   * pointer leaves it. Left out where the platform has none of its own.
+   */
+  showTooltip?(at: Element, lines: readonly string[]): void;
   /**
    * Shows a dialog over everything, the rest dimmed, such as a transaction's details. One opened
    * from another shows above it. It is not a step of navigation. Returns what closes it.

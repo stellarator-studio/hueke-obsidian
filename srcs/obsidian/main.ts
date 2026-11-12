@@ -28,6 +28,7 @@ import { isLedgerPath, LedgerStore } from "../ledger/store";
 import { CATALOG_VIEW, CatalogView } from "../ui/views/catalog";
 import { LEDGER_VIEW, LedgerPage, pageState } from "../ui/views/page";
 import { openDialog } from "./dialog";
+import { hideTooltip, showTooltip } from "./tooltip";
 import { DEFAULT_SETTINGS, HuekeSettingTab, settingsFrom, type HuekeSettings } from "./settings";
 import { addEntries, panelViews, PanelView } from "./view";
 
@@ -78,6 +79,7 @@ export default class HuekePlugin extends Plugin {
         const rect = at.getBoundingClientRect();
         menu.showAtPosition({ x: rect.left, y: rect.bottom });
       },
+      showTooltip,
       openDialog: (dialog) => openDialog(this.app, dialog),
       applyPatches: (path, base, patches) => this.#applyPatches(path, base, patches),
     };
@@ -104,12 +106,11 @@ export default class HuekePlugin extends Plugin {
     // mode of the account tab, so the account and reconcile commands each open one mode.
     const tabs: readonly (readonly [string, PageLink, MessageKey])[] = [
       ["calendar", { tab: "calendar" }, "command.calendar"],
-      ["flow", { tab: "flow" }, "command.flow"],
-      ["balances", { tab: "balances" }, "command.balances"],
-      ["obligations", { tab: "obligations" }, "command.obligations"],
-      ["reports", { tab: "reports" }, "command.reports"],
       ["account", { tab: "account", mode: "postings" }, "command.account"],
       ["reconcile", { tab: "account", mode: "reconcile" }, "command.reconcile"],
+      ["flow", { tab: "flow" }, "command.flow"],
+      ["obligations", { tab: "obligations" }, "command.obligations"],
+      ["reports", { tab: "reports" }, "command.reports"],
       ["query", { tab: "query" }, "command.query"],
       ["diagnostics", { tab: "diagnostics" }, "command.diagnostics"],
     ];
@@ -217,6 +218,7 @@ export default class HuekePlugin extends Plugin {
   }
 
   override onunload(): void {
+    hideTooltip();
     this.store.dispose();
   }
 

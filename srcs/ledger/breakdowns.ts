@@ -48,7 +48,7 @@ export const breakdownsByUse = perLedger((ledger: Hueke): readonly BreakdownName
 );
 
 /** How many of the rows have each name. */
-export function lineCounts(rows: readonly BreakdownLineRow[]): Map<string, number> {
+function lineCounts(rows: readonly BreakdownLineRow[]): Map<string, number> {
   const counts = new Map<string, number>();
   for (const r of rows) counts.set(r.line.name, (counts.get(r.line.name) ?? 0) + 1);
   return counts;

@@ -13,9 +13,9 @@ import {
   type Hueke,
   type Posting,
 } from "@hueke/hueke";
-import type { Period } from "./dashboard";
+import type { Period, PeriodTotals } from "./dashboard";
 import { perLedger, perLedgerKey } from "./memo";
-import { compareText, mostFrequent } from "./order";
+import { byFrequency, compareText, mostFrequent } from "./order";
 import { postingRows } from "./rows";
 import { dateOf } from "./timeline";
 
@@ -102,6 +102,24 @@ export function cumulative(
 /** The commodity the most postings are in, for a chart of one commodity. */
 export function mostUsedCommodity(postings: readonly Posting[]): string | undefined {
   return mostFrequent(postings.map((p) => p.amount.commodity));
+}
+
+/**
+ * The commodities a chart of income, expense and net worth can be drawn in, the most used first:
+ * those of the income and expense in `totals` and of the asset and liability postings, counted
+ * once for each period's amount and each posting. With commodities chosen, only those.
+ */
+export function chartCommodities(
+  ledger: Hueke,
+  totals: readonly PeriodTotals[],
+  chosen: readonly string[],
+): string[] {
+  const { assets, liabilities } = sheetPostings(ledger);
+  const all = [
+    ...totals.flatMap((p) => [...p.income, ...p.expense].map((a) => a.commodity)),
+    ...[...assets, ...liabilities].map((p) => p.amount.commodity),
+  ];
+  return byFrequency(chosen.length === 0 ? all : all.filter((c) => chosen.includes(c)));
 }
 
 /**

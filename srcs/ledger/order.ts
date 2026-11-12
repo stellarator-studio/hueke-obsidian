@@ -10,9 +10,14 @@ export function compareText(a: string, b: string): number {
 
 /** The text that occurs most often, the first by `compareText` among equals; undefined for none. */
 export function mostFrequent(texts: Iterable<string>): string | undefined {
+  return byFrequency(texts)[0];
+}
+
+/** Each text once, from the one that occurs most often, the first by `compareText` among equals. */
+export function byFrequency(texts: Iterable<string>): string[] {
   const seen = new Map<string, number>();
   for (const x of texts) seen.set(x, (seen.get(x) ?? 0) + 1);
-  return [...seen].sort((x, y) => y[1] - x[1] || compareText(x[0], y[0]))[0]?.[0];
+  return [...seen].sort((x, y) => y[1] - x[1] || compareText(x[0], y[0])).map(([x]) => x);
 }
 
 /** Items from the most to the least used, then by `key` as `compareText` orders it. */

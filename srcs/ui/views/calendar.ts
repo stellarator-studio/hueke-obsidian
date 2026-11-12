@@ -35,6 +35,7 @@ import { spanMarker, timeline } from "./timeline";
 import { timeOf } from "../../ledger/timeline";
 import { clear, createDiv, createEl, createSpan } from "../dom";
 import { icon } from "../icons";
+import { iconButton } from "./controls";
 import { monthChooser } from "./pickers/date";
 import { floating } from "./pickers/floating";
 import { savedObject, savedText } from "../../ledger/saved";
@@ -89,9 +90,7 @@ export class CalendarTab implements PageTab<CalendarState> {
   /** The month as the pinned title, ‹ › beside it; the title opens a month picker. */
   header(c: PageContext, slots: HeaderSlots): void {
     const button = (el: HTMLElement, name: string, label: string, go: () => void): void => {
-      const b = createEl(el, "button", { cls: "clickable-icon", attr: { "aria-label": label } });
-      icon(b, name);
-      b.addEventListener("click", () => {
+      iconButton(el, name, label, () => {
         go();
         c.redraw();
       });
@@ -117,18 +116,27 @@ export class CalendarTab implements PageTab<CalendarState> {
       this.#pickerYear = Number(year);
       c.redraw();
     });
+    // Today, as an icon like ‹ ›, between the title and ›; hidden while today's month is shown
+    // with today chosen, keeping its room so › stays where it is.
+    const now = iconButton(
+      slots.right,
+      "calendar-check",
+      t("date.today"),
+      () => {
+        this.#month = monthOf(today());
+        this.#day = today();
+        this.#picking = false;
+        c.redraw();
+      },
+      "hueke-today-button",
+    );
+    if (this.#day === today() && this.#month === monthOf(today())) {
+      now.classList.add("is-hidden");
+      now.disabled = true;
+      now.setAttribute("aria-hidden", "true");
+    }
     button(slots.right, "chevron-right", t("calendar.next"), () => {
       this.#month = shiftMonth(this.#month, 1);
-    });
-    const now = createEl(slots.right, "button", {
-      cls: "hueke-today-button",
-      text: t("date.today"),
-    });
-    now.addEventListener("click", () => {
-      this.#month = monthOf(today());
-      this.#day = today();
-      this.#picking = false;
-      c.redraw();
     });
     if (this.#picking) this.#picker(c, slots.title, title);
   }

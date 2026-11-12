@@ -13,9 +13,8 @@ import {
 } from "../../ledger/options";
 import { diagnosticPlace, placeOf, placeText } from "../../ledger/place";
 import { createDiv, createEl, createSpan } from "../dom";
-import { icon } from "../icons";
 import { accountItems } from "./conditions";
-import { linkTo } from "./controls";
+import { iconButton, linkTo } from "./controls";
 import type { PageContext, PopupContent } from "./page";
 import { choicePicker } from "./pickers/choice";
 
@@ -140,15 +139,16 @@ export class LedgerOptions implements PopupContent {
       const place = placeOf(c.ledger, c.root, span);
       linkTo(createSpan(el, { cls: "hueke-option-source", text: placeText(place) }), c.host, place);
     }
-    const reset = createEl(el, "button", {
-      cls: "clickable-icon hueke-option-reset",
-      attr: { "aria-label": t("options.reset") },
-    });
+    const reset = iconButton(
+      el,
+      "rotate-ccw",
+      t("options.reset"),
+      () => {
+        void this.#set(c, state.name, undefined);
+      },
+      "hueke-option-reset",
+    );
     reset.disabled = this.#busy;
-    icon(reset, "rotate-ccw");
-    reset.addEventListener("click", () => {
-      void this.#set(c, state.name, undefined);
-    });
   }
 
   #desc(c: PageContext, name: OptionName | undefined, key: MessageKey): string {

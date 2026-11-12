@@ -72,7 +72,7 @@ describe("LedgerPanel ledger choice", () => {
   it("stays on the ledger chosen last when going back", () => {
     const page = new Page(hostOf(emptyStore()));
     page.setState({ ledger: "a.hueke" });
-    page.openTab("Income and expense");
+    page.openTab("Overview");
     page.choose("b.hueke");
     page.goBack();
     expect(page.getState()).toMatchObject({ ledger: "b.hueke", tab: "calendar" });
@@ -82,7 +82,7 @@ describe("LedgerPanel ledger choice", () => {
     const page = new Page(hostOf(emptyStore()));
     page.setState({ ledger: "a.hueke" });
     page.choose("b.hueke");
-    page.openTab("Income and expense");
+    page.openTab("Overview");
     page.openTab("Query");
     page.goBack();
     expect(page.getState()).toMatchObject({ ledger: "b.hueke", tab: "flow" });
@@ -162,11 +162,10 @@ describe("LedgerPage menus", () => {
     const page = new Page(hostOf(emptyStore()));
     expect(entries(page)).toEqual([
       "ledger / Calendar ✓",
-      "ledger / Income and expense",
-      "ledger / Balances",
+      "ledger / Account",
+      "ledger / Overview",
       "ledger / Obligations",
       "ledger / Custom reports",
-      "lookup / Account",
       "lookup / Query",
       "lookup / Diagnostics",
     ]);
@@ -176,7 +175,7 @@ describe("LedgerPage menus", () => {
     const page = new Page(hostOf(emptyStore()));
     page.setState({ tab: "transaction", transaction: { id: "t_lunch" } });
     expect(entries(page)[0]).toBe("ledger / Calendar ✓");
-    expect(entries(page)).toHaveLength(8);
+    expect(entries(page)).toHaveLength(7);
   });
 
   it("lists the tabs in its own menu too, with the catalog and the amounts", () => {
@@ -185,12 +184,11 @@ describe("LedgerPage menus", () => {
       page.menu().map((m) => `${m.group ?? "-"} / ${m.title}${m.checked ? " ✓" : ""}`),
     ).toEqual([
       "ledger / Calendar ✓",
-      "ledger / Income and expense",
-      "ledger / Balances",
+      "ledger / Account",
+      "ledger / Overview",
       "ledger / Obligations",
       "ledger / Custom reports",
       "ledger / Catalog",
-      "lookup / Account",
       "lookup / Query",
       "lookup / Diagnostics",
       "lookup / Hide amounts",
@@ -267,8 +265,12 @@ describe("LedgerPage menus", () => {
     expect(page.actions()).toMatchObject([{}, { title: "Filter", checked: true }]);
     page.setState(pageState("a.hueke", { tab: "flow" }));
     expect(page.actions()).toMatchObject([{ checked: false }]);
-    page.setState(pageState("a.hueke", { tab: "balances" }));
-    expect(page.actions()).toMatchObject([{ checked: false }]);
+    // A state saved on the balances overview, now gone, opens the balances at the account tab's
+    // top, which has no dates to sort.
+    page.setState(pageState("a.hueke", accountLink("Assets")));
+    page.setState({ ...pageState("a.hueke"), tab: "balances" });
+    expect(page.getState()).toMatchObject({ tab: "account", account: { account: "" } });
+    expect(page.actions().map((a) => a.title)).toEqual(["Filter"]);
   });
 
   it("has a sort button, before the filter, on the tabs with a timeline", () => {
