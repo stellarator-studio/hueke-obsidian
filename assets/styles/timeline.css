@@ -259,6 +259,11 @@
   overflow: hidden;
 }
 
+.hueke-card-title.is-untitled {
+  font-weight: var(--font-normal);
+  color: var(--text-faint);
+}
+
 .hueke-card-line {
   display: flex;
   justify-content: space-between;
@@ -307,6 +312,39 @@
 .hueke-card-arrow {
   flex: 0 0 auto;
   color: var(--text-faint);
+}
+
+/* A line's amount is a step smaller than its account. */
+.hueke-card-line > .hueke-amount {
+  font-size: var(--font-ui-smaller);
+}
+
+/* Where the money went, under where it came from: indented, after an arrow. */
+.hueke-card-line.is-to {
+  padding-inline-start: var(--size-4-3);
+}
+
+.hueke-card-line.is-to .hueke-card-arrow {
+  margin-inline-end: var(--size-4-1);
+}
+
+/* An exchange on one line: the amount it came in after where it came from, a step smaller. On a
+   narrow card, where it went goes on a line of its own, indented after `↓`. */
+.hueke-card-half {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: baseline;
+  gap: var(--size-4-1);
+  min-width: 0;
+}
+
+.hueke-card-half > .hueke-amount {
+  flex: 0 0 auto;
+  font-size: var(--font-ui-smaller);
+}
+
+.hueke-arrow-down {
+  display: none;
 }
 
 /* Under a card's headline amount, its lines' amounts are faint. */
@@ -422,6 +460,24 @@
 @container hueke (max-width: 420px) {
   .hueke-card-line {
     flex-wrap: wrap;
+  }
+
+  .hueke-card-account.is-exchange {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .hueke-card-account.is-exchange .hueke-card-arrow {
+    padding-inline-start: var(--size-4-3);
+  }
+
+  .hueke-card-account.is-exchange .hueke-arrow-across {
+    display: none;
+  }
+
+  .hueke-card-account.is-exchange .hueke-arrow-down {
+    display: inline;
   }
 
   .hueke-card-line-price {

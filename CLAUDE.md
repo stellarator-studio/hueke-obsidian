@@ -14,7 +14,7 @@ An Obsidian plugin that reads plain-text Hueke ledgers (`.hueke` files) in the v
 - To try an unreleased Core, `pnpm hueke:link` links `../hueke` (and `pnpm core` then builds it); `pnpm hueke:unlink` goes back. Never commit while linked: `pnpm check` fails then. Code that needs an unreleased API is committed together with the version bump once Core releases it.
 - Core's documents (`../hueke/docs/`) are the specification for what the API returns. A change the plugin needs in Core follows Core's own workflow: change Core's docs first, then its code (see `../hueke/CLAUDE.md`).
 - What Core implements depends on its version; check the feature status in Core's docs at that version's tag (`v0.0.1`, …) before building on a feature. Features marked `specified` or `draft` there are not available.
-- The plugin reads only. Writing back to ledger files waits for Core's text-patch API (`assignIds`, `markStatus`, …).
+- The plugin writes ledger files only by applying Core's text patches, never by editing the text itself. So far it writes only a ledger's settings (`setOption`, the ledger settings dialog); other writing waits for Core's other text-patch functions (`assignIds`, `markStatus`, …).
 - No Markdown code blocks: queries and reports in Obsidian come from the plugin's own views (product decision). Do not add a code-block processor.
 
 ## Layout

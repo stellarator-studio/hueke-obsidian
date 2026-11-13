@@ -18,8 +18,7 @@ import {
   weekdays,
 } from "../../../ledger/calendar";
 import { clear, createDiv, createEl, createSpan } from "../../dom";
-import { icon } from "../../icons";
-import { tabStrip } from "../controls";
+import { iconButton, tabStrip } from "../controls";
 import { closeOnOutside, fitBelow } from "./floating";
 import { onTyping } from "./items";
 
@@ -217,11 +216,9 @@ export function dateField(parent: HTMLElement, o: DateFieldOptions): HTMLInputEl
     });
     const head = createDiv(sheet, { cls: "hueke-sheet-head" });
     createSpan(head, { cls: "hueke-sheet-title", text: label });
-    const closeButton = createEl(head, "button", {
-      cls: "clickable-icon",
-      attr: { "aria-label": t("date.close") },
+    iconButton(head, "x", t("date.close"), () => {
+      close();
     });
-    icon(closeButton, "x");
     const text = createEl(sheet, "input", {
       type: "text",
       value: input.value,
@@ -238,7 +235,6 @@ export function dateField(parent: HTMLElement, o: DateFieldOptions): HTMLInputEl
       setOpen(false);
     };
     cover.addEventListener("click", close);
-    closeButton.addEventListener("click", close);
     // Escape closes it wherever the focus is, as after a redraw dropped the focused cell.
     const escape = (e: KeyboardEvent): void => {
       if (e.key !== "Escape" || e.isComposing) return;
@@ -381,9 +377,7 @@ export function dateField(parent: HTMLElement, o: DateFieldOptions): HTMLInputEl
 
   const pad = (n: number, width: number): string => String(n).padStart(width, "0");
   const step = (el: HTMLElement, name: string, label: string, go: () => void): void => {
-    const b = createEl(el, "button", { cls: "clickable-icon", attr: { "aria-label": label } });
-    icon(b, name);
-    b.addEventListener("click", (e) => {
+    iconButton(el, name, label, (e) => {
       e.preventDefault();
       go();
       draw();
@@ -572,9 +566,7 @@ export function monthChooser(el: HTMLElement, o: MonthChooserOptions): void {
     clear(el);
     const head = createDiv(el, { cls: "hueke-picker-years" });
     const step = (name: string, label: string, n: number): void => {
-      const b = createEl(head, "button", { cls: "clickable-icon", attr: { "aria-label": label } });
-      icon(b, name);
-      b.addEventListener("click", (e) => {
+      const b = iconButton(head, name, label, (e) => {
         e.preventDefault();
         year += n;
         o.onYear?.(year);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Host, MenuItem } from "../../srcs/ui/host";
 import { ledgerOption, problemText } from "../../srcs/ui/panel";
 import { DEFAULT_LEDGER_SETTINGS } from "../../srcs/ui/settings";
@@ -26,6 +26,7 @@ function hostOf(store: LedgerStore): Host {
     openSettings: () => undefined,
     showMenu: () => undefined,
     openDialog: () => () => undefined,
+    applyPatches: () => Promise.resolve("applied"),
   };
 }
 
@@ -56,8 +57,12 @@ class Page extends LedgerPage {
       ?.onClick();
   }
 
-  ledgers(entry: LedgerEntry): readonly MenuItem[] {
+  ledgers(entry: LedgerEntry | undefined): readonly MenuItem[] {
     return this.ledgerMenu(entry);
+  }
+
+  shown(): LedgerEntry | undefined {
+    return this.entry();
   }
 }
 
@@ -67,7 +72,7 @@ describe("LedgerPanel ledger choice", () => {
   it("stays on the ledger chosen last when going back", () => {
     const page = new Page(hostOf(emptyStore()));
     page.setState({ ledger: "a.hueke" });
-    page.openTab("Income and expense");
+    page.openTab("Overview");
     page.choose("b.hueke");
     page.goBack();
     expect(page.getState()).toMatchObject({ ledger: "b.hueke", tab: "calendar" });
@@ -77,7 +82,7 @@ describe("LedgerPanel ledger choice", () => {
     const page = new Page(hostOf(emptyStore()));
     page.setState({ ledger: "a.hueke" });
     page.choose("b.hueke");
-    page.openTab("Income and expense");
+    page.openTab("Overview");
     page.openTab("Query");
     page.goBack();
     expect(page.getState()).toMatchObject({ ledger: "b.hueke", tab: "flow" });
@@ -90,6 +95,16 @@ describe("LedgerPanel ledger choice", () => {
     const page = new Page(hostOf(emptyStore()));
     page.setState(saved.getState());
     expect(page.getState()).toMatchObject({ ledger: "b.hueke" });
+  });
+
+  it("keeps the ledger chosen in an open page when opened at a tab without a ledger", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState(pageState("a.hueke"));
+    page.choose("b.hueke");
+    expect(pageState(undefined)).not.toHaveProperty("ledger");
+    // The state is merged into the open page's, as the platform does.
+    page.setState({ ...page.getState(), ...pageState(undefined, { tab: "diagnostics" }) });
+    expect(page.getState()).toMatchObject({ ledger: "b.hueke", tab: "diagnostics" });
   });
 
   it("names a ledger with how many transactions and files it has", async () => {
@@ -108,15 +123,34 @@ describe("LedgerPanel ledger choice", () => {
       () => DEFAULT_LEDGER_SETTINGS,
     );
     await store.reload();
-    expect(ledgerOption(store.ledgers.get("main.hueke"), "main.hueke")).toEqual({
+    // Known from parsing: the ledger is not loaded.
+    expect(store.ledgers.size).toBe(0);
+    const found = store.roots.get("main.hueke");
+    if (!found) throw new Error("no root");
+    expect(ledgerOption(found)).toEqual({
       root: "main.hueke",
       text: "main.hueke",
       note: "2 transactions · 2 files",
     });
-    expect(ledgerOption(undefined, "gone.hueke")).toEqual({
-      root: "gone.hueke",
-      text: "gone.hueke",
+  });
+
+  it("shows the ledger to show only once it is loaded, asking the store for it", async () => {
+    const store = new LedgerStore(
+      memory({ "a.hueke": DECLARATIONS, "b.hueke": DECLARATIONS }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    await store.reload();
+    const page = new Page(hostOf(store));
+    page.setState(pageState("b.hueke"));
+    expect(page.shown()).toBeUndefined();
+    expect(store.loading("b.hueke")).toBe(false);
+    store.want("b.hueke");
+    await vi.waitFor(() => {
+      expect(store.ledgers.has("b.hueke")).toBe(true);
     });
+    expect(page.shown()).toBe(store.ledgers.get("b.hueke"));
+    expect(page.shown()?.root).toBe("b.hueke");
+    expect(store.ledgers.has("a.hueke")).toBe(false);
   });
 });
 
@@ -128,11 +162,10 @@ describe("LedgerPage menus", () => {
     const page = new Page(hostOf(emptyStore()));
     expect(entries(page)).toEqual([
       "ledger / Calendar ✓",
-      "ledger / Income and expense",
-      "ledger / Balances",
+      "ledger / Account",
+      "ledger / Overview",
       "ledger / Obligations",
       "ledger / Custom reports",
-      "lookup / Account",
       "lookup / Query",
       "lookup / Diagnostics",
     ]);
@@ -142,7 +175,7 @@ describe("LedgerPage menus", () => {
     const page = new Page(hostOf(emptyStore()));
     page.setState({ tab: "transaction", transaction: { id: "t_lunch" } });
     expect(entries(page)[0]).toBe("ledger / Calendar ✓");
-    expect(entries(page)).toHaveLength(8);
+    expect(entries(page)).toHaveLength(7);
   });
 
   it("lists the tabs in its own menu too, with the catalog and the amounts", () => {
@@ -151,12 +184,11 @@ describe("LedgerPage menus", () => {
       page.menu().map((m) => `${m.group ?? "-"} / ${m.title}${m.checked ? " ✓" : ""}`),
     ).toEqual([
       "ledger / Calendar ✓",
-      "ledger / Income and expense",
-      "ledger / Balances",
+      "ledger / Account",
+      "ledger / Overview",
       "ledger / Obligations",
       "ledger / Custom reports",
       "ledger / Catalog",
-      "lookup / Account",
       "lookup / Query",
       "lookup / Diagnostics",
       "lookup / Hide amounts",
@@ -173,7 +205,24 @@ describe("LedgerPage menus", () => {
     expect(opened).toEqual(["catalog"]);
   });
 
-  it("lists the ledgers with their size as a note, then the settings", async () => {
+  it("lists the ledgers and Hueke's settings while the ledger shown is not loaded", async () => {
+    const store = new LedgerStore(
+      memory({ "a.hueke": DECLARATIONS, "b.hueke": DECLARATIONS }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    await store.reload();
+    const page = new Page(hostOf(store));
+    page.setState(pageState("b.hueke"));
+    const menu = page.ledgers(undefined);
+    expect(menu.map((m) => [m.group, m.title, m.checked])).toEqual([
+      ["ledgers", "Active file (—)", false],
+      ["ledgers", "a.hueke", false],
+      ["ledgers", "b.hueke", true],
+      ["settings", "Settings…", false],
+    ]);
+  });
+
+  it("lists the ledgers with their size as a note, then the ledger's and Hueke's settings", async () => {
     const opened: string[] = [];
     const store = new LedgerStore(
       memory({
@@ -181,6 +230,7 @@ describe("LedgerPage menus", () => {
       }),
       () => DEFAULT_LEDGER_SETTINGS,
     );
+    store.want("main.hueke");
     await store.reload();
     const page = new Page({ ...hostOf(store), openSettings: () => opened.push("settings") });
     const entry = store.ledgers.get("main.hueke");
@@ -189,6 +239,7 @@ describe("LedgerPage menus", () => {
     expect(menu.map((m) => [m.group, m.title, m.note ?? "", m.checked])).toEqual([
       ["ledgers", "Active file (main.hueke)", "", true],
       ["ledgers", "main.hueke", "1 transactions · 1 files", false],
+      ["settings", "Ledger settings…", "", false],
       ["settings", "Settings…", "", false],
     ]);
     menu.at(-1)?.onClick();
@@ -214,8 +265,12 @@ describe("LedgerPage menus", () => {
     expect(page.actions()).toMatchObject([{}, { title: "Filter", checked: true }]);
     page.setState(pageState("a.hueke", { tab: "flow" }));
     expect(page.actions()).toMatchObject([{ checked: false }]);
-    page.setState(pageState("a.hueke", { tab: "balances" }));
-    expect(page.actions()).toMatchObject([{ checked: false }]);
+    // A state saved on the balances overview, now gone, opens the balances at the account tab's
+    // top, which has no dates to sort.
+    page.setState(pageState("a.hueke", accountLink("Assets")));
+    page.setState({ ...pageState("a.hueke"), tab: "balances" });
+    expect(page.getState()).toMatchObject({ tab: "account", account: { account: "" } });
+    expect(page.actions().map((a) => a.title)).toEqual(["Filter"]);
   });
 
   it("has a sort button, before the filter, on the tabs with a timeline", () => {

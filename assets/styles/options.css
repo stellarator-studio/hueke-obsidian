@@ -1,0 +1,96 @@
+/* The ledger settings dialog: one row per setting, as Obsidian's settings rows. */
+
+.hueke-options-root {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin-bottom: var(--size-4-2);
+}
+
+.hueke-options-notice {
+  margin-bottom: var(--size-4-2);
+  font-size: var(--font-ui-small);
+}
+
+/* While a change is written and the ledger reloads, nothing can be changed. */
+.hueke-options.is-busy .hueke-option-control {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.hueke-option {
+  padding: var(--size-4-3) 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.hueke-option-head {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.hueke-option-name {
+  font-weight: var(--font-semibold);
+}
+
+/* Where the setting is written, at the right; the reset button after it. */
+.hueke-option-source {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.hueke-option-default {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.hueke-option-reset {
+  margin-left: auto;
+}
+
+.hueke-option-source + .hueke-option-reset {
+  margin-left: 0;
+}
+
+/* A setting within a row of several: its name, its control and its marks on one line. */
+.hueke-option-part {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.hueke-option-part-name {
+  min-width: 6em;
+}
+
+.hueke-option-desc {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin: var(--size-2-1) 0 var(--size-4-2);
+}
+
+.hueke-option-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2) var(--size-4-4);
+}
+
+.hueke-option-control .hueke-picker {
+  flex: 1 1 16em;
+}
+
+.hueke-option > .hueke-error,
+.hueke-option-diagnostic {
+  margin-top: var(--size-4-1);
+  font-size: var(--font-ui-small);
+}
+
+.hueke-option-diagnostic.hueke-warning {
+  color: var(--hueke-warning);
+}
+
+.hueke-option-diagnostic.hueke-info {
+  color: var(--text-muted);
+}

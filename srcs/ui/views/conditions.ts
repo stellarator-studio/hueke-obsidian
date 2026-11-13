@@ -92,7 +92,7 @@ function tagItems(ledger: Hueke): PickerItem[] {
 }
 
 /** The ledger's commodities for a picker. */
-export function commodityItems(ledger: Hueke): PickerItem[] {
+function commodityItems(ledger: Hueke): PickerItem[] {
   return catalog(ledger).commodities.map((c) => ({
     id: c.id,
     label: c.id,
@@ -395,7 +395,7 @@ export function commoditiesText(f: Filters): string {
 }
 
 /** An account as the interface writes it: an obligation as its repayment history (`accountText`). */
-export function accountName(ledger: Hueke, account: string): string {
+function accountName(ledger: Hueke, account: string): string {
   return accountText(ledger, account, t("obligation.history"));
 }
 

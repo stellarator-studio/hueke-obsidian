@@ -101,7 +101,7 @@ function lineCard(c: PageContext, el: HTMLElement, x: Dated, filters: Filters): 
   const note = [quantity, unitPrice].filter((s) => s !== undefined).join(" × ");
   card(el, {
     ...(time !== undefined && { time }),
-    title: transactionTitle(transaction),
+    title: transactionTitle(c.ledger, transaction),
     entities: postingReferences(transaction, posting).map((r) => ({
       ...referenceLabel(c.ledger, r),
       title: referenceText(r),

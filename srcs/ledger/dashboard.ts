@@ -1,7 +1,7 @@
-// The data of a ledger's overviews: the accounts that are not obligations, their balances at a
-// point, their changes in one period on the accounting axis, the cash flow of the asset accounts
-// in a period, their income and expense by category in one period, and income and expense totals
-// by period on the accounting axis.
+// The data of a ledger's overviews: the accounts that are not obligations; every account's balance
+// under a tab's conditions; every account's change in one period on the accounting axis; the
+// cash flow of the asset accounts in a period; income and expense by category in one period; and
+// income and expense totals by period on the accounting axis.
 
 import {
   balance,
@@ -18,8 +18,9 @@ import { sumByCommodity } from "./amounts";
 import { addDays, monthKey, monthOf, shiftMonth } from "./calendar";
 import { perLedger, perLedgerKey } from "./memo";
 import { isBelow, obligationAccounts } from "./navigation";
+import { filtered, type Filters } from "./filters";
 import { compareText, mostFrequent } from "./order";
-import { buildTree, firstRows, withoutObligations } from "./tree";
+import { accountType, buildTree, firstRows, withoutObligations } from "./tree";
 
 /**
  * The accounts of the given types whose whole subtree holds no obligation. A query on accounts
@@ -41,16 +42,23 @@ export function plainAccounts(ledger: Hueke, types: readonly AccountType[]): Id[
 
 export const BALANCE_SHEET: readonly AccountType[] = ["asset", "liability", "equity"];
 
-/** Balances of the asset, liability and equity accounts that are not obligations, up to `at`. */
-export function balanceSheet(ledger: Hueke, at: string): AccountTreeRow[] {
-  const accounts = plainAccounts(ledger, BALANCE_SHEET);
-  if (accounts.length === 0) return [];
-  return balance(
-    ledger,
-    query(ledger)
-      .accounts(...accounts)
-      .until(at),
-  );
+/**
+ * Every account's balance under a tab's conditions (`filtered`), as the account tab shows them
+ * with no account chosen. With a period, each account's change in it; else the balances up to the
+ * date as of which, `today` when none, of the asset, liability and equity accounts only, whose
+ * balances mean something. An obligation account is one row, its subtotal, which counts its
+ * obligations, settled ones too; they are not listed (`withoutObligations`). Throws on time text
+ * Core cannot read.
+ */
+export function accountBalances(ledger: Hueke, f: Filters, today: string): AccountTreeRow[] {
+  const ranged = f.period.trim() !== "";
+  const asOf = ranged || f.at.trim() !== "" ? f : { ...f, at: today };
+  const rows = withoutObligations(ledger, balance(ledger, filtered(ledger, asOf)));
+  if (ranged) return [...rows];
+  return rows.filter((r) => {
+    const type = accountType(ledger, r.account);
+    return type !== undefined && BALANCE_SHEET.includes(type);
+  });
 }
 
 /**
@@ -87,18 +95,18 @@ export function rootTotals(
 }
 
 /**
- * The cash flow of the asset accounts that are not obligations from `start` to `end`, local
- * dates, on the effective axis: each one's net change, as Core's recipe for cash flow gives it
+ * The cash flow of the asset accounts that are not obligations in `period`, time text a query
+ * reads, on the effective axis: each one's net change, as Core's recipe for cash flow gives it
  * (hueke docs/core/query.md, "API").
  */
-export function cashFlow(ledger: Hueke, start: string, end: string): AccountTreeRow[] {
+export function cashFlow(ledger: Hueke, period: string): AccountTreeRow[] {
   const accounts = plainAccounts(ledger, ["asset"]);
   if (accounts.length === 0) return [];
   return balance(
     ledger,
     query(ledger)
       .accounts(...accounts)
-      .within(`${start}..${end}`),
+      .within(period),
   );
 }
 
@@ -126,6 +134,32 @@ export function shiftDate(date: string, bucket: Bucket, n: number): string {
   return `${shiftMonth(monthOf(date), months * n)}-01`;
 }
 
+/**
+ * The first and last local dates of the period `date` falls in. A week follows the ledger's first
+ * day of the week, as Core labels it.
+ */
+export function periodDays(
+  ledger: Hueke,
+  bucket: Bucket,
+  date: string,
+): { readonly first: string; readonly last: string } {
+  if (bucket === "day") return { first: date, last: date };
+  if (bucket === "week") {
+    const label = periodLabel(ledger, date, bucket);
+    const edge = (step: number): string => {
+      let d = date;
+      for (let i = 0; i < 6 && periodLabel(ledger, addDays(d, step), bucket) === label; i++)
+        d = addDays(d, step);
+      return d;
+    };
+    return { first: edge(-1), last: edge(1) };
+  }
+  const months = bucket === "year" ? 12 : bucket === "quarter" ? 3 : 1;
+  const [year = 0, month = 1] = monthOf(date).split("-").map(Number);
+  const start = monthKey(year, Math.floor((month - 1) / months) * months + 1);
+  return { first: `${start}-01`, last: addDays(`${shiftMonth(start, months)}-01`, -1) };
+}
+
 export interface Period {
   readonly label: string; // as Core labels it, such as "2026-11" or "2026-W45"
   readonly date: string; // a local date inside it
@@ -134,31 +168,6 @@ export interface Period {
 /** The period a date falls in. */
 export function periodOf(ledger: Hueke, bucket: Bucket, date: string): Period {
   return { label: periodLabel(ledger, date, bucket), date };
-}
-
-/**
- * The first local date of a period. A week is found by stepping back from a date inside it, since
- * where weeks start is the ledger's setting.
- */
-export function periodStart(ledger: Hueke, bucket: Bucket, period: Period): string {
-  const { label } = period;
-  switch (bucket) {
-    case "day":
-      return label;
-    case "year":
-      return `${label}-01-01`;
-    case "month":
-      return `${label}-01`;
-    case "quarter": {
-      const [year = "", q = "1"] = label.split("-Q");
-      return `${monthKey(Number(year), (Number(q) - 1) * 3 + 1)}-01`;
-    }
-    case "week": {
-      let day = period.date;
-      while (periodLabel(ledger, addDays(day, -1), bucket) === label) day = addDays(day, -1);
-      return day;
-    }
-  }
 }
 
 /** The most periods a range gives, so a day chart over many years stays drawable. */
