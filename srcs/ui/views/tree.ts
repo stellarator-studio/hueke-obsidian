@@ -5,12 +5,16 @@
 // The arrow that opens and closes a row, `twisty`, is shared with the other trees: the catalog,
 // the obligations and the pickers.
 
-import type { AccountType, Hueke } from "@hueke/hueke";
+import type { AccountTreeRow, AccountType, Hueke } from "@hueke/hueke";
+import { t } from "../../i18n";
 import type { Presenter } from "../../ledger/display";
-import { accountType, type TreeNode } from "../../ledger/tree";
+import { accountType, buildTree, onlyCommodity, type TreeNode } from "../../ledger/tree";
 import { createDiv, createSpan } from "../dom";
 import { amountText } from "./controls";
 import { icon } from "../icons";
+
+/** Levels of an account tree open at first. */
+export const OPEN_DEPTH = 2;
 
 export interface TreeOptions {
   readonly ledger: Hueke;
@@ -37,6 +41,22 @@ export function twisty(el: HTMLElement, owner?: HTMLElement): (open: boolean) =>
     el.classList.toggle("hueke-collapsed", !open);
     owner?.setAttribute("aria-expanded", String(open));
   };
+}
+
+/**
+ * Balance rows as a tree, in the `commodities` given only, all when none; when nothing is left,
+ * that no postings match.
+ */
+export function balanceTree(
+  el: HTMLElement,
+  rows: readonly AccountTreeRow[],
+  commodities: readonly string[],
+  o: TreeOptions,
+): void {
+  const all = buildTree(rows);
+  const tree = commodities.length === 0 ? all : onlyCommodity(all, commodities);
+  if (tree.length === 0) createDiv(el, { cls: "hueke-empty", text: t("empty.postings") });
+  else treeView(el, tree, o);
 }
 
 export function treeView(el: HTMLElement, nodes: readonly TreeNode[], o: TreeOptions): void {

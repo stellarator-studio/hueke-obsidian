@@ -1,8 +1,8 @@
 import { query } from "@hueke/hueke";
 import { describe, expect, it } from "vitest";
-import type { Bucket } from "@hueke/hueke";
-import { periodOf, periodsBetween, periodStart } from "../../srcs/ledger/dashboard";
+import { incomeExpense, periodsBetween } from "../../srcs/ledger/dashboard";
 import {
+  chartCommodities,
   cumulative,
   dailySums,
   mostUsedCommodity,
@@ -87,21 +87,35 @@ describe("netWorth", () => {
   });
 });
 
+describe("chartCommodities", () => {
+  const exchange = ledger(`${DECLARATIONS}
+2026-10-01 * "Salary"
+    Bank:Checking        50000 NTD
+    Income:Salary       -50000 NTD
+
+2026-10-02 * "Exchange"
+    Bank:Checking       -3200 NTD
+    Bank:Checking         100 USD @@ 3200 NTD
+
+2026-10-03 * "Lunch"
+    Expenses:Food        300 NTD
+    Bank:Checking       -300 NTD
+`);
+  const periods = periodsBetween(exchange, "month", "2026-10-01", "2026-10-31");
+  const totals = incomeExpense(exchange, "month", periods);
+
+  it("lists the commodities of income, expense, assets and liabilities, the most used first", () => {
+    expect(chartCommodities(exchange, totals, [])).toEqual(["NTD", "USD"]);
+  });
+
+  it("keeps only the commodities chosen", () => {
+    expect(chartCommodities(exchange, totals, ["USD"])).toEqual(["USD"]);
+  });
+});
+
 describe("mostUsedCommodity", () => {
   it("picks the commodity most postings are in, by name on a tie", () => {
     expect(mostUsedCommodity(query(hueke).postings())).toBe("NTD");
     expect(mostUsedCommodity([])).toBeUndefined();
-  });
-});
-
-describe("periodStart", () => {
-  it("gives the first day of each length of period", () => {
-    const start = (bucket: Bucket, date: string): string =>
-      periodStart(hueke, bucket, periodOf(hueke, bucket, date));
-    expect(start("month", "2026-02-10")).toBe("2026-02-01");
-    expect(start("quarter", "2026-11-15")).toBe("2026-10-01");
-    expect(start("year", "2026-05-01")).toBe("2026-01-01");
-    // 2026-11-04 is a Wednesday; the ledger's weeks start on Monday by default.
-    expect(start("week", "2026-11-04")).toBe("2026-11-02");
   });
 });

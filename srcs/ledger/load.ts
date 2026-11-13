@@ -22,16 +22,15 @@ export interface LoadOptions {
 }
 
 /**
- * Reads `root` and every module it includes, then initializes a new ledger. A module that cannot
- * be read is left out; Core reports module.missing, also for the root.
+ * Reads `root` and every module it includes, as parsed modules by logical path, without loading
+ * them into a ledger; a module that cannot be read is left out. `reads` gets the text of every
+ * path asked for, undefined for one that could not be read.
  */
-export async function load(
+export async function collect(
   root: SourcePath,
   read: Read,
-  options: LoadOptions = {},
   previous: ReadonlyMap<SourcePath, Parsed> = new Map(),
-): Promise<Loaded> {
-  const ledger = new Hueke(options.strict === true ? { strict: true } : {});
+): Promise<ReadonlyMap<SourcePath, Parsed>> {
   const parsed = new Map<SourcePath, Parsed>();
   const queue = [root];
   const seen = new Set(queue);
@@ -41,13 +40,37 @@ export async function load(
     const before = previous.get(path);
     const entry = before?.text === text ? before : { text, module: parse(path, text) };
     parsed.set(path, entry);
-    ledger.load(path, entry.module);
     for (const next of referencedSources(path, entry.module).paths)
       if (!seen.has(next)) {
         seen.add(next);
         queue.push(next);
       }
   }
+  return parsed;
+}
+
+/** Initializes a new ledger from collected modules; Core reports a missing one, the root too. */
+export function initLedger(
+  root: SourcePath,
+  parsed: ReadonlyMap<SourcePath, Parsed>,
+  options: LoadOptions = {},
+): Hueke {
+  const ledger = new Hueke(options.strict === true ? { strict: true } : {});
+  for (const [path, x] of parsed) ledger.load(path, x.module);
   ledger.init(root);
-  return { ledger, parsed };
+  return ledger;
+}
+
+/**
+ * Reads `root` and every module it includes, then initializes a new ledger. A module that cannot
+ * be read is left out; Core reports module.missing, also for the root.
+ */
+export async function load(
+  root: SourcePath,
+  read: Read,
+  options: LoadOptions = {},
+  previous: ReadonlyMap<SourcePath, Parsed> = new Map(),
+): Promise<Loaded> {
+  const parsed = await collect(root, read, previous);
+  return { ledger: initLedger(root, parsed, options), parsed };
 }

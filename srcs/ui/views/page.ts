@@ -1,7 +1,8 @@
-// The Hueke ledger page: one ledger in tabs. Calendar, shown first; the overview of income and
-// expense by accounting time, and of balances and cash flow by effective time; obligations; custom
-// reports; one account, its postings or its reconciliation; the query, where accounts, entities,
-// tags and breakdown names are conditions; diagnostics. One transaction's
+// The Hueke ledger page: one ledger in tabs. Calendar, shown first; one account, its postings or
+// its reconciliation, and with none, the balances of every account; the overview of income and
+// expense and of each account's changes by accounting time, and of cash flow by effective time;
+// obligations; custom reports; the query, where accounts, entities, tags and breakdown names are
+// conditions; diagnostics. One transaction's
 // details, and the records linked to one, open in dialogs over the page, which are not steps of
 // navigation; one opened from another shows above it. The view's title names the tab, after the
 // page, and opens the list of tabs, which the view's menu also has, with the catalog and the
@@ -21,11 +22,11 @@ import { ICON } from "../icon";
 import { LedgerPanel } from "../panel";
 import type { LedgerEntry } from "../../ledger/store";
 import { AccountTab } from "./account/tab";
-import { BalancesTab } from "./balances";
 import { CalendarTab } from "./calendar";
 import { conditionChips, conditionPanel } from "./conditions";
 import { DiagnosticsTab } from "./diagnostics";
 import { LinkedRecords } from "./linked";
+import { LedgerOptions } from "./options";
 import { ObligationsTab } from "./obligations";
 import { ReportsTab } from "./reports";
 import {
@@ -49,18 +50,16 @@ type Tab = PageTabName;
 /** The tabs in the menu's order, a group's tabs together. */
 const TABS: readonly Tab[] = [
   "calendar",
+  "account",
   "flow",
-  "balances",
   "obligations",
   "reports",
-  "account",
   "query",
   "diagnostics",
 ];
 const ICONS: Readonly<Record<Tab, string>> = {
   calendar: "calendar-days",
   flow: "layout-dashboard",
-  balances: "scale",
   obligations: "handshake",
   reports: "bar-chart-3",
   account: "wallet",
@@ -73,11 +72,10 @@ const ICONS: Readonly<Record<Tab, string>> = {
  */
 const GROUPS: Readonly<Record<Tab, "ledger" | "lookup">> = {
   calendar: "ledger",
+  account: "ledger",
   flow: "ledger",
-  balances: "ledger",
   obligations: "ledger",
   reports: "ledger",
-  account: "lookup",
   query: "lookup",
   diagnostics: "lookup",
 };
@@ -103,10 +101,14 @@ export interface PageContext {
   navigate(change: () => void): void;
 }
 
-/** What a dialog over the page shows: one transaction, or the records linked to a subject. */
+/**
+ * What a dialog over the page shows: one transaction, the records linked to a subject, or the
+ * ledger's settings.
+ */
 export type PopupLink =
   | { readonly kind: "transaction"; readonly id: string }
-  | { readonly kind: "linked"; readonly subject: LinkedSubject };
+  | { readonly kind: "linked"; readonly subject: LinkedSubject }
+  | { readonly kind: "options" };
 
 /** What a dialog draws: its title, and its body, drawn again when it redraws. */
 export interface PopupContent {
@@ -249,8 +251,11 @@ export interface PageTab<S> {
   header?(context: PageContext, slots: HeaderSlots): void;
   /** The tab's query conditions; a tab without them has no filter button. */
   readonly conditions?: TabConditions;
-  /** The order of the tab's dates; a tab without one has no sort button. */
-  readonly order?: TabOrder;
+  /**
+   * The order of the tab's dates; a tab without one has no sort button. A getter gives undefined
+   * while the tab shows nothing with dates, such as the account tab's top.
+   */
+  readonly order?: TabOrder | undefined;
   render(context: PageContext, el: HTMLElement): void;
 }
 
@@ -266,7 +271,6 @@ export class LedgerPage extends LedgerPanel {
   readonly #tabs: Readonly<Record<Tab, PageTab<unknown>>> = {
     calendar: new CalendarTab(),
     flow: new OverviewTab(),
-    balances: new BalancesTab(),
     obligations: new ObligationsTab(),
     reports: new ReportsTab(this.host),
     account: new AccountTab(),
@@ -308,6 +312,19 @@ export class LedgerPage extends LedgerPanel {
       ...tabs.filter((x) => x.group === GROUPS.query),
       this.#hideAmounts(),
     ];
+  }
+
+  /** Opens the dialog of the settings the ledger's root file writes. */
+  #ledgerSettings(entry: LedgerEntry): MenuItem {
+    return {
+      title: t("page.settings.ledger"),
+      icon: "sliders-horizontal",
+      checked: false,
+      onClick: () => {
+        this.#popup(entry, { kind: "options" });
+      },
+      group: "settings",
+    };
   }
 
   /** Opens the platform's settings, where the display settings and strict mode are. */
@@ -401,7 +418,10 @@ export class LedgerPage extends LedgerPanel {
    * is, so a link that sets a query's conditions keeps its order of dates.
    */
   protected override applyState(state: Record<string, unknown>): void {
-    const tab = TABS.find((x) => x === state.tab) ?? this.#tab;
+    // The balances overview is gone; the balances of every account are at the account tab's top.
+    const balances = state.tab === "balances";
+    const tab = balances ? "account" : (TABS.find((x) => x === state.tab) ?? this.#tab);
+    if (balances) state = { ...state, account: { account: "", mode: "postings" } };
     if (tab !== this.#tab) this.#filtering = false;
     this.#tab = tab;
     for (const tab of TABS) {
@@ -414,6 +434,35 @@ export class LedgerPage extends LedgerPanel {
 
   protected buildControls(): void {
     // The tabs are in the title's menu; the pinned header is drawn with the body.
+  }
+
+  /**
+   * The dialogs follow the page's ledger, so with none they close. The ledger's name stays, with
+   * its menu, so another ledger can be chosen while this one loads or after it failed.
+   */
+  protected override withoutLedger(el: HTMLElement): void {
+    this.#closeDialogs();
+    const root = this.shownRoot();
+    if (root === undefined) return;
+    const top = createDiv(createDiv(el, { cls: "hueke-sticky" }), { cls: "hueke-sticky-top" });
+    createDiv(top, { cls: "hueke-chips hueke-filter-chips" });
+    this.#ledgerName(top, root, undefined);
+  }
+
+  /** The ledger's name, which opens the menu of the ledgers. */
+  #ledgerName(top: HTMLElement, root: string, entry: LedgerEntry | undefined): void {
+    const ledgerName = createSpan(createDiv(top, { cls: "hueke-sticky-ledger" }), {
+      cls: "hueke-ledger-name",
+      text: root,
+      attr: { title: t("page.ledger.change"), "aria-haspopup": "menu" },
+    });
+    activatable(
+      ledgerName,
+      () => {
+        this.host.showMenu(this.ledgerMenu(entry), ledgerName);
+      },
+      "button",
+    );
   }
 
   protected render(entry: LedgerEntry, el: HTMLElement): void {
@@ -459,18 +508,7 @@ export class LedgerPage extends LedgerPanel {
     // The first row: the conditions set, as chips, on the left; the ledger on the right.
     const top = createDiv(header, { cls: "hueke-sticky-top" });
     const chips = createDiv(top, { cls: "hueke-chips hueke-filter-chips" });
-    const ledgerName = createSpan(createDiv(top, { cls: "hueke-sticky-ledger" }), {
-      cls: "hueke-ledger-name",
-      text: root,
-      attr: { title: t("page.ledger.change"), "aria-haspopup": "menu" },
-    });
-    activatable(
-      ledgerName,
-      () => {
-        this.host.showMenu(this.ledgerMenu(entry), ledgerName);
-      },
-      "button",
-    );
+    this.#ledgerName(top, root, entry);
     const bar = createDiv(header, { cls: "hueke-sticky-bar" });
     const below = createDiv(header, { cls: "hueke-sticky-below" });
     const slots: HeaderSlots = {
@@ -521,9 +559,9 @@ export class LedgerPage extends LedgerPanel {
 
   /**
    * The ledgers to show, the one shown checked: following the active file, then each ledger; and
-   * the settings.
+   * the settings, of this ledger once it is loaded and of the platform.
    */
-  protected ledgerMenu(entry: LedgerEntry): readonly MenuItem[] {
+  protected ledgerMenu(entry: LedgerEntry | undefined): readonly MenuItem[] {
     const choice = this.ledgerChoice(entry);
     return [
       ...choice.options.map(({ root, text, note }) => ({
@@ -536,6 +574,7 @@ export class LedgerPage extends LedgerPanel {
         },
         group: "ledgers",
       })),
+      ...(entry ? [this.#ledgerSettings(entry)] : []),
       this.#settings(),
     ];
   }
@@ -550,7 +589,9 @@ export class LedgerPage extends LedgerPanel {
     const content: PopupContent =
       link.kind === "transaction"
         ? new TransactionDetails(link.id)
-        : new LinkedRecords(link.subject);
+        : link.kind === "linked"
+          ? new LinkedRecords(link.subject)
+          : new LedgerOptions();
     let body: HTMLElement | undefined;
     let shown = entry;
     const context = (): PageContext =>
@@ -643,8 +684,9 @@ function linkState(link: PageLink): Record<string, unknown> {
 
 /**
  * The state that opens a ledger's page, at a link or as it was left, for the platform to give the
- * page.
+ * page. Without a root, an open page keeps the ledger chosen in it, and a new one follows the
+ * active file.
  */
-export function pageState(root: string, link?: PageLink): Record<string, unknown> {
-  return { ledger: root, ...(link && linkState(link)) };
+export function pageState(root: string | undefined, link?: PageLink): Record<string, unknown> {
+  return { ...(root !== undefined && { ledger: root }), ...(link && linkState(link)) };
 }

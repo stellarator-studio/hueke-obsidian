@@ -1,27 +1,33 @@
-// The two sides of a transaction as a card reads it: where the money went, then where it came
-// from. Postings on asset and liability accounts that are not obligations are where it came from,
-// and come last; every other posting, such as an expense, an income, equity or an obligation, is
-// where it went. The headline amount of a transaction is what went there.
+// The two sides of a transaction as a card reads it. By sign: the postings with a negative
+// quantity are where the money came from and come first; the others are where it went. The
+// headline amount goes by account type instead: postings on asset and liability accounts that are
+// not obligations are where it came from, every other posting, such as an expense, an income,
+// equity or an obligation, is where it went, and the headline is what went there.
 
-import { compareValues, sumValues, type Amount, type Hueke, type Posting } from "@hueke/hueke";
+import { compareValues, type Amount, type Hueke, type Posting } from "@hueke/hueke";
 import { sumByCommodity } from "./amounts";
 import { shownAccount } from "./navigation";
 import { accountType } from "./tree";
 
-/** Whether a posting is where money came from: an asset or liability that is not an obligation. */
-export function isFunding(ledger: Hueke, p: Posting): boolean {
+/**
+ * Whether a posting funds the headline by account type: an asset or liability that is not an
+ * obligation. The order and the arrow go by sign instead (`isSource`).
+ */
+function isFunding(ledger: Hueke, p: Posting): boolean {
   const type = accountType(ledger, p.account);
   return (
     (type === "asset" || type === "liability") && shownAccount(ledger, p.account) === p.account
   );
 }
 
-/** The postings where the money went first, then where it came from; ledger order within each. */
-export function postingOrder(ledger: Hueke, postings: readonly Posting[]): Posting[] {
-  return [
-    ...postings.filter((p) => !isFunding(ledger, p)),
-    ...postings.filter((p) => isFunding(ledger, p)),
-  ];
+/** Whether a posting's quantity is negative: money came from it. */
+function isSource(p: Posting): boolean {
+  return compareValues(p.amount.value, "0") < 0;
+}
+
+/** The negative postings first, where the money came from, then the others; ledger order within. */
+export function postingOrder(postings: readonly Posting[]): Posting[] {
+  return [...postings.filter(isSource), ...postings.filter((p) => !isSource(p))];
 }
 
 /** A transaction's headline: its amounts, and the account whose signs show them, if any. */
@@ -48,15 +54,17 @@ export function headline(ledger: Hueke, postings: readonly Posting[]): Headline 
 }
 
 /**
- * Two postings that one line can show, `to ← from`: two postings in one commodity that add up to
- * zero, `to` the positive one, where the money went. Undefined for any other postings.
+ * Postings that read as an arrow, from where the money came to where it went: `from` the negative
+ * ones, `to` the positive ones, each in ledger order, in any commodities. Undefined when a side is
+ * empty, a posting is zero, or both sides have more than one posting.
  */
-export function oneLine(
+export function arrow(
   postings: readonly Posting[],
-): { readonly to: Posting; readonly from: Posting } | undefined {
-  const [a, b] = postings;
-  if (postings.length !== 2 || !a || !b) return undefined;
-  if (a.amount.commodity !== b.amount.commodity) return undefined;
-  if (compareValues(sumValues([a.amount.value, b.amount.value]), "0") !== 0) return undefined;
-  return compareValues(a.amount.value, "0") >= 0 ? { to: a, from: b } : { to: b, from: a };
+): { readonly from: readonly Posting[]; readonly to: readonly Posting[] } | undefined {
+  if (postings.some((p) => compareValues(p.amount.value, "0") === 0)) return undefined;
+  const from = postings.filter(isSource);
+  const to = postings.filter((p) => !isSource(p));
+  if (from.length === 0 || to.length === 0) return undefined;
+  if (from.length > 1 && to.length > 1) return undefined;
+  return { from, to };
 }

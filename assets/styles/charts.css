@@ -214,32 +214,46 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The period's change of the balance sheet, then its income and expense, side by side. */
-.hueke-share-summary {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--size-4-2) var(--size-4-8);
+/* The balance sheet's change beside income and expense, row by row: assets with income,
+   liabilities with expense; under a rule, net worth with the net, then equity. Two sides of a
+   name and an amount each, the second set apart. */
+.hueke-share-totals {
+  display: grid;
+  grid-template-columns: auto auto auto auto;
+  justify-content: end;
+  justify-items: end;
+  align-items: baseline;
+  gap: var(--size-2-2) var(--size-4-2);
   margin-top: var(--size-4-2);
   padding-bottom: var(--size-4-2);
   border-bottom: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small);
+}
+
+.hueke-share-totals > .is-second {
+  margin-inline-start: var(--size-4-6);
+}
+
+/* The net worth at the period's end, on a line of its own over the table, at the left. */
+.hueke-share-worth {
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-2);
+  font-size: var(--font-ui-small);
 }
 
 .hueke-share-totals-title {
-  grid-column: 1 / -1;
+  grid-column: span 2;
   justify-self: start;
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
 }
 
-.hueke-share-totals {
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-content: end;
-  justify-items: end;
-  align-items: baseline;
-  gap: var(--size-2-2) var(--size-4-2);
-  font-size: var(--font-ui-small);
+.hueke-share-totals-rule {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  border-top: 1px solid var(--background-modifier-border);
 }
 
 /* Slice colors, in a fixed order from the largest share; the theme's own hues. */
@@ -417,4 +431,42 @@
   fill: var(--hueke-heat);
   stroke: var(--hueke-heat);
   background: var(--hueke-heat);
+}
+
+@container hueke (max-width: 420px) {
+  .hueke-share-totals {
+    column-gap: var(--size-4-1);
+  }
+
+  .hueke-share-totals > .is-second {
+    margin-inline-start: var(--size-4-3);
+  }
+}
+
+/* The commodity the overview's chart is drawn in, as a menu button over the chart. */
+.hueke-chart-commodity {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--size-2-2);
+}
+
+.hueke-chart-commodity .hueke-menu-button {
+  font-size: var(--font-ui-small);
+}
+
+/* A chart's tooltip: Obsidian's own, placed by the plugin, one line per entry, left-aligned. */
+.tooltip.hueke-tooltip {
+  position: fixed;
+  text-align: start;
+  white-space: nowrap;
+  max-width: none;
+  /* Placed by its own box: Obsidian's transforms and the motion that moves it would shift it. */
+  transform: none;
+  animation: hueke-tooltip-in 150ms ease-out;
+}
+
+@keyframes hueke-tooltip-in {
+  from {
+    opacity: 0;
+  }
 }

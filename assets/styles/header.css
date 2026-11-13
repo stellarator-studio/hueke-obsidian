@@ -38,8 +38,8 @@
   align-items: center;
 }
 
-.hueke-today-button {
-  font-size: var(--font-ui-smaller);
+.hueke-today-button.is-hidden {
+  visibility: hidden;
 }
 
 /* No border, like the catalog's header. On a phone the content fades under it as it scrolls,
@@ -366,4 +366,13 @@ body:not(.is-mobile) .view-header-title.hueke-title-menu {
   .hueke-crumb-part.is-more {
     display: inline-flex;
   }
+}
+
+/* The overview's period: its first and last days on a line under its name, small and faint. */
+.hueke-period-days {
+  margin-top: calc(-1 * var(--size-2-2));
+  font-size: var(--font-ui-smallest, 11px);
+  font-weight: normal;
+  color: var(--text-faint);
+  line-height: 1.1;
 }

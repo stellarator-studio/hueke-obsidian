@@ -4,7 +4,8 @@
 // reconciliation.
 //
 // The postings mode shows its change by day, as a calendar heatmap, then its postings on a
-// timeline with a running balance and its Balance assertions.
+// timeline with a running balance and its Balance assertions. With no account, at the top of the
+// breadcrumb, it shows every account's balance, as a tree.
 
 import { t } from "../../../i18n";
 import type { Condition } from "../../../ledger/filters";
@@ -21,6 +22,7 @@ import {
   type TabOrder,
   type TimelineSaved,
 } from "../page";
+import { accountBalancesTree } from "./balances";
 import { AccountBreadcrumb } from "./breadcrumb";
 import { accountPostings } from "./postings";
 import { Reconciliation, type ReconcileState } from "./reconcile";
@@ -55,14 +57,18 @@ export class AccountTab implements PageTab<AccountState> {
   readonly #reconcile = new Reconciliation();
   /** The breadcrumb, with the lists it opens; not saved. */
   readonly #crumbs = new AccountBreadcrumb();
+  /** The folds of the balances' tree, with no account; not saved. */
+  readonly #toggled = new Set<string>();
 
   /** The reconcile mode has its own condition, the date as of which; the other conditions wait. */
   get conditions(): TabConditions {
     return this.#reconciling() ? this.#reconcile.conditions : this.#timeline.conditions;
   }
 
-  get order(): TabOrder {
-    return this.#reconciling() ? this.#reconcile.order : this.#timeline.order;
+  /** No order at the top, where the balances' tree has no dates. */
+  get order(): TabOrder | undefined {
+    if (this.#reconciling()) return this.#reconcile.order;
+    return this.#account === "" ? undefined : this.#timeline.order;
   }
 
   #reconciling(): boolean {
@@ -105,16 +111,21 @@ export class AccountTab implements PageTab<AccountState> {
    */
   header(c: PageContext, slots: HeaderSlots): void {
     this.#crumbs.draw(c, slots.title, this.#account, (to) => {
-      c.navigate(() => {
-        this.#account = to;
-        this.#timeline.restart();
-      });
+      this.#choose(c, to);
     });
     // One row under the breadcrumb, so a phone keeps room for the content: the switch, then the
     // reconciliation's commodities.
     const row = createDiv(slots.below, { cls: "hueke-mode-bar" });
     this.#modeSwitch(c, row);
     if (this.#reconciling()) this.#reconcile.header(c, row, this.#account);
+  }
+
+  /** Moves to another account, "" for none, keeping the conditions; a step back undoes. */
+  #choose(c: PageContext, account: string): void {
+    c.navigate(() => {
+      this.#account = account;
+      this.#timeline.restart();
+    });
   }
 
   /** The postings and the reconciliation, as tabs; switching is a step back undoes. */
@@ -138,7 +149,13 @@ export class AccountTab implements PageTab<AccountState> {
       return;
     }
     if (account === "") {
-      createDiv(el, { cls: "hueke-empty", text: t("account.empty") });
+      accountBalancesTree(c, el, {
+        filters: this.#timeline.filters,
+        toggled: this.#toggled,
+        choose: (to) => {
+          this.#choose(c, to);
+        },
+      });
       return;
     }
     accountPostings(c, el, {

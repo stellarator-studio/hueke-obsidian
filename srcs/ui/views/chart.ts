@@ -23,6 +23,8 @@ export interface BarSeries {
 
 export interface BarGroup {
   readonly label: string;
+  /** The group's name in full, heading its tooltip, such as a period's; the label when left out. */
+  readonly name?: string;
   readonly values: readonly (string | undefined)[]; // one per series, as decimal strings
   readonly titles: readonly string[]; // tooltips, one per series
   /** A line before the group, labelled, such as "2026" where a year starts. */
@@ -36,6 +38,21 @@ export interface ChartOptions {
   readonly end?: number;
   /** Makes the groups clickable. */
   readonly onChoose?: (index: number) => void;
+  /**
+   * Shows a clickable group's tooltip, one line per entry, as the platform draws its own, when the
+   * mouse comes over it. Without it, the group has a plain title.
+   */
+  readonly tooltip?: (at: Element, lines: readonly string[]) => void;
+}
+
+/**
+ * Where a combo chart's lines go, instead of a scale with its zero on the axis: their lowest value
+ * at the height of the bar of series `low` farthest from zero, their highest at that of series
+ * `high`, the lower of the two heights taking the lowest value. Indices are among the bars.
+ */
+export interface LineBand {
+  readonly low: number;
+  readonly high: number;
 }
 
 const HEIGHT = 150; // bars
@@ -77,8 +94,8 @@ export function barChart(
 }
 
 /**
- * Bars and lines over the same groups, each on a scale of its own, their zeros on one axis: the
- * bars' series first in each group's values, then the lines'.
+ * Bars and lines over the same groups, each on a scale of its own, their zeros on one axis, or the
+ * lines within `band`: the bars' series first in each group's values, then the lines'.
  */
 export function comboChart(
   el: HTMLElement,
@@ -86,6 +103,7 @@ export function comboChart(
   lines: readonly BarSeries[],
   groups: readonly BarGroup[],
   options: ChartOptions = {},
+  band?: LineBand,
 ): void {
   const series = [...bars, ...lines];
   const barIndices = bars.map((_, j) => j);
@@ -102,6 +120,7 @@ export function comboChart(
       drawBars(plot, series, groups, barIndices);
       drawLines(plot, series, groups, lineIndices);
     },
+    band && { scale: 1, bars: bars.length, ...band },
   );
 }
 
@@ -173,7 +192,7 @@ function drawLines(
  * the chosen group, the targets that choose a group, and scrolling sideways. `inner` is the width
  * of one group without its gap; `scales` gives each series its scale, 0 when left out; `draw`
  * adds the bars or lines. Each scale spans its own values, stretched so every zero is at the
- * same height, on the one axis.
+ * same height, on the one axis; the scale of `band` instead spans the heights its series give.
  */
 function scrollingChart(
   el: HTMLElement,
@@ -183,6 +202,7 @@ function scrollingChart(
   inner: number,
   scales: readonly number[],
   draw: (plot: Plot) => void,
+  band?: LineBand & { readonly scale: number; readonly bars: number },
 ): void {
   const numbers = groups.map((g) =>
     series.map((_, j) => {
@@ -191,12 +211,19 @@ function scrollingChart(
     }),
   );
   const scaleOf = (j: number): number => scales[j] ?? 0;
-  const ranges = [...new Set(series.map((_, j) => scaleOf(j)))].map((scale) => {
-    const all = numbers.flatMap((values) =>
+  const valuesOf = (scale: number): number[] =>
+    numbers.flatMap((values) =>
       values.filter((n, j): n is number => n !== undefined && scaleOf(j) === scale),
     );
-    return { scale, max: Math.max(0, ...all), min: Math.min(0, ...all) };
-  });
+  const scaleList = [...new Set(series.map((_, j) => scaleOf(j)))];
+  const ranges = scaleList
+    .filter((s) => s !== band?.scale)
+    .map((scale) => {
+      const all = numbers.flatMap((values) =>
+        values.filter((n, j): n is number => n !== undefined && scaleOf(j) === scale),
+      );
+      return { scale, max: Math.max(0, ...all), min: Math.min(0, ...all) };
+    });
   // The share of the height below zero, the same on every scale so the zeros meet; never all of
   // it, so a scale with values above zero still has room for them.
   // One scale keeps its own zero, at the top when every value is below it.
@@ -204,7 +231,7 @@ function scrollingChart(
     0,
     ...ranges.map((r) => (r.max - r.min === 0 ? 0 : -r.min / (r.max - r.min))),
   );
-  const below = ranges.length > 1 ? Math.min(MOST_BELOW, own) : own;
+  const below = scaleList.length > 1 ? Math.min(MOST_BELOW, own) : own;
   const frames = new Map(
     ranges.map((r) => {
       // A scale with nothing but zeros still puts its zero at `below`.
@@ -251,10 +278,13 @@ function scrollingChart(
   };
 
   const x0 = (i: number): number => GAP + i * step;
-  const y = (n: number, j = 0): number => {
+  const onScale = (n: number, j: number): number => {
     const f = frames.get(scaleOf(j)) ?? { max: 0, span: 1 };
     return TOP + ((f.max - n) / f.span) * HEIGHT;
   };
+  const banded = band && bandOf(band, numbers, valuesOf(band.scale), onScale);
+  const y = (n: number, j = 0): number =>
+    banded !== undefined && scaleOf(j) === band?.scale ? banded(n) : onScale(n, j);
   if (options.chosen !== undefined && groups[options.chosen])
     add("rect", {
       x: x0(options.chosen) - GAP / 2,
@@ -264,7 +294,9 @@ function scrollingChart(
       rx: 3,
       class: "hueke-chart-chosen",
     });
-  add("line", { x1: 0, x2: width, y1: y(0), y2: y(0), class: "hueke-chart-axis" });
+  // Only a scale with its zero on the axis has one; a band alone has none.
+  if (ranges.length > 0)
+    add("line", { x1: 0, x2: width, y1: y(0), y2: y(0), class: "hueke-chart-axis" });
   groups.forEach((g, i) => {
     if (g.marker === undefined) return;
     const x = x0(i) - GAP / 2;
@@ -281,14 +313,20 @@ function scrollingChart(
     }).textContent = g.label;
     if (!options.onChoose) return;
     // A transparent target over the whole group, easier to hit than a bar or a point.
+    const lines = [g.name ?? g.label, ...g.titles];
+    const { tooltip } = options;
     const hit = add(
       "rect",
       { x: x0(i) - GAP / 2, y: 0, width: step, height, class: "hueke-chart-hit" },
-      [g.label, ...g.titles].join("\n"),
+      tooltip ? undefined : lines.join("\n"),
     );
     hit.setAttribute("tabindex", "0");
     hit.setAttribute("role", "button");
-    hit.setAttribute("aria-label", [g.label, ...g.titles].join(", "));
+    hit.setAttribute("aria-label", lines.join(", "));
+    if (tooltip)
+      hit.addEventListener("pointerenter", (e) => {
+        if (e.pointerType === "mouse") tooltip(hit, lines);
+      });
     hit.addEventListener("click", () => {
       if (!dragged()) options.onChoose?.(i);
     });
@@ -312,6 +350,34 @@ function scrollingChart(
       target = x0(chosen) + step / 2 - view / 2;
   }
   scroll.scrollLeft = Math.max(0, target);
+}
+
+/**
+ * The height of a value on a band's scale: the lowest of `values` at the lower of the heights the
+ * bars of series `low` and `high` reach farthest from zero, the highest at the other; one value in
+ * the middle. When the two heights are the same, or `low` or `high` is not among the `bars` first
+ * series, such as with no bars at all, the chart's whole height.
+ */
+function bandOf(
+  band: LineBand & { readonly bars: number },
+  numbers: readonly (readonly (number | undefined)[])[],
+  values: readonly number[],
+  onScale: (n: number, j: number) => number,
+): (n: number) => number {
+  const farthest = (j: number): number =>
+    numbers.reduce<number>((f, v) => {
+      const n = v[j] ?? 0;
+      return Math.abs(n) > Math.abs(f) ? n : f;
+    }, 0);
+  const among = Math.max(band.low, band.high) < band.bars;
+  let bottom = among ? onScale(farthest(band.low), band.low) : TOP + HEIGHT;
+  let top = among ? onScale(farthest(band.high), band.high) : TOP;
+  if (top > bottom) [top, bottom] = [bottom, top];
+  if (top === bottom) [top, bottom] = [TOP, TOP + HEIGHT];
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  if (values.length === 0 || max === min) return () => (top + bottom) / 2;
+  return (n) => bottom - ((n - min) / (max - min)) * (bottom - top);
 }
 
 /**
@@ -593,6 +659,26 @@ export function periodAxis(
     const marker = tick.marker && markerText(tick.marker);
     return { label: tick.short || (labels[i] ?? ""), ...(marker !== undefined && { marker }) };
   });
+}
+
+/**
+ * A period's name, from Core's label: "2026 年", "2026 年第 3 季", "2026 年 11 月", "2026 年第 46
+ * 禮拜" in the interface language. A month is written as the calendar's title writes it.
+ */
+export function periodName(bucket: Bucket, label: string): string {
+  const year = label.slice(0, 4);
+  switch (bucket) {
+    case "year":
+      return t("period.year", { year });
+    case "quarter":
+      return t("period.quarter", { year, quarter: String(Number(label.slice(6))) });
+    case "month":
+      return t("calendar.month", { year, month: String(Number(label.slice(5, 7))) });
+    case "week":
+      return t("period.week", { year, week: String(Number(label.slice(6))) });
+    case "day":
+      return label;
+  }
 }
 
 /** The text of a chart marker: a year, a month, or both where a year starts on a day chart. */

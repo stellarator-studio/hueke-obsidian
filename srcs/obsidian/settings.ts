@@ -60,8 +60,9 @@ export class HuekeSettingTab extends PluginSettingTab {
       });
 
     // The roots found, those that failed to load with why, in the order of their paths.
-    const { ledgers, failures } = this.plugin.store;
-    const roots = [...ledgers.keys(), ...failures.keys()].sort();
+    const { store } = this.plugin;
+    const failures = store.failures;
+    const roots = [...store.roots.keys()].sort();
     const found = containerEl.createDiv({ cls: "setting-item-description hueke-roots" });
     found.createDiv({ text: t("settings.roots", { count: roots.length }) });
     const list = found.createEl("ul");

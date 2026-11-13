@@ -3,6 +3,7 @@
 // the vault, the workspace and Obsidian's icons.
 
 import type { EditorView } from "@codemirror/view";
+import type { TextPatch } from "@hueke/hueke";
 import {
   addIcon,
   editorInfoField,
@@ -17,6 +18,7 @@ import {
   type WorkspaceLeaf,
 } from "obsidian";
 import { chooseLanguage, setPlatformLanguage, t, type MessageKey } from "../i18n";
+import { applyPatches } from "../ledger/patch";
 import type { Place } from "../ledger/place";
 import { ledgerEditor } from "../ui/editor";
 import type { Host, PageLink } from "../ui/host";
@@ -26,6 +28,7 @@ import { isLedgerPath, LedgerStore } from "../ledger/store";
 import { CATALOG_VIEW, CatalogView } from "../ui/views/catalog";
 import { LEDGER_VIEW, LedgerPage, pageState } from "../ui/views/page";
 import { openDialog } from "./dialog";
+import { hideTooltip, showTooltip } from "./tooltip";
 import { DEFAULT_SETTINGS, HuekeSettingTab, settingsFrom, type HuekeSettings } from "./settings";
 import { addEntries, panelViews, PanelView } from "./view";
 
@@ -76,7 +79,9 @@ export default class HuekePlugin extends Plugin {
         const rect = at.getBoundingClientRect();
         menu.showAtPosition({ x: rect.left, y: rect.bottom });
       },
+      showTooltip,
       openDialog: (dialog) => openDialog(this.app, dialog),
+      applyPatches: (path, base, patches) => this.#applyPatches(path, base, patches),
     };
 
     this.registerView(
@@ -101,12 +106,11 @@ export default class HuekePlugin extends Plugin {
     // mode of the account tab, so the account and reconcile commands each open one mode.
     const tabs: readonly (readonly [string, PageLink, MessageKey])[] = [
       ["calendar", { tab: "calendar" }, "command.calendar"],
-      ["flow", { tab: "flow" }, "command.flow"],
-      ["balances", { tab: "balances" }, "command.balances"],
-      ["obligations", { tab: "obligations" }, "command.obligations"],
-      ["reports", { tab: "reports" }, "command.reports"],
       ["account", { tab: "account", mode: "postings" }, "command.account"],
       ["reconcile", { tab: "account", mode: "reconcile" }, "command.reconcile"],
+      ["flow", { tab: "flow" }, "command.flow"],
+      ["obligations", { tab: "obligations" }, "command.obligations"],
+      ["reports", { tab: "reports" }, "command.reports"],
       ["query", { tab: "query" }, "command.query"],
       ["diagnostics", { tab: "diagnostics" }, "command.diagnostics"],
     ];
@@ -129,13 +133,14 @@ export default class HuekePlugin extends Plugin {
       name: t("command.catalog"),
       callback: () => void this.openCatalog(),
     });
+    // The page keeps the ledger chosen in it; a new one follows the active file.
     this.addRibbonIcon(ICON, t("command.page"), () => {
-      void this.openView(LEDGER_VIEW, pageState(this.activeRoot() ?? ""));
+      void this.openView(LEDGER_VIEW);
     });
     this.addCommand({
       id: "reload",
       name: t("command.reload"),
-      callback: () => void this.store.reload(),
+      callback: () => void this.store.reload(true),
     });
 
     // .hueke files open in the Markdown editor; the editor extension colors them.
@@ -150,6 +155,9 @@ export default class HuekePlugin extends Plugin {
         if (file?.extension !== "hueke") return;
         const before = this.activeRoot();
         this.#lastFile = file.path;
+        // Its diagnostics are drawn in the editor once its ledger is loaded.
+        const root = this.activeRoot();
+        if (root !== undefined) this.store.want(root);
         void this.#toSourceMode();
         // Only the views that follow the active file's ledger change, and only when it moves.
         if (this.activeRoot() === before) return;
@@ -210,6 +218,7 @@ export default class HuekePlugin extends Plugin {
   }
 
   override onunload(): void {
+    hideTooltip();
     this.store.dispose();
   }
 
@@ -257,6 +266,28 @@ export default class HuekePlugin extends Plugin {
   }
 
   /**
+   * Applies Core's patches to a file in one step, against its text at that moment, then reloads
+   * without waiting for the change to settle, so the next change is made on the new text.
+   */
+  async #applyPatches(
+    path: string,
+    base: string,
+    patches: readonly TextPatch[],
+  ): Promise<"applied" | "changed"> {
+    const file = this.app.vault.getFileByPath(path);
+    // Set inside the callback, which runs against the file's text at that moment.
+    const outcome = { applied: false };
+    if (file)
+      await this.app.vault.process(file, (text) => {
+        const next = applyPatches(text, base, patches);
+        outcome.applied = next !== undefined;
+        return next ?? text;
+      });
+    await this.store.reload();
+    return outcome.applied ? "applied" : "changed";
+  }
+
+  /**
    * Opens Obsidian's settings at Hueke's tab. Obsidian has no public API for it; `setting` is
    * what plugins commonly use, and without it nothing happens.
    */
@@ -301,9 +332,12 @@ export default class HuekePlugin extends Plugin {
     view.editor.focus();
   }
 
-  /** Opens the ledger page at a tab, on the active file's ledger. */
+  /**
+   * Opens the ledger page at a tab, on the ledger chosen in it: an open page keeps its ledger, a
+   * new one follows the active file.
+   */
   #openTab(link: PageLink): void {
-    void this.openView(LEDGER_VIEW, pageState(this.activeRoot() ?? "", link));
+    void this.openView(LEDGER_VIEW, pageState(undefined, link));
   }
 
   /** The ledger the first open ledger page shows. */
@@ -313,7 +347,7 @@ export default class HuekePlugin extends Plugin {
     if (leaf.view instanceof PanelView) return leaf.view.panel.shownRoot();
     // A page in a tab not shown since start-up is not loaded yet; its saved state has the ledger.
     const saved: unknown = leaf.getViewState().state?.ledger;
-    return typeof saved === "string" && this.store.ledgers.has(saved) ? saved : undefined;
+    return typeof saved === "string" && this.store.roots.has(saved) ? saved : undefined;
   }
 
   /** Redraws the catalog when the ledger it should show has moved. */
@@ -355,7 +389,7 @@ export default class HuekePlugin extends Plugin {
       const view = leaf.view;
       if (!(view instanceof MarkdownView)) continue;
       const path = view.file?.path;
-      const isRoot = path !== undefined && this.store.ledgers.has(path);
+      const isRoot = path !== undefined && this.store.roots.has(path);
       const action = this.#actions.get(view);
       if (isRoot && !action)
         this.#actions.set(
@@ -372,11 +406,19 @@ export default class HuekePlugin extends Plugin {
     }
   }
 
+  /**
+   * The status of the active file's ledger, else the page's, else the first; one not loaded yet is
+   * asked for, and shown as loading meanwhile.
+   */
   #showStatus(): void {
-    const root = this.activeRoot() ?? this.store.ledgers.keys().next().value;
-    const entry = root === undefined ? undefined : this.store.ledgers.get(root);
+    const { store } = this;
+    const root = this.activeRoot() ?? this.#pageRoot() ?? store.roots.keys().next().value;
+    const entry = root === undefined ? undefined : store.ledgers.get(root);
     if (!entry) {
-      this.#status.setText(t("status.none"));
+      if (root !== undefined && !store.failures.has(root)) {
+        store.want(root);
+        this.#status.setText(t("status.loading"));
+      } else this.#status.setText(t("status.none"));
       return;
     }
     const errors = entry.diagnostics.filter((d) => d.severity === "error").length;

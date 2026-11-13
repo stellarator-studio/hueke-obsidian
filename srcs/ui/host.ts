@@ -1,6 +1,7 @@
 // What the views need from the platform they run on: the ledgers, the settings, and ways to open
 // things the views do not draw themselves, such as a ledger file at a line or another view.
 
+import type { TextPatch } from "@hueke/hueke";
 import { NO_FILTERS, type Filters } from "../ledger/filters";
 import type { Place } from "../ledger/place";
 import type { LedgerSettings } from "./settings";
@@ -8,14 +9,7 @@ import type { LedgerStore } from "../ledger/store";
 
 /** The tabs of the ledger page. */
 export type PageTabName =
-  | "calendar"
-  | "flow"
-  | "balances"
-  | "obligations"
-  | "reports"
-  | "account"
-  | "query"
-  | "diagnostics";
+  "calendar" | "account" | "flow" | "obligations" | "reports" | "query" | "diagnostics";
 
 /** What the account tab shows: the account's postings, or its reconciliation. */
 export type AccountMode = "postings" | "reconcile";
@@ -77,10 +71,25 @@ export interface Host {
   /** Shows a menu of entries under an element, in the platform's own style. */
   showMenu(entries: readonly MenuItem[], at: HTMLElement): void;
   /**
+   * Shows a tooltip over an element, one line per entry, in the platform's own style, until the
+   * pointer leaves it. Left out where the platform has none of its own.
+   */
+  showTooltip?(at: Element, lines: readonly string[]): void;
+  /**
    * Shows a dialog over everything, the rest dimmed, such as a transaction's details. One opened
    * from another shows above it. It is not a step of navigation. Returns what closes it.
    */
   openDialog(dialog: Dialog): () => void;
+  /**
+   * Applies Core's text patches to one ledger file and reloads the ledgers at once. "changed"
+   * when the file's text is no longer `base`, the module's text they were made from: then none
+   * is applied, and the ledgers reload all the same.
+   */
+  applyPatches(
+    path: string,
+    base: string,
+    patches: readonly TextPatch[],
+  ): Promise<"applied" | "changed">;
 }
 
 /** What a dialog shows: a title, and a body the views draw. */

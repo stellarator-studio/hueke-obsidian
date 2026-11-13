@@ -21,7 +21,7 @@ export function timeline(el: HTMLElement): HTMLElement {
 }
 
 /** How many days a timeline draws at a time. */
-export const DAYS_PER_STEP = 30;
+const DAYS_PER_STEP = 30;
 /**
  * The room left above a day scrolled to, under the pinned header, in pixels: past the fade under
  * the header on phones.
@@ -96,10 +96,13 @@ export interface CardLine {
   /** A dot in the color of an account type, as in the account trees: "asset", "none", … */
   readonly marker?: string;
   /**
-   * A second account, for a line that shows two postings: `text ← pair` or `text → pair`, the
-   * arrow pointing at where the money went.
+   * A second account, for a line that shows two postings: `text → pair`, from where the money
+   * came to where it went. In an exchange, the line's `figure`, the amount it came in, follows
+   * `text`, and on a narrow card the pair goes on a line of its own after `↓`.
    */
-  readonly pair?: { readonly text: string; readonly marker?: string; readonly arrow: "←" | "→" };
+  readonly pair?: { readonly text: string; readonly marker?: string; readonly exchange?: true };
+  /** Where the money went, under where it came from: indented after `→`. */
+  readonly to?: true;
   /** A posting's cost and price as written: "@@ 67,340 NTD". */
   readonly price?: string;
   readonly status?: StatusKind;
@@ -228,7 +231,11 @@ export function card(el: HTMLElement, c: Card): void {
   if (c.running) figure(meta, c.running, "hueke-card-running");
 
   const head = createDiv(box, { cls: "hueke-card-head" });
-  createDiv(head, { cls: "hueke-card-title", text: c.title || t("transaction.untitled") });
+  // With no title, "(no description)", faint.
+  createDiv(head, {
+    cls: c.title === "" ? "hueke-card-title is-untitled" : "hueke-card-title",
+    text: c.title || t("transaction.untitled"),
+  });
   if (c.figure) figure(head, c.figure, "");
   if (c.price !== undefined) createDiv(box, { cls: "hueke-card-price", text: c.price });
   if (c.note !== undefined && c.note !== "")
@@ -256,17 +263,35 @@ export function card(el: HTMLElement, c: Card): void {
     if (line.pair) {
       // Two accounts on one line, each cut short on its own, the arrow toward where it went.
       label.classList.add("is-pair");
-      const name = (text: string, marker: string | undefined): void => {
-        const part = createSpan(label, { cls: "hueke-card-account-part", attr: { title: text } });
+      const name = (text: string, marker: string | undefined, el = label): void => {
+        const part = createSpan(el, { cls: "hueke-card-account-part", attr: { title: text } });
         if (marker !== undefined)
           createSpan(part, { cls: `hueke-tree-marker hueke-type-${marker}` });
         createSpan(part, { cls: "hueke-card-account-name", text });
       };
-      name(line.text, line.marker);
-      createSpan(label, { cls: "hueke-card-arrow", text: line.pair.arrow });
-      name(line.pair.text, line.pair.marker);
+      if (line.pair.exchange) {
+        // Two halves, each kept on one line: where it came from with the amount, then `→` and
+        // where it went; on a narrow card the second half goes under the first, after `↓`.
+        label.classList.add("is-exchange");
+        const from = createSpan(label, { cls: "hueke-card-half" });
+        name(line.text, line.marker, from);
+        if (line.figure) figure(from, line.figure, lineFigure);
+        const to = createSpan(label, { cls: "hueke-card-half" });
+        const arrow = createSpan(to, { cls: "hueke-card-arrow" });
+        createSpan(arrow, { cls: "hueke-arrow-across", text: "→" });
+        createSpan(arrow, { cls: "hueke-arrow-down", text: "↓" });
+        name(line.pair.text, line.pair.marker, to);
+      } else {
+        name(line.text, line.marker);
+        createSpan(label, { cls: "hueke-card-arrow", text: "→" });
+        name(line.pair.text, line.pair.marker);
+      }
     } else {
       label.setAttribute("title", line.text);
+      if (line.to) {
+        row.classList.add("is-to");
+        createSpan(label, { cls: "hueke-card-arrow", text: "→" });
+      }
       if (line.marker !== undefined)
         createSpan(label, { cls: `hueke-tree-marker hueke-type-${line.marker}` });
       label.append(line.text);
@@ -274,7 +299,7 @@ export function card(el: HTMLElement, c: Card): void {
     if (line.link) linkMark(label, line.link, true);
     if (line.price !== undefined)
       createSpan(row, { cls: "hueke-card-line-price", text: line.price });
-    if (line.figure) figure(row, line.figure, lineFigure);
+    if (line.figure && !line.pair?.exchange) figure(row, line.figure, lineFigure);
     // The breakdown's names and the entities go on a row of their own under the line, so a
     // narrow card keeps the account and amount on one line.
     const lineChips = line.chips ?? [];

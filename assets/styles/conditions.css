@@ -38,11 +38,6 @@
   margin-bottom: var(--size-4-2);
 }
 
-.hueke-sentence {
-  gap: var(--size-4-2);
-  color: var(--text-normal);
-}
-
 .hueke-conditions {
   padding-bottom: var(--size-4-2);
   margin-bottom: var(--size-4-2);

@@ -2,11 +2,11 @@
 
 import type { Amount } from "@hueke/hueke";
 import { t } from "../../i18n";
-import { PERIOD_LENGTHS, type Bucket } from "../../ledger/dashboard";
 import type { Presenter } from "../../ledger/display";
 import { placeText, type Place } from "../../ledger/place";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import type { Host } from "../host";
+import { icon } from "../icons";
 
 /** A labelled text field; `onChange` runs when the text is committed (Enter or leaving it). */
 export function textField(
@@ -60,46 +60,6 @@ export function selectField(
 }
 
 /**
- * A dropdown inside a sentence: `sentence` holds "{value}" where the dropdown goes, such as
- * "By {value}" or "以 {value} 為週期".
- */
-export function sentenceSelect(
-  parent: HTMLElement,
-  sentence: string,
-  value: string,
-  options: readonly (readonly [string, string])[],
-  onChange: (value: string) => void,
-): void {
-  const field = createEl(parent, "label", { cls: "hueke-field hueke-sentence" });
-  const [before = "", after = ""] = sentence.split("{value}");
-  if (before.trim() !== "") createSpan(field, { text: before.trim() });
-  const select = createEl(field, "select", { cls: "dropdown" });
-  for (const [v, text] of options) createEl(select, "option", { value: v, text });
-  select.value = value;
-  select.addEventListener("change", () => {
-    onChange(select.value);
-  });
-  if (after.trim() !== "") createSpan(field, { text: after.trim() });
-}
-
-/** The period length as a sentence, "Period: [month]", among the lengths the charts offer. */
-export function bucketSelect(
-  parent: HTMLElement,
-  bucket: Bucket,
-  choose: (bucket: Bucket) => void,
-): void {
-  sentenceSelect(
-    parent,
-    t("overview.bucket"),
-    bucket,
-    PERIOD_LENGTHS.map((b) => [b, t(`bucket.${b}`)] as const),
-    (v) => {
-      choose(PERIOD_LENGTHS.find((b) => b === v) ?? "month");
-    },
-  );
-}
-
-/**
  * A row of tabs, `[value, text]` each, the `current` one marked; clicking another runs `choose`
  * with its value.
  */
@@ -138,6 +98,23 @@ export function filterChip(parent: HTMLElement, text: string, onRemove: () => vo
 /** A button with a text. */
 export function button(parent: HTMLElement, text: string, onClick: () => void): HTMLButtonElement {
   const b = createEl(parent, "button", { text });
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+/** A button showing only an icon, named by `label` for screen readers and as its tooltip. */
+export function iconButton(
+  parent: HTMLElement,
+  name: string,
+  label: string,
+  onClick: (e: MouseEvent) => void,
+  cls = "",
+): HTMLButtonElement {
+  const b = createEl(parent, "button", {
+    cls: cls === "" ? "clickable-icon" : `clickable-icon ${cls}`,
+    attr: { "aria-label": label },
+  });
+  icon(b, name);
   b.addEventListener("click", onClick);
   return b;
 }

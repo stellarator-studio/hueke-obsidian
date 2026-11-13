@@ -176,8 +176,8 @@ importers:
         specifier: 10.0.1
         version: 10.0.1(eslint@10.13.0)
       '@hueke/hueke':
-        specifier: 0.0.2
-        version: 0.0.2
+        specifier: 0.0.3
+        version: 0.0.3
       '@types/node':
         specifier: 22.20.5
         version: 22.20.5
@@ -415,8 +415,8 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  '@hueke/hueke@0.0.2':
-    resolution: {integrity: sha512-u5r28LLjIwUcg/pZL8G0DQABDFCz8+FBbIF/l2uL7AnOuw4i9vH9SygpBpgGcWu399ivUnmBk6ZFPjC9ZWbHxA==}
+  '@hueke/hueke@0.0.3':
+    resolution: {integrity: sha512-y7TdZp3tOV/Oc7GRkCxMPNtK8IykJ6SBT6UHqqN+0Hc0sP9FJ1z4Vy/c1y9QWCsrWnmkRKvLm5Uxr0XjIJNr2g==}
     engines: {node: '>=22.12'}
     hasBin: true
 
@@ -1348,7 +1348,7 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@hueke/hueke@0.0.2':
+  '@hueke/hueke@0.0.3':
     dependencies:
       antlr4ng: 3.0.16
       temporal-polyfill: 1.0.5
