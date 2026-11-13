@@ -10,20 +10,15 @@
 // effective time: each asset account's net change in the chosen period, as a tree. The account
 // changes and the cash flow move between periods with ‹ ›. Its one condition is the commodity.
 
-import {
-  compareValues,
-  sumValues,
-  type AccountTreeRow,
-  type Amount,
-  type Hueke,
-} from "@hueke/hueke";
+import type { AccountTreeRow, Amount, Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
-import { accountLink } from "../host";
+import { accountLink, tagLink } from "../host";
 import {
   accountChanges,
   accountingRange,
   cashFlow,
   categoryShares,
+  primaryShares,
   flowRoots,
   incomeExpense,
   mainCommodity,
@@ -37,9 +32,7 @@ import {
   type Bucket,
   type Period,
   type PeriodTotals,
-  type Share,
 } from "../../ledger/dashboard";
-import { negate } from "../../ledger/display";
 import {
   filtersFrom,
   list,
@@ -48,8 +41,10 @@ import {
   type Filters,
 } from "../../ledger/filters";
 import { chartCommodities, mostUsedCommodity, netWorth, sheetPostings } from "../../ledger/trend";
-import { comboChart, donutChart, periodAxis, periodName, type Slice } from "./chart";
-import { amountText, iconButton, tabStrip } from "./controls";
+import { comboChart, periodAxis, periodName } from "./chart";
+import { shareDonut } from "./shares";
+import { amountText, commodityMenu, iconButton, tabStrip, toggleField } from "./controls";
+import { tagList } from "../../ledger/tags";
 import { keptConditions } from "./conditions";
 import type { HeaderSlots, PageContext, PageTab } from "./page";
 import { balanceTree, OPEN_DEPTH } from "./tree";
@@ -63,8 +58,6 @@ const VIEW_NAMES = {
   changes: "overview.view.changes",
   cashFlow: "overview.cashFlow",
 } as const;
-/** The most slices a donut has; smaller categories beyond them become one "other" slice. */
-const SLICES = 7;
 /** The donuts, from top to bottom. */
 const SIDES = ["income", "expense"] as const;
 type Side = (typeof SIDES)[number];
@@ -82,6 +75,8 @@ interface OverviewState {
   readonly view: View;
   /** The commodity switched to over the chart; left out until one is. */
   readonly commodity?: string;
+  /** Whether the donuts group the transactions with a primary tag by it first. */
+  readonly byPrimary: boolean;
 }
 
 export class OverviewTab implements PageTab<OverviewState> {
@@ -91,6 +86,8 @@ export class OverviewTab implements PageTab<OverviewState> {
   #view: View = "chart";
   /** The commodity switched to over the chart; ignored while it cannot be drawn. */
   #commodity: string | undefined;
+  /** Whether the donuts group the transactions with a primary tag by it first. */
+  #byPrimary = true;
   /** The accounts toggled in each tree, apart, so one tree's folds leave the other's. */
   readonly #toggled = { changes: new Set<string>(), cashFlow: new Set<string>() };
 
@@ -104,6 +101,7 @@ export class OverviewTab implements PageTab<OverviewState> {
       date: savedText(s, "date", today(), /^\d{4}-\d{2}-\d{2}$/),
       view: VIEWS.find((v) => v === s.view) ?? "chart",
       ...(typeof s.commodity === "string" && s.commodity !== "" && { commodity: s.commodity }),
+      byPrimary: typeof s.byPrimary === "boolean" ? s.byPrimary : true,
     };
   }
 
@@ -114,6 +112,7 @@ export class OverviewTab implements PageTab<OverviewState> {
       date: this.#date,
       view: this.#view,
       ...(this.#commodity !== undefined && { commodity: this.#commodity }),
+      byPrimary: this.#byPrimary,
     };
   }
 
@@ -123,6 +122,7 @@ export class OverviewTab implements PageTab<OverviewState> {
     this.#date = state.date;
     this.#view = state.view;
     this.#commodity = state.commodity;
+    this.#byPrimary = state.byPrimary;
   }
 
   /**
@@ -219,7 +219,10 @@ export class OverviewTab implements PageTab<OverviewState> {
       (chosenCommodities.length === 1
         ? chosenCommodities[0]
         : sheetMost(ledger, chosenCommodities));
-    this.#commodityMenu(c, stats, choices, commodity ?? sheetCommodity);
+    commodityMenu(c.host, stats, choices, commodity ?? sheetCommodity, (x) => {
+      this.#commodity = x;
+      c.redraw();
+    });
     // A commodity chosen or switched to that no income or expense is in, such as shares bought
     // with income in another commodity, has no bars: they would be empty.
     const flows = totals.some((p) =>
@@ -258,42 +261,14 @@ export class OverviewTab implements PageTab<OverviewState> {
         commodity,
         netWorth(ledger, this.#bucket, periods, commodity, "accounting").net[at] ?? "0",
         open,
+        (anchor) => {
+          c.open(
+            tagLink(`tag:${anchor}`, { ...this.conditions.get(), axis: "accounting", period }),
+          );
+        },
       );
     // Receivables and payables are counted here, so only the commodities need a word.
     createDiv(el, { cls: "hueke-note", text: t("overview.noConversion") });
-  }
-
-  /**
-   * The commodity the chart is drawn in, as a menu button over it that switches to another one it
-   * can be drawn in; none when there is only one.
-   */
-  #commodityMenu(
-    c: PageContext,
-    el: HTMLElement,
-    choices: readonly string[],
-    current: string | undefined,
-  ): void {
-    if (choices.length < 2 || current === undefined) return;
-    const button = createEl(createDiv(el, { cls: "hueke-chart-commodity" }), "button", {
-      cls: "hueke-menu-button",
-      text: current,
-      attr: { "aria-label": t("page.commodity"), "aria-haspopup": "menu" },
-    });
-    icon(createSpan(button, { cls: "hueke-menu-chevron" }), "chevron-down");
-    button.addEventListener("click", () => {
-      c.host.showMenu(
-        choices.map((x) => ({
-          title: x,
-          icon: "coins",
-          checked: x === current,
-          onClick: () => {
-            this.#commodity = x;
-            c.redraw();
-          },
-        })),
-        button,
-      );
-    });
   }
 
   /** How much each account changed in the chosen period, by accounting time, as a tree. */
@@ -451,8 +426,11 @@ export class OverviewTab implements PageTab<OverviewState> {
    * payables, from the roots of the changes by account (`accountChanges`): with the ledger's
    * signs, the net worth's change and the equity's add up to what income and expense leave. The
    * income, expense and net are the period's totals. Over the table, on a line of its own, the
-   * net worth at the period's end, `netWorth`, as the chart's line has it in the same commodity. Then by category, a donut for each side, one
-   * above the other, with its total in the hole. A category opens its account in the period.
+   * net worth at the period's end, `netWorth`, as the chart's line has it in the same commodity.
+   * Then by category, a donut for each side, one above the other, with its total in the hole. A
+   * category opens its account in the period. When the ledger has primary tags, a switch over the
+   * donuts groups the transactions with one by it first (`primaryShares`); such a share opens the
+   * query tab on the tag in the period.
    */
   #donuts(
     c: PageContext,
@@ -463,6 +441,7 @@ export class OverviewTab implements PageTab<OverviewState> {
     commodity: string,
     netWorthValue: string,
     open: (account: string) => void,
+    openTag: (anchor: string) => void,
   ): void {
     const { ledger, show } = c;
     const roots = flowRoots(ledger);
@@ -513,13 +492,27 @@ export class OverviewTab implements PageTab<OverviewState> {
     );
     row([t("overview.equity"), rootTotals(ledger, changes, ["equity"])]);
 
+    const primary = tagList(ledger).some((x) => x.primary);
+    if (primary)
+      toggleField(
+        createDiv(box, { cls: "hueke-share-switch" }),
+        t("overview.byPrimaryTag"),
+        this.#byPrimary,
+        (on) => {
+          this.#byPrimary = on;
+          c.redraw();
+        },
+      );
     for (const side of SIDES) {
       const part = createDiv(box, { cls: "hueke-share-part" });
-      this.#donut(c, part, side, roots[side], label, commodity, open);
+      this.#donut(c, part, side, roots[side], label, commodity, primary && this.#byPrimary, {
+        open,
+        openTag,
+      });
     }
   }
 
-  /** One side's donut. The total in the hole adds up the shares, so it matches the legend. */
+  /** One side's donut: by primary tag first when `byPrimary`, else by category. */
   #donut(
     c: PageContext,
     el: HTMLElement,
@@ -527,50 +520,21 @@ export class OverviewTab implements PageTab<OverviewState> {
     root: string | undefined,
     label: string,
     commodity: string,
-    open: (account: string) => void,
+    byPrimary: boolean,
+    to: { readonly open: (account: string) => void; readonly openTag: (anchor: string) => void },
   ): void {
-    const { show } = c;
-    const name = `${t(`col.${side}`)} (${commodity})`;
-    // Earned income is negative in the ledger; a share's size is what was earned or spent.
-    const size = (a: Amount): string => (side === "income" ? negate(a).value : a.value);
-    const all = categoryShares(c.ledger, this.#bucket, label, side, commodity);
-    if (all.length === 0) {
-      createDiv(el, { cls: "hueke-empty", text: `${name}: ${t("empty.postings")}` });
-      return;
-    }
-    const total: Amount = {
-      value: sumValues(all.map((s) => s.amount.value)),
+    const shares = (byPrimary ? primaryShares : categoryShares)(
+      c.ledger,
+      this.#bucket,
+      label,
+      side,
       commodity,
-    };
-    const slices: Slice[] = folded(all, size).map((s, i) => ({
-      name: s.account === "" ? t("overview.other") : s.name,
-      value: size(s.amount),
-      text: show.amount(s.amount, root),
-      negative: show.negative(s.amount, root),
-      cls: s.account === "" ? "hueke-slice-other" : `hueke-slice-${String(i)}`,
-      ...(s.account !== "" && {
-        onOpen: () => {
-          open(s.account);
-        },
-      }),
-    }));
-    donutChart(el, slices, { label: name, text: show.value(total, root) });
+    );
+    shareDonut(c, el, shares, side, commodity, root, (s) => {
+      if (s.primaryTag !== undefined) to.openTag(s.primaryTag);
+      else to.open(s.account);
+    });
   }
-}
-
-/**
- * The shares from largest to smallest; beyond `SLICES`, the smallest become one share with an
- * empty account, "other".
- */
-function folded(shares: readonly Share[], size: (a: Amount) => string): Share[] {
-  const sorted = [...shares].sort((a, b) => compareValues(size(b.amount), size(a.amount)));
-  if (sorted.length <= SLICES) return sorted;
-  const kept = sorted.slice(0, SLICES - 1);
-  const rest = sorted.slice(SLICES - 1);
-  const first = rest[0];
-  if (!first) return kept;
-  const value = sumValues(rest.map((s) => s.amount.value));
-  return [...kept, { account: "", name: "", amount: { value, commodity: first.amount.commodity } }];
 }
 
 /** A section with its title and a short line under it. */

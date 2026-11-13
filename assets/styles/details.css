@@ -43,10 +43,6 @@
   gap: var(--size-4-2);
 }
 
-.hueke-detail-head h3 {
-  margin: 0;
-}
-
 /* A transaction's source: one link, path and icon, that opens the ledger file there. */
 .hueke-source {
   display: inline-flex;
@@ -166,4 +162,34 @@
    large screen; on a phone, Obsidian's own full-screen layout stays. */
 body:not(.is-phone) .modal.hueke-dialog {
   width: min(720px, calc(100vw - 2 * var(--size-4-8)));
+}
+
+/* A dialog's title with what it is about: "Transaction |" small and faint, then "[Event] Trip to
+   Kyoto", on one line that wraps between its parts; the description is cut short when it does
+   not fit. */
+.modal.hueke-dialog .modal-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+  min-width: 0;
+}
+
+.hueke-dialog-context {
+  color: var(--text-faint);
+  font-size: var(--font-ui-small);
+  font-weight: normal;
+}
+
+.hueke-dialog-subject {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* An event's members of one kind, under its tag: the transactions whose primary tag it is, or
+   what carries the tag otherwise. */
+.hueke-event-kind {
+  margin-top: var(--size-4-3);
 }

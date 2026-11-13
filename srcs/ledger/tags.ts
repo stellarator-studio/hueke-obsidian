@@ -1,6 +1,6 @@
 // The tags of a ledger: as written, how often each is, and the record a tag's anchor names.
 
-import { anchorKey, type Hueke, type Id, type Tag } from "@hueke/hueke";
+import { anchorKey, type Hueke, type Id, type Query, type Tag } from "@hueke/hueke";
 import { perLedger } from "./memo";
 import { byUse, compareText, writtenCounts } from "./order";
 
@@ -35,8 +35,27 @@ export interface TagEntry {
   readonly primary: boolean;
 }
 
+/** The scope of plain tags, the only one a primary tag has. */
+export const PLAIN = "tag:";
+
 /** The key of a primary tag, whose scope is always `tag`: `^travel` is `tag:travel`. */
-const primaryKey = (anchor: string): string => `tag:${anchor}`;
+const primaryKey = (anchor: string): string => `${PLAIN}${anchor}`;
+
+/**
+ * The query narrowed to the tags `keys`, where a plain tag, `tag:travel`, also matches the
+ * transactions whose primary tag is `^travel`, with all their postings. Core's `tags` and
+ * `primaryTag` are separate clauses with no "or" between them, so the postings either matches
+ * are kept by ID; Core still works out everything from the query.
+ */
+export function taggedOrPrimary(q: Query, keys: readonly string[]): Query {
+  const tagged = q.tags(...keys);
+  const primaries = keys.flatMap((k) => (k.startsWith(PLAIN) ? [k.slice(PLAIN.length)] : []));
+  if (primaries.length === 0) return tagged;
+  const ids = new Set(tagged.postings().map((p) => p.id));
+  for (const anchor of primaries) for (const p of q.primaryTag(anchor).postings()) ids.add(p.id);
+  // With nothing matched, the tags alone already match nothing.
+  return ids.size === 0 ? tagged : q.ids(...ids);
+}
 
 /**
  * The tags written on the ledger's transactions and postings, once each, by key. A primary tag is
@@ -93,7 +112,8 @@ export const tagsByUse = perLedger(
 
 /**
  * The record that defines the anchor of the tag `key`, when one does: Core links the tag to it
- * (`Tag.target`, hueke docs/core/anchors.md). Undefined for a plain tag.
+ * (`Tag.target`, hueke docs/core/anchors.md), and a primary tag of the same name
+ * (`primaryTarget`). Undefined for a plain tag.
  */
 export function tagTarget(ledger: Hueke, key: string): Id | undefined {
   return tagTargets(ledger).get(key);
@@ -102,8 +122,13 @@ export function tagTarget(ledger: Hueke, key: string): Id | undefined {
 /** Each linked tag's record, by key, worked out once per ledger. */
 const tagTargets = perLedger((ledger: Hueke): ReadonlyMap<string, Id> => {
   const targets = new Map<string, Id>();
-  for (const tx of ledger.transactions)
+  for (const tx of ledger.transactions) {
     for (const x of [...tx.tags, ...tx.postings.flatMap((p) => p.tags)])
       if (x.target !== undefined && !targets.has(tagKey(x))) targets.set(tagKey(x), x.target);
+    if (tx.primaryTag !== undefined && tx.primaryTarget !== undefined) {
+      const key = primaryKey(tx.primaryTag);
+      if (!targets.has(key)) targets.set(key, tx.primaryTarget);
+    }
+  }
   return targets;
 });

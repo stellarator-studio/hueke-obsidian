@@ -3,8 +3,10 @@
 
 import { query, type Axis, type Hueke, type Query, type Transaction } from "@hueke/hueke";
 import { savedObject, savedText } from "./saved";
-import { keyOfTag, tagKey } from "./tags";
-import { feed, type FeedItem } from "./timeline";
+import { isEvent } from "./events";
+import { compareText } from "./order";
+import { keyOfTag, PLAIN, tagKey, taggedOrPrimary } from "./tags";
+import { dateOf, feed, type FeedItem } from "./timeline";
 
 export interface Filters {
   readonly accounts: string; // account arguments, comma-separated
@@ -195,6 +197,13 @@ export const list = (text: string): string[] =>
  * the API cannot read.
  */
 export function filtered(ledger: Hueke, f: Filters, accounts: readonly string[] = []): Query {
+  const q = untagged(ledger, f, accounts);
+  const tags = list(f.tag).map(keyOfTag);
+  return tags.length > 0 ? taggedOrPrimary(q, tags) : q;
+}
+
+/** The query for the filters apart from their tags. */
+function untagged(ledger: Hueke, f: Filters, accounts: readonly string[]): Query {
   let q = query(ledger);
   if (f.axis !== "") q = q.axis(f.axis);
   const on = accounts.length > 0 ? accounts : list(f.accounts);
@@ -208,28 +217,8 @@ export function filtered(ledger: Hueke, f: Filters, accounts: readonly string[] 
   // Every commodity chosen, in the same transaction, such as both sides of an exchange.
   const commodities = list(f.commodity);
   if (f.involves && commodities.length > 0) q = q.involves(...commodities);
-  const tags = list(f.tag).map(keyOfTag);
-  return tags.length > 0 ? taggedOrPrimary(q, tags) : q;
+  return q;
 }
-
-/**
- * The query narrowed to the tags `keys`, where a plain tag, `tag:travel`, also matches the
- * transactions whose primary tag is `^travel`, with all their postings. Core's `tags` and
- * `primaryTag` are separate clauses with no "or" between them, so the postings either matches
- * are kept by ID; Core still works out everything from the query.
- */
-function taggedOrPrimary(q: Query, keys: readonly string[]): Query {
-  const tagged = q.tags(...keys);
-  const primaries = keys.flatMap((k) => (k.startsWith(PLAIN) ? [k.slice(PLAIN.length)] : []));
-  if (primaries.length === 0) return tagged;
-  const ids = new Set(tagged.postings().map((p) => p.id));
-  for (const anchor of primaries) for (const p of q.primaryTag(anchor).postings()) ids.add(p.id);
-  // With nothing matched, the tags alone already match nothing.
-  return ids.size === 0 ? tagged : q.ids(...ids);
-}
-
-/** The scope of plain tags, the only one a primary tag has. */
-const PLAIN = "tag:";
 
 /** Whether a transaction's primary tag is one of the tags `keys`. */
 export function hasPrimaryTag(tx: Transaction, keys: readonly string[]): boolean {
@@ -241,8 +230,10 @@ export function hasPrimaryTag(tx: Transaction, keys: readonly string[]): boolean
  * chosen, a transaction that itself names one of the entities chosen and carries one of the tags
  * chosen, or has one as its primary tag (each only when that condition is set), is one entry, with all its postings; so is every
  * transaction matched under time or commodity alone. The other postings matched, and every
- * posting under accounts, stay postings. Only entries in the commodities chosen. Throws on time
- * text the API cannot read.
+ * posting under accounts, stay postings. Only entries in the commodities chosen. An event, a
+ * transaction with no postings, has no postings to match: Core matches it as one empty posting,
+ * which no account, commodity or breakdown condition matches, so it is an entry of its own, first
+ * on its day, only without those conditions. Throws on time text the API cannot read.
  */
 export function queryFeed(ledger: Hueke, f: Filters): FeedItem[] {
   const accounts = list(f.accounts);
@@ -253,7 +244,7 @@ export function queryFeed(ledger: Hueke, f: Filters): FeedItem[] {
     (who.length === 0 || tx.refs.some((r) => who.includes(r.entity))) &&
     (tags.length === 0 || tx.tags.some((x) => tags.includes(tagKey(x))) || hasPrimaryTag(tx, tags));
   const chosen = inCommodities(f);
-  return feed(
+  const items = feed(
     ledger,
     filtered(ledger, f).postings(),
     whole,
@@ -263,4 +254,27 @@ export function queryFeed(ledger: Hueke, f: Filters): FeedItem[] {
       ? x.transaction.postings.some((p) => chosen(p.amount.commodity))
       : chosen(x.row.posting.amount.commodity),
   );
+  if (accounts.length > 0 || list(f.commodity).length > 0 || lines(f.breakdown).length > 0)
+    return items;
+  for (const tx of matchedEvents(ledger, f, tags)) {
+    const date = dateOf(tx.effective.literal);
+    const at = items.findIndex((x) => compareText(dateOf(x.date), date) >= 0);
+    const entry: FeedItem = { kind: "transaction", date: tx.effective.literal, transaction: tx };
+    if (at < 0) items.push(entry);
+    else items.splice(at, 0, entry);
+  }
+  return items;
+}
+
+/**
+ * The events the filters match: with tags, those that carry one of them or have one as their
+ * primary tag. In Core's order.
+ */
+function matchedEvents(ledger: Hueke, f: Filters, tags: readonly string[]): Transaction[] {
+  const q = untagged(ledger, f, []);
+  if (tags.length === 0) return [...q].filter(isEvent);
+  const primaries = tags.flatMap((k) => (k.startsWith(PLAIN) ? [k.slice(PLAIN.length)] : []));
+  const found = new Set<Transaction>([...q.tags(...tags)]);
+  for (const anchor of primaries) for (const tx of q.primaryTag(anchor)) found.add(tx);
+  return [...q].filter((tx) => isEvent(tx) && found.has(tx));
 }

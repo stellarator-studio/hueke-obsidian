@@ -4,8 +4,9 @@
 // own, with its breadcrumb and reconciliation, is the account tab's.
 //
 // The query lists what it finds, without totals by account: the entity's declaration or the
-// tag's anchor for one entity or tag, then a timeline: under accounts, the postings that match;
-// with no account,
+// tag's anchor for one entity or tag, or the summary of the event that defines it, and for a
+// primary tag its members' income and expense by category as donuts; then a timeline, noting the
+// days outside the event's: under accounts, the postings that match; with no account,
 // transactions that carry the entities and tags chosen themselves as one card, and the other
 // postings that match as cards of their own. With a breakdown condition the timeline lists
 // breakdown lines.
@@ -28,7 +29,7 @@ import {
   type PageTab,
   type TimelineSaved,
 } from "../page";
-import { tagAnchor } from "./tag";
+import { tagAnchor, tagDonuts } from "./tag";
 import { commoditiesText } from "../conditions";
 
 const CONDITIONS: readonly Condition[] = [
@@ -43,24 +44,39 @@ const CONDITIONS: readonly Condition[] = [
   "all",
   "names",
 ];
-/** The conditions, newest first by default, and the days drawn. */
-type QueryState = TimelineSaved;
+/**
+ * The conditions, newest first by default, and the days drawn; and the commodity a primary tag's
+ * donuts were switched to, left out until they are.
+ */
+interface QueryState extends TimelineSaved {
+  readonly commodity?: string;
+}
 
 export class QueryTab implements PageTab<QueryState> {
   readonly #timeline = new TimelineState(CONDITIONS);
   readonly conditions = this.#timeline.conditions;
   readonly order = this.#timeline.order;
+  /** The commodity a primary tag's donuts were switched to; ignored while its members lack it. */
+  #commodity: string | undefined;
 
   parse(state: unknown): QueryState {
-    return this.#timeline.parse(savedObject(state));
+    const s = savedObject(state);
+    return {
+      ...this.#timeline.parse(s),
+      ...(typeof s.commodity === "string" && s.commodity !== "" && { commodity: s.commodity }),
+    };
   }
 
   save(): QueryState {
-    return this.#timeline.save();
+    return {
+      ...this.#timeline.save(),
+      ...(this.#commodity !== undefined && { commodity: this.#commodity }),
+    };
   }
 
   restore(state: QueryState): void {
     this.#timeline.restore(state);
+    this.#commodity = state.commodity;
   }
 
   /** The subject as the pinned title: one entity, tag or breakdown name, or an exchange. */
@@ -92,7 +108,12 @@ export class QueryTab implements PageTab<QueryState> {
     const who = list(f.who);
     const tags = list(f.tag).map(keyOfTag);
     if (who.length === 1) entityFacts(c, el, who[0] ?? "");
-    if (tags.length === 1) tagAnchor(c, el, tags[0] ?? "");
+    const period = tags.length === 1 ? tagAnchor(c, el, tags[0] ?? "") : undefined;
+    if (tags.length === 1)
+      tagDonuts(c, el, tags[0] ?? "", f, this.#commodity, (x) => {
+        this.#commodity = x;
+        c.redraw();
+      });
     // With no account, a transaction that carries the entities and tags chosen itself is one
     // card; under accounts, every posting is a card of its own.
     const items = queryFeed(c.ledger, f);
@@ -111,7 +132,7 @@ export class QueryTab implements PageTab<QueryState> {
       },
       lazy,
       order,
-      { marked: tags },
+      { marked: tags, ...(period && { period }) },
     );
   }
 }

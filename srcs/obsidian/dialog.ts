@@ -17,7 +17,7 @@ class DialogModal extends Modal {
     this.modalEl.addClass("hueke-dialog");
     this.titleEl.setText(this.dialog.title);
     this.contentEl.addClass("hueke-view");
-    this.dialog.draw(this.contentEl);
+    this.dialog.draw(this.contentEl, this.titleEl);
   }
 
   override onClose(): void {

@@ -47,11 +47,15 @@ export function lazyDays<T>(
   });
 }
 
-/** The marker of one day, with its weekday; `dayOnTimeline` finds it by its date. */
-export function dayMarker(el: HTMLElement, date: string): void {
+/**
+ * The marker of one day, with its weekday and a faint note, such as that the day is before an
+ * event; `dayOnTimeline` finds it by its date.
+ */
+export function dayMarker(el: HTMLElement, date: string, note?: string): void {
   const marker = createDiv(el, { cls: "hueke-timeline-day", attr: { "data-date": date } });
   createSpan(marker, { cls: "hueke-timeline-date", text: date });
   createSpan(marker, { cls: "hueke-timeline-weekday", text: t(`weekday.${weekdayOf(date)}`) });
+  if (note !== undefined) createSpan(marker, { cls: "hueke-timeline-note", text: note });
 }
 
 /**
@@ -72,15 +76,6 @@ export function dayOnTimeline(line: HTMLElement, date: string): void {
     pinned -
     MARGIN;
   view.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
-}
-
-/** The marker of a time over several days, from its first to its last day. */
-export function spanMarker(el: HTMLElement, first: string, last: string): void {
-  const marker = createDiv(el, { cls: "hueke-timeline-day hueke-timeline-span" });
-  createSpan(marker, {
-    cls: "hueke-timeline-date",
-    text: t("timeline.span", { first, last }),
-  });
 }
 
 /** A figure as text, marked negative for its color. */
@@ -182,7 +177,7 @@ export interface Card {
   readonly time?: string; // time of day, "12:30"
   /** What the record is linked to, after the time and the entities. */
   readonly link?: LinkMark;
-  /** The transaction's primary tag as a chip after the time, `^travel`, when the view marks it. */
+  /** The transaction's primary tag as a chip after the time, `^travel`, when the card shows it. */
   readonly primaryTag?: string;
   readonly title: string;
   readonly cls?: string;
@@ -203,6 +198,8 @@ export interface Card {
   readonly lines: readonly CardLine[];
   /** Lines left out, after those drawn; said on a faint line of its own. */
   readonly more?: number;
+  /** A faint last line, such as how many records an event gathers. */
+  readonly footer?: string;
   readonly onOpen: () => void;
 }
 
@@ -313,6 +310,7 @@ export function card(el: HTMLElement, c: Card): void {
   }
   if (c.more !== undefined && c.more > 0)
     createDiv(box, { cls: "hueke-card-more", text: t("card.morePostings", { count: c.more }) });
+  if (c.footer !== undefined) createDiv(box, { cls: "hueke-card-more", text: c.footer });
 }
 
 /** A chip of the class `kind`; with `onOpen` it opens that, not the card. */

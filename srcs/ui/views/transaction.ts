@@ -2,7 +2,8 @@
 // all of theirs (state, times, entities, tags, comments, metadata, breakdown), and the only link
 // to where it is written in the ledger file: the source, which opens the file there. Accounts open
 // the account tab; plain tags and entities open the query tab on them; an obligation, or a tag of
-// another scope, opens the linked records in a dialog above.
+// another scope, opens the linked records in a dialog above. An event, with no postings, says so,
+// with how many records carry the tag it defines, which open the query tab on it.
 
 import {
   type Breakdown,
@@ -25,9 +26,11 @@ import {
 import { placeOf, placeText } from "../../ledger/place";
 import { postingOrder } from "../../ledger/sides";
 import { statusOf } from "../../ledger/status";
+import { isPadTransaction } from "../../ledger/assertions";
 import { obligationOf, shownAccount } from "../../ledger/navigation";
 import { linkedSubject } from "../../ledger/linked";
 import { accountOpener, subjectMark } from "./feed";
+import { definedAnchor, isEvent, membersOf } from "../../ledger/events";
 import { linkMark } from "./timeline";
 import { anchorOfKey, tagKey, tagText } from "../../ledger/tags";
 import type { PageContext, PopupContent } from "./page";
@@ -43,6 +46,21 @@ export class TransactionDetails implements PopupContent {
     return t("popup.transaction");
   }
 
+  /**
+   * With a kind's chip, such as Event, or a description: "Transaction |" small and faint, then
+   * them; else "Transaction" alone.
+   */
+  heading(c: PageContext, el: HTMLElement): void {
+    const tx = c.ledger.transactions.find((x) => x.id === this.id);
+    if (!tx || !hasHeading(tx)) return;
+    el.textContent = "";
+    createSpan(el, { cls: "hueke-dialog-context", text: `${this.title()} |` });
+    const kind = kindChip(tx);
+    if (kind) createSpan(el, { cls: `hueke-chip hueke-kind ${kind.cls}`, text: kind.text });
+    if (tx.description !== undefined && tx.description !== "")
+      createSpan(el, { cls: "hueke-dialog-subject", text: tx.description });
+  }
+
   render(c: PageContext, el: HTMLElement): void {
     const tx = c.ledger.transactions.find((x) => x.id === this.id);
     if (!tx) {
@@ -50,13 +68,15 @@ export class TransactionDetails implements PopupContent {
       createDiv(el, { cls: "hueke-empty", text: t("transaction.none") });
       return;
     }
+    // A description and a kind are in the dialog's title; without either, the title says
+    // "Transaction" alone.
     const head = createDiv(el, { cls: "hueke-detail-head" });
-    createEl(head, "h3", { text: tx.description ?? t("transaction.untitled") });
-    // Linked by tags of other scopes and on no obligation: the mark is by the title. On an
-    // obligation, each posting on it has its mark.
+    // Linked by tags of other scopes and on no obligation: the mark is here. On an obligation,
+    // each posting on it has its mark.
     const whole = linkedSubject(c.ledger, tx);
     const top = whole.obligations.length === 0 ? subjectMark(c, whole).link : undefined;
     if (top) linkMark(head, top);
+    if (head.childElementCount === 0) head.remove();
     // The comments read as the transaction's explanation, under its title.
     notes(el, transactionNotes(tx));
     const place = placeOf(c.ledger, tx.source, tx.span);
@@ -72,9 +92,20 @@ export class TransactionDetails implements PopupContent {
     });
     // Generated IDs (`~3`) change when records are added before them; only anchors are shown.
     if (!tx.id.startsWith("~")) fact(t("transaction.id"), `%${tx.id}`);
-    if (tx.primaryTag !== undefined) fact(t("transaction.primaryTag"), `^${tx.primaryTag}`);
-    if (tx.tags.length > 0)
+    // The primary tag first among the tags, in its own style; it opens the tag as they do.
+    const { primaryTag } = tx;
+    if (primaryTag !== undefined || tx.tags.length > 0)
       fact(t("transaction.tags"), undefined, (dd) => {
+        if (primaryTag !== undefined) {
+          const chip = createSpan(dd, {
+            cls: "hueke-chip hueke-primary-tag hueke-link",
+            text: `^${primaryTag}`,
+            attr: { title: t("transaction.primaryTag") },
+          });
+          chip.addEventListener("click", () => {
+            c.open(tagLink(`tag:${primaryTag}`));
+          });
+        }
         tagChips(c, dd, tx.tags);
       });
     if (tx.refs.length > 0)
@@ -97,10 +128,46 @@ export class TransactionDetails implements PopupContent {
       });
 
     createEl(el, "h4", { text: t("transaction.postings") });
+    if (isEvent(tx)) {
+      eventMembers(c, el, tx);
+      return;
+    }
     const list = createDiv(el, { cls: "hueke-postings" });
     // Where the money came from first, then where it went, as the cards list them.
     for (const p of postingOrder(tx.postings)) posting(c, list, tx, p);
   }
+}
+
+/** The chip of a transaction's kind: an event, or what a Balance's pad generated; none else. */
+function kindChip(tx: Transaction): { readonly text: string; readonly cls: string } | undefined {
+  if (isEvent(tx)) return { text: t("event.kind"), cls: "hueke-kind-event" };
+  if (isPadTransaction(tx)) return { text: "balance", cls: "hueke-kind-balance" };
+  return undefined;
+}
+
+/** Whether the dialog's title says what the transaction is: it has a description or a kind. */
+function hasHeading(tx: Transaction): boolean {
+  return (tx.description !== undefined && tx.description !== "") || kindChip(tx) !== undefined;
+}
+
+/**
+ * In place of an event's postings: that it has none, and how many records carry the tag it
+ * defines, as a link to the query tab on it.
+ */
+function eventMembers(c: PageContext, el: HTMLElement, tx: Transaction): void {
+  createDiv(el, { cls: "hueke-empty", text: t("event.noPostings") });
+  const anchor = definedAnchor(tx);
+  if (anchor === undefined) return;
+  const key = `tag:${anchor}`;
+  const { count } = membersOf(c.ledger, key);
+  if (count === 0) return;
+  const link = createDiv(el, {
+    cls: "hueke-link hueke-event-members",
+    text: t("event.members", { count }),
+  });
+  activatable(link, () => {
+    c.open(tagLink(key));
+  });
 }
 
 function posting(c: PageContext, el: HTMLElement, tx: Transaction, p: Posting): void {

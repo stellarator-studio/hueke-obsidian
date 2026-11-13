@@ -76,6 +76,45 @@
   display: none;
 }
 
+/* Bars across the days of a transaction over several days, or of an event: one row per lane,
+   reaching the cell's edges where the bar goes on, rounded where it starts and ends. */
+.hueke-bar {
+  height: 1.4em;
+  margin: 1px calc(-1 * var(--size-2-1));
+  padding: 0 var(--size-2-1);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.4em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-normal);
+  background: color-mix(in srgb, var(--interactive-accent) 15%, transparent);
+}
+
+.hueke-bar.is-event {
+  background: color-mix(in srgb, var(--hueke-event) 25%, transparent);
+}
+
+.hueke-bar.is-start {
+  margin-left: 0;
+  border-top-left-radius: var(--radius-s);
+  border-bottom-left-radius: var(--radius-s);
+}
+
+.hueke-bar.is-end {
+  margin-right: 0;
+  border-top-right-radius: var(--radius-s);
+  border-bottom-right-radius: var(--radius-s);
+}
+
+.hueke-bar.is-empty {
+  background: none;
+}
+
+.hueke-calendar td.hueke-outside .hueke-bar {
+  opacity: 0.5;
+}
+
 @container hueke (max-width: 640px) {
   .hueke-calendar td {
     height: 6em;
@@ -101,6 +140,30 @@
   .hueke-calendar .hueke-entry,
   .hueke-calendar .hueke-more {
     display: none;
+  }
+
+  /* Bars as thin lines along the top of the cell, above the date, without their titles; over
+     the busy dot, and inside the chosen day's ring. */
+  .hueke-bars {
+    position: absolute;
+    z-index: 1;
+    left: 2px;
+    right: 2px;
+    top: 2px;
+  }
+
+  /* The Balance dot moves to the bottom corner, out of the bars' way. */
+  .hueke-balance-dot {
+    top: auto;
+    bottom: var(--size-2-3);
+  }
+
+  .hueke-bar {
+    height: 3px;
+    margin: 1px 0;
+    padding: 0;
+    font-size: 0;
+    line-height: 0;
   }
 
   .hueke-dot {

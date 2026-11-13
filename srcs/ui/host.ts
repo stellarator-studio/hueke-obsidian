@@ -41,9 +41,12 @@ export function entityLink(entity: string): PageLink {
   return { tab: "query", filters: { ...NO_FILTERS, who: entity } };
 }
 
-/** The query tab on what carries one tag, written in full, `<scope>:<anchor>`. */
-export function tagLink(tag: string): PageLink {
-  return { tab: "query", filters: { ...NO_FILTERS, tag } };
+/**
+ * The query tab on what carries one tag, written in full, `<scope>:<anchor>`, with the other
+ * conditions given; none without them.
+ */
+export function tagLink(tag: string, filters: Filters = NO_FILTERS): PageLink {
+  return { tab: "query", filters: { ...filters, tag } };
 }
 
 /** The query tab on the breakdown lines with one name. */
@@ -95,8 +98,11 @@ export interface Host {
 /** What a dialog shows: a title, and a body the views draw. */
 export interface Dialog {
   readonly title: string;
-  /** Draws the body, given the element the platform made for it. */
-  draw(el: HTMLElement): void;
+  /**
+   * Draws the body, given the element the platform made for it, and the element of the title,
+   * which holds `title` and where the views may add to it.
+   */
+  draw(el: HTMLElement, title: HTMLElement): void;
   /** Called once it is closed, by the user or by the function `openDialog` returned. */
   onClose(): void;
 }
