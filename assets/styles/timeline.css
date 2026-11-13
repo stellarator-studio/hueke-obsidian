@@ -534,3 +534,12 @@
 .hueke-chip.hueke-link-mark.hueke-link:hover {
   background: var(--background-modifier-hover);
 }
+
+/* A card a link pointed at, such as a Balance opened from the calendar: ringed for a moment. */
+.hueke-timeline-item .hueke-card {
+  transition: box-shadow 0.4s ease;
+}
+
+.hueke-timeline-item.is-pointed .hueke-card {
+  box-shadow: 0 0 0 2px var(--interactive-accent);
+}

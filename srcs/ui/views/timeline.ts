@@ -66,11 +66,42 @@ export function dayOnTimeline(line: HTMLElement, date: string): void {
   const marker = [...line.querySelectorAll<HTMLElement>(".hueke-timeline-day")].find(
     (m) => m.dataset.date === date,
   );
+  if (marker) scrollToItem(marker);
+}
+
+/**
+ * Once the view is laid out, scrolls the view `line` is in to the card's item that `selector`
+ * finds there and marks it for a moment, as the record a link pointed at. The item is looked up
+ * then, as the view may have been drawn again since; nothing when it is not there, such as when
+ * the conditions leave it out. Either way `done` is called then, so it is tried once.
+ */
+export function cardOnTimeline(line: HTMLElement, selector: string, done: () => void): void {
   const view = line.closest<HTMLElement>(".hueke-view");
-  if (!marker || !view) return;
+  const win = line.ownerDocument.defaultView;
+  const run = (): void => {
+    done();
+    const item = view?.querySelector<HTMLElement>(selector);
+    if (!item) return;
+    scrollToItem(item);
+    item.classList.add("is-pointed");
+    win?.setTimeout(() => {
+      item.classList.remove("is-pointed");
+    }, POINTED_MS);
+  };
+  if (win) win.requestAnimationFrame(run);
+  else run();
+}
+
+/** How long a card a link pointed at stays marked, in milliseconds. */
+const POINTED_MS = 2000;
+
+/** Scrolls the view `el` is in to it, below the view's pinned header. */
+function scrollToItem(el: HTMLElement): void {
+  const view = el.closest<HTMLElement>(".hueke-view");
+  if (!view) return;
   const pinned = view.querySelector<HTMLElement>(".hueke-sticky")?.offsetHeight ?? 0;
   const top =
-    marker.getBoundingClientRect().top -
+    el.getBoundingClientRect().top -
     view.getBoundingClientRect().top +
     view.scrollTop -
     pinned -
@@ -203,7 +234,8 @@ export interface Card {
   readonly onOpen: () => void;
 }
 
-export function card(el: HTMLElement, c: Card): void {
+/** Draws a card on the timeline `el`; returns its item, such as to scroll to it. */
+export function card(el: HTMLElement, c: Card): HTMLElement {
   const item = createDiv(el, { cls: `hueke-timeline-item ${c.cls ?? ""}` });
   const box = createDiv(item, { cls: "hueke-card hueke-link" });
   activatable(box, c.onOpen, "button");
@@ -311,6 +343,7 @@ export function card(el: HTMLElement, c: Card): void {
   if (c.more !== undefined && c.more > 0)
     createDiv(box, { cls: "hueke-card-more", text: t("card.morePostings", { count: c.more }) });
   if (c.footer !== undefined) createDiv(box, { cls: "hueke-card-more", text: c.footer });
+  return item;
 }
 
 /** A chip of the class `kind`; with `onOpen` it opens that, not the card. */

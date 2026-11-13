@@ -23,8 +23,16 @@ export type PageLink =
   | { readonly tab: PageTabName }
   /** The account tab in a mode, as that mode was left. */
   | { readonly tab: "account"; readonly mode: AccountMode }
-  /** The account tab on one account, with these conditions, in the postings mode. */
-  | { readonly tab: "account"; readonly account: string; readonly filters: Filters }
+  /**
+   * The account tab on one account, with these conditions, in the postings mode; with `balance`,
+   * scrolled to that Balance assertion, by its place in the ledger's Balances.
+   */
+  | {
+      readonly tab: "account";
+      readonly account: string;
+      readonly filters: Filters;
+      readonly balance?: number;
+    }
   /** The query tab with these conditions. */
   | { readonly tab: "query"; readonly filters: Filters };
 
@@ -34,6 +42,14 @@ export type PageLink =
  */
 export function accountLink(account: string, filters: Filters = NO_FILTERS): PageLink {
   return { tab: "account", account, filters };
+}
+
+/**
+ * The account tab on one account, with the other conditions given, scrolled to the Balance
+ * assertion `balance`, by its place in the ledger's Balances.
+ */
+export function balanceLink(account: string, filters: Filters, balance: number): PageLink {
+  return { tab: "account", account, filters, balance };
 }
 
 /** The query tab on what names one entity. */

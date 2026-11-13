@@ -684,6 +684,7 @@ function linkState(link: PageLink): Record<string, unknown> {
       filters: link.filters,
       mode: "postings",
       shown: 0,
+      ...(link.balance !== undefined && { focus: link.balance }),
     };
   else if ("mode" in link) state.account = { mode: link.mode };
   else if ("filters" in link) state.query = { filters: link.filters, shown: 0 };

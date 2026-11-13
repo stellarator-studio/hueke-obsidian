@@ -5,8 +5,8 @@
 
 import type { Amount, Hueke, Posting, Transaction } from "@hueke/hueke";
 import { t } from "../../i18n";
-import { accountLink, entityLink, tagLink } from "../host";
-import { isPadTransaction, type Assertion } from "../../ledger/assertions";
+import { balanceLink, entityLink, tagLink } from "../host";
+import { balanceIndex, isPadTransaction, type Assertion } from "../../ledger/assertions";
 import {
   anchorsByTransaction,
   isLinked,
@@ -17,7 +17,7 @@ import { obligationSettled } from "../../ledger/obligations";
 import { daysCovered, definedAnchor, isEvent, membersOf } from "../../ledger/events";
 import { tagText } from "../../ledger/tags";
 import { spansDays } from "../../ledger/calendar";
-import { hasPrimaryTag, type Filters } from "../../ledger/filters";
+import { hasPrimaryTag, NO_FILTERS, type Filters } from "../../ledger/filters";
 import type { PostingRow } from "../../ledger/rows";
 import { statusOf } from "../../ledger/status";
 import {
@@ -354,7 +354,8 @@ export interface AssertionCardOptions {
  * A Balance assertion as a card in a transaction's form: whether it holds, its kind, its entity,
  * the asserted amount and what Core reported on it, then its postings as a transaction lists
  * them: those its pad generated, else the asserted account alone. The card opens the asserted
- * account's tab.
+ * account's tab, scrolled to this Balance; its item has the Balance's place in the ledger's
+ * Balances as `data-balance`, for that.
  */
 export function assertionCard(
   c: PageContext,
@@ -364,10 +365,11 @@ export function assertionCard(
 ): void {
   const { show, ledger } = c;
   const { balance: b, padding } = a;
+  const index = balanceIndex(ledger).get(b) ?? -1;
   const failed = a.diagnostics.some((d) => d.severity !== "info");
   const entity = b.entity;
   const account = shownAccount(ledger, b.account);
-  card(line, {
+  const item = card(line, {
     kind: {
       text: "balance",
       cls: `hueke-kind-balance${failed ? " is-failed" : ""}`,
@@ -415,11 +417,12 @@ export function assertionCard(
       c,
       b.account,
       () => {
-        c.open(accountLink(account, o.filters));
+        c.open(balanceLink(account, o.filters ?? NO_FILTERS, index));
       },
       padding,
     ),
   });
+  item.dataset.balance = String(index);
 }
 
 /**
