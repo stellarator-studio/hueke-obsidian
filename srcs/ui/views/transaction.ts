@@ -156,16 +156,25 @@ function posting(c: PageContext, el: HTMLElement, tx: Transaction, p: Posting): 
   for (const [key, value] of Object.entries(p.meta)) fact(key, value);
   if (facts.childElementCount === 0) facts.remove();
 
-  if (p.breakdown.length > 0) breakdown(box, p.breakdown, show);
+  if (p.breakdown.length > 0) breakdown(box, p.breakdown, show, p.account);
 }
 
 /**
  * The breakdown lines as a table: name, quantity, unit price, total, the figures written as
  * amounts are (`figureText`). A total that is not written but follows from quantity × unit price
- * is worked out, and shown as derived. With amounts hidden, the unit price and total are
- * `HIDDEN`; the quantity is not money and stays.
+ * is worked out, and shown as derived. The unit price and total take the sign the posting's
+ * `account` shows its amounts with, flipped for income and expense as set, and are marked
+ * negative as it is. The unit price is flipped too, unlike a posting's price, which is a rate
+ * whose sign the posting's amount carries: a breakdown's quantity is not money and keeps its
+ * sign, so quantity × unit price still makes the total shown. With amounts hidden,
+ * they are `HIDDEN`; the quantity is not money and stays.
  */
-function breakdown(el: HTMLElement, lines: readonly Breakdown[], show: Presenter): void {
+function breakdown(
+  el: HTMLElement,
+  lines: readonly Breakdown[],
+  show: Presenter,
+  account: string,
+): void {
   createDiv(el, { cls: "hueke-sub hueke-breakdown-title", text: t("transaction.breakdown") });
   const body = table(
     el,
@@ -178,7 +187,12 @@ function breakdown(el: HTMLElement, lines: readonly Breakdown[], show: Presenter
     "hueke-breakdown",
     [1, 2, 3],
   );
-  const figure = (f: Figure | undefined): string => (f ? figureText(f, show) : "");
+  const figure = (f: Figure | undefined): string => (f ? figureText(f, show, account) : "");
+  // Marked negative as the posting's amount is, by the sign shown for the account.
+  const negative = (f: Figure | undefined): string =>
+    f && show.negative({ value: f.value, commodity: f.commodity ?? "" }, account)
+      ? " hueke-negative"
+      : "";
   for (const b of lines) {
     const row = createEl(body, "tr");
     createEl(row, "td", { text: b.name });
@@ -186,11 +200,14 @@ function breakdown(el: HTMLElement, lines: readonly Breakdown[], show: Presenter
       cls: "hueke-amount",
       text: b.quantity ? quantityText(b.quantity) : "",
     });
-    createEl(row, "td", { cls: "hueke-amount", text: figure(b.unitPrice) });
+    createEl(row, "td", {
+      cls: `hueke-amount${negative(b.unitPrice)}`,
+      text: figure(b.unitPrice),
+    });
     const sum = lineTotal(b);
     const derived = sum?.derived === true;
     const total = createEl(row, "td", {
-      cls: `hueke-amount${derived ? " hueke-derived" : ""}`,
+      cls: `hueke-amount${negative(sum)}${derived ? " hueke-derived" : ""}`,
       text: figure(sum),
     });
     if (derived) total.setAttribute("title", t("transaction.breakdown.derived"));

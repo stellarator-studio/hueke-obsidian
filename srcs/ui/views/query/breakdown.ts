@@ -61,7 +61,15 @@ export function breakdownLines(
   }
   const section = createDiv(el, { cls: "hueke-section" });
   createEl(section, "h4", { text: t("breakdown.count", { count: lines.length }) });
-  const totals = totalsByCommodity(lines.map((x) => x.row.line));
+  // Each line's total added with the sign its posting's account shows, as the cards show it.
+  const totals = totalsByCommodity(
+    lines.map((x) => x.row.line),
+    (total, i) =>
+      c.show.shown(
+        { value: total.value, commodity: total.commodity ?? "" },
+        lines[i]?.row.posting.account,
+      ).value,
+  );
   if (totals.length > 0)
     createDiv(section, {
       cls: "hueke-sub hueke-breakdown-totals",
@@ -97,7 +105,9 @@ function lineCard(c: PageContext, el: HTMLElement, x: Dated, filters: Filters): 
   const total = lineTotal(line);
   const account = shownAccount(c.ledger, posting.account);
   const quantity = line.quantity ? quantityText(line.quantity) : undefined;
-  const unitPrice = line.unitPrice ? figureText(line.unitPrice, c.show) : undefined;
+  const unitPrice = line.unitPrice
+    ? figureText(line.unitPrice, c.show, posting.account)
+    : undefined;
   const note = [quantity, unitPrice].filter((s) => s !== undefined).join(" × ");
   card(el, {
     ...(time !== undefined && { time }),
@@ -111,9 +121,13 @@ function lineCard(c: PageContext, el: HTMLElement, x: Dated, filters: Filters): 
     })),
     ...(total && {
       figure: {
-        text: figureText(total, c.show),
-        // As the figure is shown: the rounded value's sign, none with hidden amounts.
-        negative: c.show.negative({ value: total.value, commodity: total.commodity ?? "" }),
+        text: figureText(total, c.show, posting.account),
+        // As the figure is shown: the rounded value's sign for the account, none with hidden
+        // amounts.
+        negative: c.show.negative(
+          { value: total.value, commodity: total.commodity ?? "" },
+          posting.account,
+        ),
         derived: total.derived,
       },
     }),
