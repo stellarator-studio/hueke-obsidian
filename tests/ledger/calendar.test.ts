@@ -10,7 +10,7 @@ import {
   quickTimes,
   rankSize,
   shiftMonth,
-  spanningBetween,
+  barsBetween,
   spansDays,
   transactionsBetween,
   weekdays,
@@ -86,32 +86,68 @@ describe("transactionsBetween a month", () => {
     expect(described(transactionsBetween(hueke, "2026-09-01", "2026-09-30"))).toEqual({});
     expect(described(transactionsBetween(hueke, "2026-10-01", "2026-10-31"))).toEqual({});
   });
+
+  it("leaves out an event of one day, which is a bar", () => {
+    const hueke = ledger(`${DECLARATIONS}
+2026-10-12 "Concert"
+2026-10-12 * "Lunch"
+    Expenses:Food     100 NTD
+    Assets:Cash      -100 NTD
+`);
+    expect(described(transactionsBetween(hueke, "2026-10-01", "2026-10-31"))).toEqual({
+      "2026-10-12": ["Lunch"],
+    });
+  });
 });
 
-describe("spanningBetween", () => {
+describe("barsBetween", () => {
   const hueke = ledger(`${DECLARATIONS}
 2026-10-12 * "Lunch"
     Expenses:Food     100 NTD
     Assets:Cash      -100 NTD
 2026-10-12T12:00..2026-10-12T14:00 * "Meeting"
+2026-10-12 "Concert"
 2026-10 * "October"
 2026-09-28..2026-10-03 * "Trip"
+2026-10-02..2026-10-05 "Weekend"
 2026-11-02..2026-11-04 * "Later trip"
 `);
+  const bars = (first: string, last: string): [string, number][] =>
+    barsBetween(hueke, first, last).map((b) => [b.transaction.description ?? "", b.lane]);
 
-  it("lists the transactions over several days that overlap the days, by their first day", () => {
-    expect(spanningBetween(hueke, "2026-10-01", "2026-10-31").map((t) => t.description)).toEqual([
-      "Trip",
-      "October",
+  it("lists what covers several days and the events overlapping the days, by first day, the longer first", () => {
+    expect(bars("2026-10-01", "2026-10-31")).toEqual([
+      ["Trip", 0],
+      ["October", 1],
+      ["Weekend", 2],
+      ["Meeting", 0],
+      ["Concert", 2],
     ]);
   });
 
-  it("counts a time within one day as one day", () => {
+  it("puts a bar in the lowest lane free over its days", () => {
+    expect(bars("2026-10-04", "2026-10-31")).toEqual([
+      ["October", 0],
+      ["Weekend", 1],
+      ["Meeting", 1],
+      ["Concert", 2],
+    ]);
+  });
+
+  it("lays out lanes for the days asked alone, such as one week", () => {
+    expect(bars("2026-10-12", "2026-10-18")).toEqual([
+      ["October", 0],
+      ["Meeting", 1],
+      ["Concert", 2],
+    ]);
+  });
+
+  it("counts a time within one day as one day, a bar only when it is an event", () => {
     const meeting = hueke.transactions.find((t) => t.description === "Meeting");
     expect(meeting && spansDays(meeting)).toBe(false);
     expect(
       described(transactionsBetween(hueke, "2026-10-01", "2026-10-31"))["2026-10-12"]?.sort(),
-    ).toEqual(["Lunch", "Meeting"]);
+    ).toEqual(["Lunch"]);
   });
 });
 
@@ -125,6 +161,7 @@ describe("dailyCounts", () => {
     Expenses:Food     200 NTD
     Assets:Cash      -200 NTD
 2026-11-03..2026-11-05 * "Trip"
+2026-11-02 "Concert"
 `);
     expect(Object.fromEntries(dailyCounts(hueke))).toEqual({ "2026-11-02": 2 });
   });

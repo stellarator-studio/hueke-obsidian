@@ -46,6 +46,11 @@ interface AccountState extends TimelineSaved {
   /** The commodity of the heatmap, chosen on its tabs; "" for the default. */
   readonly commodity: string;
   readonly reconcile: ReconcileState;
+  /**
+   * The Balance assertion to scroll to, by its place in the ledger's Balances, as a link gives it;
+   * kept until the view tried to scroll to it once, so the step of navigation carries it.
+   */
+  readonly focus?: number;
 }
 
 export class AccountTab implements PageTab<AccountState> {
@@ -54,6 +59,8 @@ export class AccountTab implements PageTab<AccountState> {
   readonly #timeline = new TimelineState(CONDITIONS);
   #mode: AccountMode = "postings";
   #commodity = "";
+  /** The Balance to scroll to, until the view tried once. */
+  #focus: number | undefined;
   readonly #reconcile = new Reconciliation();
   /** The breadcrumb, with the lists it opens; not saved. */
   readonly #crumbs = new AccountBreadcrumb();
@@ -83,6 +90,7 @@ export class AccountTab implements PageTab<AccountState> {
       mode: MODES.find((m) => m === s.mode) ?? "postings",
       commodity: savedText(s, "commodity", ""),
       reconcile: this.#reconcile.parse(s.reconcile),
+      ...(typeof s.focus === "number" && Number.isInteger(s.focus) && { focus: s.focus }),
     };
   }
 
@@ -93,6 +101,7 @@ export class AccountTab implements PageTab<AccountState> {
       mode: this.#mode,
       commodity: this.#commodity,
       reconcile: this.#reconcile.save(),
+      ...(this.#focus !== undefined && { focus: this.#focus }),
     };
   }
 
@@ -102,6 +111,7 @@ export class AccountTab implements PageTab<AccountState> {
     this.#mode = state.mode;
     this.#commodity = state.commodity;
     this.#reconcile.restore(state.reconcile);
+    this.#focus = state.focus;
     this.#crumbs.reset();
   }
 
@@ -160,6 +170,12 @@ export class AccountTab implements PageTab<AccountState> {
     }
     accountPostings(c, el, {
       account,
+      ...(this.#focus !== undefined && {
+        focus: this.#focus,
+        onFocused: () => {
+          this.#focus = undefined;
+        },
+      }),
       filters: this.#timeline.filters,
       order: this.#timeline.order.get(),
       lazy: this.#timeline.lazy,

@@ -156,4 +156,34 @@ describe("totals by commodity", () => {
       .map((r) => r.line);
     expect(totalsByCommodity(all)).toEqual([{ value: "110" }, { value: "65", commodity: "NTD" }]);
   });
+
+  it("adds each total as given, such as with its sign as shown for its account", () => {
+    const h = ledger(`${DECLARATIONS}
+account-root Expenses expense
+account-root Income income
+
+2026-10-12 * "Market"
+    Expenses:Food     100 NTD
+        - Apples  = 100 NTD
+    Income:Sales     -40 NTD
+        - Old books  = -40 NTD
+    Assets:Cash      -60 NTD
+`);
+    const rows = query(h).breakdownLines();
+    const flipped = presenter(h, { ...DEFAULT_DISPLAY, flipIncomeExpense: true });
+    expect(
+      totalsByCommodity(
+        rows.map((r) => r.line),
+        (total, i) =>
+          flipped.shown(
+            { value: total.value, commodity: total.commodity ?? "" },
+            rows[i]?.posting.account,
+          ).value,
+      ),
+    ).toEqual([{ value: "-60", commodity: "NTD" }]);
+    expect(figureText({ value: "100", commodity: "NTD" }, flipped, "Expenses:Food")).toBe(
+      "-100 NTD",
+    );
+    expect(figureText({ value: "100", commodity: "NTD" }, flipped)).toBe("100 NTD");
+  });
 });

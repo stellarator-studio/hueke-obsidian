@@ -14,6 +14,10 @@ body {
   /* Balance assertions: the kind chip, and the calendar's dot on their days. */
   --hueke-balance: var(--color-pink);
   --hueke-refund: var(--color-purple);
+  /* Events, transactions with no postings: the kind chip and the calendar's bars. */
+  --hueke-event: var(--color-cyan);
+  /* The note on a day before or after an event's days, such as a flight booked early. */
+  --hueke-outside-event: var(--color-orange);
 
   /* Account types: the dot before an account, in the trees and on cards. */
   --hueke-asset: var(--color-blue);

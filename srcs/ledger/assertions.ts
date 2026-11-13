@@ -105,3 +105,8 @@ export function balanceTime(ledger: Hueke, f: Filters): (date: string) => boolea
   }
   return (date) => first !== undefined && last !== undefined && date >= first && date <= last;
 }
+
+/** Each Balance's place in the ledger's Balances, as links to one name it. */
+export const balanceIndex = perLedger(
+  (ledger: Hueke): ReadonlyMap<Balance, number> => new Map(ledger.balances.map((b, i) => [b, i])),
+);

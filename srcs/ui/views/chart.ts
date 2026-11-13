@@ -698,6 +698,8 @@ export interface Slice {
   readonly negative: boolean;
   /** The class that sets the color, such as "hueke-slice-0". */
   readonly cls: string;
+  /** A chip after the name in the legend, saying what kind of share it is, such as a tag. */
+  readonly chip?: string;
   readonly onOpen?: () => void;
 }
 
@@ -766,7 +768,11 @@ export function donutChart(
   slices.forEach((s, i) => {
     const row = createDiv(legend, { cls: "hueke-donut-row" });
     createSpan(row, { cls: `hueke-chart-swatch ${s.cls}` });
-    const name = createSpan(row, { cls: "hueke-donut-name", text: s.name });
+    // The name, cut short when long, and after it the share's chip, which stays whole.
+    const cell = createSpan(row, { cls: "hueke-donut-name-cell" });
+    const name = createSpan(cell, { cls: "hueke-donut-name", text: s.name });
+    if (s.chip !== undefined)
+      createSpan(cell, { cls: "hueke-chip hueke-donut-chip", text: s.chip });
     const open = s.onOpen;
     if (open) onActivate(name, open);
     createSpan(row, {

@@ -29,12 +29,23 @@ import type { Order, PageContext } from "../page";
 import { heatmap, type HeatDay } from "../chart";
 import { tabStrip } from "../controls";
 import { accountOpener, assertionCard, postingCard } from "../feed";
-import { dayMarker, dayOnTimeline, lazyDays, timeline, type LazyDays } from "../timeline";
+import {
+  cardOnTimeline,
+  dayMarker,
+  dayOnTimeline,
+  lazyDays,
+  timeline,
+  type LazyDays,
+} from "../timeline";
 import { createDiv, createEl } from "../../dom";
 
 /** One account with the account tab's conditions, and how its timeline is drawn. */
 export interface AccountView {
   readonly account: string;
+  /** The Balance assertion to scroll to, by its place in the ledger's Balances. */
+  readonly focus?: number;
+  /** Called once the view tried to scroll to `focus`, whether it was there or not. */
+  readonly onFocused?: () => void;
   readonly filters: Filters;
   readonly order: Order;
   readonly lazy: LazyDays;
@@ -92,6 +103,8 @@ export function accountPostings(c: PageContext, el: HTMLElement, v: AccountView)
     const sub = shownAccount(ledger, id);
     return isBelow(sub, account) ? sub.slice(account.length + 1) : "";
   };
+  // The Balance a link pointed at, to scroll to.
+  const target = v.focus === undefined ? undefined : ledger.balances[v.focus];
   const reveal = lazyDays(
     line,
     days,
@@ -142,6 +155,16 @@ export function accountPostings(c: PageContext, el: HTMLElement, v: AccountView)
     dayOnTimeline(line, date);
   });
   if (!heatSlot.hasChildNodes()) heatSlot.remove();
+  if (target !== undefined && v.focus !== undefined) {
+    // Drawing the days up to its day first, if they are not yet.
+    const index = days.findIndex((d) =>
+      d.items.some((x) => "balance" in x && x.balance === target),
+    );
+    if (index !== -1) reveal(index);
+    cardOnTimeline(line, `[data-balance="${String(v.focus)}"]`, () => {
+      v.onFocused?.();
+    });
+  }
 }
 
 /**

@@ -200,3 +200,36 @@ export function table(
   });
   return createEl(t, "tbody");
 }
+
+/**
+ * The commodity a chart is drawn in, as a menu button over it that switches to another of
+ * `choices`; none when there is only one.
+ */
+export function commodityMenu(
+  host: Host,
+  el: HTMLElement,
+  choices: readonly string[],
+  current: string | undefined,
+  onSwitch: (commodity: string) => void,
+): void {
+  if (choices.length < 2 || current === undefined) return;
+  const button = createEl(createDiv(el, { cls: "hueke-chart-commodity" }), "button", {
+    cls: "hueke-menu-button",
+    text: current,
+    attr: { "aria-label": t("page.commodity"), "aria-haspopup": "menu" },
+  });
+  icon(createSpan(button, { cls: "hueke-menu-chevron" }), "chevron-down");
+  button.addEventListener("click", () => {
+    host.showMenu(
+      choices.map((x) => ({
+        title: x,
+        icon: "coins",
+        checked: x === current,
+        onClick: () => {
+          onSwitch(x);
+        },
+      })),
+      button,
+    );
+  });
+}

@@ -136,3 +136,16 @@ describe("counting markings and tagTarget", () => {
     expect(tagTarget(marked, "tag:nothing")).toBeUndefined();
   });
 });
+
+describe("tagTarget with primary tags", () => {
+  it("finds the record a primary tag names, when no tag names it", () => {
+    const hueke = ledger(`${DECLARATIONS}
+2026-10-10..2026-10-13 %trip "Trip"
+
+2026-10-10 * "Hotel" ^trip
+    Expenses:Lodging       3,000 NTD
+    Assets:Cash           -3,000 NTD
+`);
+    expect(tagTarget(hueke, "tag:trip")).toBe("trip");
+  });
+});

@@ -113,6 +113,8 @@ export type PopupLink =
 /** What a dialog draws: its title, and its body, drawn again when it redraws. */
 export interface PopupContent {
   title(): string;
+  /** Draws more of the title after `title()`, such as what the dialog is about; nothing without. */
+  heading?(context: PageContext, el: HTMLElement): void;
   render(context: PageContext, el: HTMLElement): void;
 }
 
@@ -593,6 +595,7 @@ export class LedgerPage extends LedgerPanel {
           ? new LinkedRecords(link.subject)
           : new LedgerOptions();
     let body: HTMLElement | undefined;
+    let heading: HTMLElement | undefined;
     let shown = entry;
     const context = (): PageContext =>
       this.#context(shown, {
@@ -609,6 +612,10 @@ export class LedgerPage extends LedgerPanel {
     const draw = (): void => {
       if (!body) return;
       clear(body);
+      if (heading) {
+        heading.textContent = content.title();
+        content.heading?.(context(), heading);
+      }
       try {
         content.render(context(), body);
       } catch (e) {
@@ -618,8 +625,9 @@ export class LedgerPage extends LedgerPanel {
     const dialog: OpenDialog = {
       close: this.host.openDialog({
         title: content.title(),
-        draw: (el) => {
+        draw: (el, title) => {
           body = el;
+          heading = title;
           draw();
         },
         onClose: () => {
@@ -676,6 +684,7 @@ function linkState(link: PageLink): Record<string, unknown> {
       filters: link.filters,
       mode: "postings",
       shown: 0,
+      ...(link.balance !== undefined && { focus: link.balance }),
     };
   else if ("mode" in link) state.account = { mode: link.mode };
   else if ("filters" in link) state.query = { filters: link.filters, shown: 0 };

@@ -23,8 +23,16 @@ export type PageLink =
   | { readonly tab: PageTabName }
   /** The account tab in a mode, as that mode was left. */
   | { readonly tab: "account"; readonly mode: AccountMode }
-  /** The account tab on one account, with these conditions, in the postings mode. */
-  | { readonly tab: "account"; readonly account: string; readonly filters: Filters }
+  /**
+   * The account tab on one account, with these conditions, in the postings mode; with `balance`,
+   * scrolled to that Balance assertion, by its place in the ledger's Balances.
+   */
+  | {
+      readonly tab: "account";
+      readonly account: string;
+      readonly filters: Filters;
+      readonly balance?: number;
+    }
   /** The query tab with these conditions. */
   | { readonly tab: "query"; readonly filters: Filters };
 
@@ -36,14 +44,25 @@ export function accountLink(account: string, filters: Filters = NO_FILTERS): Pag
   return { tab: "account", account, filters };
 }
 
+/**
+ * The account tab on one account, with the other conditions given, scrolled to the Balance
+ * assertion `balance`, by its place in the ledger's Balances.
+ */
+export function balanceLink(account: string, filters: Filters, balance: number): PageLink {
+  return { tab: "account", account, filters, balance };
+}
+
 /** The query tab on what names one entity. */
 export function entityLink(entity: string): PageLink {
   return { tab: "query", filters: { ...NO_FILTERS, who: entity } };
 }
 
-/** The query tab on what carries one tag, written in full, `<scope>:<anchor>`. */
-export function tagLink(tag: string): PageLink {
-  return { tab: "query", filters: { ...NO_FILTERS, tag } };
+/**
+ * The query tab on what carries one tag, written in full, `<scope>:<anchor>`, with the other
+ * conditions given; none without them.
+ */
+export function tagLink(tag: string, filters: Filters = NO_FILTERS): PageLink {
+  return { tab: "query", filters: { ...filters, tag } };
 }
 
 /** The query tab on the breakdown lines with one name. */
@@ -95,8 +114,11 @@ export interface Host {
 /** What a dialog shows: a title, and a body the views draw. */
 export interface Dialog {
   readonly title: string;
-  /** Draws the body, given the element the platform made for it. */
-  draw(el: HTMLElement): void;
+  /**
+   * Draws the body, given the element the platform made for it, and the element of the title,
+   * which holds `title` and where the views may add to it.
+   */
+  draw(el: HTMLElement, title: HTMLElement): void;
   /** Called once it is closed, by the user or by the function `openDialog` returned. */
   onClose(): void;
 }

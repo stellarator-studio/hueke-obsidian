@@ -1,10 +1,11 @@
 // The calendar view's data: the transactions of one month on the txn-effective axis (hueke
 // docs/core/query.md, "Common queries"), by local date, the month laid out in weeks, and how busy
 // a day is compared with the rest of the ledger. The calendar is precise to the day: a
-// transaction whose time covers several days, such as a month or an interval, is on no day of it,
-// and is listed apart.
+// transaction whose time covers several days, such as a month or an interval, and an event, a
+// transaction with no postings, are on no day's list; they are bars across their days.
 
 import { periodLabel, query, type Hueke, type Transaction, type Weekday } from "@hueke/hueke";
+import { isEvent } from "./events";
 import { perLedger } from "./memo";
 import { compareText } from "./order";
 
@@ -87,9 +88,12 @@ export function spansDays(t: Transaction): boolean {
   return t.effective.localEnd !== t.effective.localDate;
 }
 
+/** Whether the calendar draws a transaction as a bar: it covers several days, or is an event. */
+export const onBar = (t: Transaction): boolean => spansDays(t) || isEvent(t);
+
 /**
- * The transactions of one day each from `first` to `last`, by local date. Those that cover
- * several days are left out; see `spanningBetween`.
+ * The transactions of one day each from `first` to `last`, by local date. Those drawn as bars
+ * are left out; see `barsBetween`.
  */
 export function transactionsBetween(
   ledger: Hueke,
@@ -98,7 +102,7 @@ export function transactionsBetween(
 ): Map<string, Transaction[]> {
   const days = new Map<string, Transaction[]>();
   for (const t of query(ledger).axis("txn-effective").overlaps(`${first}..${last}`)) {
-    if (spansDays(t)) continue;
+    if (onBar(t)) continue;
     const day = t.effective.localDate;
     const list = days.get(day);
     if (list) list.push(t);
@@ -107,25 +111,47 @@ export function transactionsBetween(
   return days;
 }
 
+/** A transaction drawn as a bar across its days, in a lane, the row it takes. */
+export interface Bar {
+  readonly transaction: Transaction;
+  readonly first: string;
+  readonly last: string;
+  /** From 0, the top row; bars in one lane never share a day. */
+  readonly lane: number;
+}
+
 /**
- * The transactions that cover several days and overlap the days from `first` to `last`, by their
- * first day, then their last.
+ * The transactions drawn as bars (`onBar`) that overlap the days from `first` to `last`, such as a
+ * week, by their first day, the longer first, each in the lowest lane free over its days. Lanes
+ * are laid out for those days alone, so a week's bars start from the top lane.
  */
-export function spanningBetween(ledger: Hueke, first: string, last: string): Transaction[] {
-  return [...query(ledger).axis("txn-effective").overlaps(`${first}..${last}`)]
-    .filter(spansDays)
+export function barsBetween(ledger: Hueke, first: string, last: string): Bar[] {
+  const list = [...query(ledger).axis("txn-effective").overlaps(`${first}..${last}`)]
+    .filter(onBar)
     .sort(
       (a, b) =>
         compareText(a.effective.localDate, b.effective.localDate) ||
-        compareText(a.effective.localEnd, b.effective.localEnd),
+        compareText(b.effective.localEnd, a.effective.localEnd),
     );
+  /** The last day taken in each lane. */
+  const ends: string[] = [];
+  return list.map((transaction) => {
+    const { localDate, localEnd } = transaction.effective;
+    let lane = ends.findIndex((end) => compareText(end, localDate) < 0);
+    if (lane < 0) lane = ends.length;
+    ends[lane] = localEnd;
+    return { transaction, first: localDate, last: localEnd, lane };
+  });
 }
 
-/** How many transactions of one day each local date has over the whole ledger. */
+/**
+ * How many transactions of one day each local date has over the whole ledger; those drawn as bars,
+ * events among them, are not counted.
+ */
 export const dailyCounts = perLedger((ledger: Hueke): ReadonlyMap<string, number> => {
   const counts = new Map<string, number>();
   for (const t of ledger.transactions) {
-    if (spansDays(t)) continue;
+    if (onBar(t)) continue;
     const day = t.effective.localDate;
     counts.set(day, (counts.get(day) ?? 0) + 1);
   }
