@@ -360,3 +360,39 @@ commodity JPY
     ]);
   });
 });
+
+describe("queryFeed with events", () => {
+  const hueke = ledger(`${DECLARATIONS}
+2026-10-10..2026-10-13 %trip "Trip" @NAT #travel
+
+2026-10-10 * "Bus" #travel
+    Expenses:Transport     100 NTD
+    Assets:Cash           -100 NTD
+
+2026-10-11 "Camp" ^travel
+
+2026-10-12 "Concert"
+`);
+  const listed = (f: typeof NO_FILTERS): string[] =>
+    queryFeed(hueke, f).map((x) =>
+      x.kind === "transaction"
+        ? (x.transaction.description ?? "")
+        : `${x.row.transaction.description ?? ""}/${x.row.posting.account}`,
+    );
+
+  it("lists an event that carries the tag or has it as its primary tag, first on its day", () => {
+    expect(listed({ ...NO_FILTERS, tag: "tag:travel" })).toEqual(["Trip", "Bus", "Camp"]);
+  });
+
+  it("lists an event that names the entity, or falls in the time", () => {
+    expect(listed({ ...NO_FILTERS, who: "NAT" })).toEqual(["Trip"]);
+    expect(listed({ ...NO_FILTERS, period: "2026-10-12" })).toEqual(["Concert"]);
+  });
+
+  it("leaves events out under accounts, commodities or breakdown names", () => {
+    expect(listed({ ...NO_FILTERS, tag: "tag:travel", accounts: "Expenses" })).toEqual([
+      "Bus/Expenses:Transport",
+    ]);
+    expect(listed({ ...NO_FILTERS, tag: "tag:travel", commodity: "NTD" })).toEqual(["Bus"]);
+  });
+});

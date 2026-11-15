@@ -5,7 +5,7 @@ import { DEFAULT_LEDGER_SETTINGS } from "../../srcs/ui/settings";
 import { LedgerStore, type LedgerEntry } from "../../srcs/ledger/store";
 import { CatalogView, searchEntries, type Entry } from "../../srcs/ui/views/catalog";
 import { LedgerPage, pageState } from "../../srcs/ui/views/page";
-import { accountLink, entityLink } from "../../srcs/ui/host";
+import { accountLink, commodityLink, entityLink } from "../../srcs/ui/host";
 import { NO_FILTERS } from "../../srcs/ledger/filters";
 import { DECLARATIONS, memory } from "../helpers";
 
@@ -22,6 +22,7 @@ function hostOf(store: LedgerStore): Host {
     pageRoot: () => undefined,
     reveal: () => undefined,
     openPage: () => undefined,
+    openPopup: () => undefined,
     openCatalog: () => undefined,
     openSettings: () => undefined,
     showMenu: () => undefined,
@@ -386,6 +387,16 @@ describe("LedgerPage links", () => {
     expect(page.getState()).toMatchObject({
       tab: "query",
       query: { filters: { ...NO_FILTERS, who: "NAT" }, shown: 0 },
+    });
+  });
+
+  it("opens the query with a commodity as its one condition", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState(pageState("a.hueke", entityLink("NAT")));
+    page.setState(pageState("a.hueke", commodityLink("TWSE:0050")));
+    expect(page.getState()).toMatchObject({
+      tab: "query",
+      query: { filters: { ...NO_FILTERS, commodity: "TWSE:0050" }, shown: 0 },
     });
   });
 

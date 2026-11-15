@@ -3,6 +3,7 @@
 
 import type { TextPatch } from "@hueke/hueke";
 import { NO_FILTERS, type Filters } from "../ledger/filters";
+import type { LinkedSubject } from "../ledger/linked";
 import type { Place } from "../ledger/place";
 import type { LedgerSettings } from "./settings";
 import type { LedgerStore } from "../ledger/store";
@@ -23,10 +24,37 @@ export type PageLink =
   | { readonly tab: PageTabName }
   /** The account tab in a mode, as that mode was left. */
   | { readonly tab: "account"; readonly mode: AccountMode }
-  /** The account tab on one account, with these conditions, in the postings mode. */
-  | { readonly tab: "account"; readonly account: string; readonly filters: Filters }
+  /**
+   * The account tab on one account, with these conditions, in the postings mode; with `focus`,
+   * scrolled to that record on its timeline.
+   */
+  | {
+      readonly tab: "account";
+      readonly account: string;
+      readonly filters: Filters;
+      readonly focus?: TimelineFocus;
+    }
   /** The query tab with these conditions. */
   | { readonly tab: "query"; readonly filters: Filters };
+
+/**
+ * A record on the account tab's timeline to scroll to: a Balance assertion, by its place in the
+ * ledger's Balances, or a posting, by its ID.
+ */
+export type TimelineFocus = { readonly balance: number } | { readonly posting: string };
+
+/**
+ * What a dialog over the ledger page shows: one transaction, one Balance assertion with no
+ * transaction, by its place in the ledger's Balances, the records linked to a subject, the
+ * ledger's settings, one commodity, or one account.
+ */
+export type PopupLink =
+  | { readonly kind: "transaction"; readonly id: string }
+  | { readonly kind: "balance"; readonly index: number }
+  | { readonly kind: "linked"; readonly subject: LinkedSubject }
+  | { readonly kind: "options" }
+  | { readonly kind: "commodity"; readonly id: string }
+  | { readonly kind: "account"; readonly id: string };
 
 /**
  * The account tab on one account, with the other conditions given; none without them. What the
@@ -36,14 +64,38 @@ export function accountLink(account: string, filters: Filters = NO_FILTERS): Pag
   return { tab: "account", account, filters };
 }
 
+/**
+ * The account tab on one account, with the other conditions given, scrolled to the Balance
+ * assertion `balance`, by its place in the ledger's Balances.
+ */
+export function balanceLink(account: string, filters: Filters, balance: number): PageLink {
+  return { tab: "account", account, filters, focus: { balance } };
+}
+
+/**
+ * The account tab on one account, with the other conditions given, scrolled to the posting
+ * `posting`, by its ID.
+ */
+export function postingLink(account: string, filters: Filters, posting: string): PageLink {
+  return { tab: "account", account, filters, focus: { posting } };
+}
+
 /** The query tab on what names one entity. */
 export function entityLink(entity: string): PageLink {
   return { tab: "query", filters: { ...NO_FILTERS, who: entity } };
 }
 
-/** The query tab on what carries one tag, written in full, `<scope>:<anchor>`. */
-export function tagLink(tag: string): PageLink {
-  return { tab: "query", filters: { ...NO_FILTERS, tag } };
+/**
+ * The query tab on what carries one tag, written in full, `<scope>:<anchor>`, with the other
+ * conditions given; none without them.
+ */
+export function tagLink(tag: string, filters: Filters = NO_FILTERS): PageLink {
+  return { tab: "query", filters: { ...filters, tag } };
+}
+
+/** The query tab with one commodity as its one condition. */
+export function commodityLink(commodity: string): PageLink {
+  return { tab: "query", filters: { ...NO_FILTERS, commodity } };
 }
 
 /** The query tab on the breakdown lines with one name. */
@@ -64,6 +116,11 @@ export interface Host {
   reveal(place: Place): void;
   /** Opens the ledger page of a ledger at a tab, as a step of its history. */
   openPage(root: string, link: PageLink): void;
+  /**
+   * Opens a dialog over the ledger page of a ledger, opening the page first when it does not show
+   * that ledger; not a step of its history.
+   */
+  openPopup(root: string, link: PopupLink): void;
   /** Shows the catalog, such as in a sidebar or, on a phone, its drawer. */
   openCatalog(): void;
   /** Opens the platform's settings of Hueke. */
@@ -95,8 +152,11 @@ export interface Host {
 /** What a dialog shows: a title, and a body the views draw. */
 export interface Dialog {
   readonly title: string;
-  /** Draws the body, given the element the platform made for it. */
-  draw(el: HTMLElement): void;
+  /**
+   * Draws the body, given the element the platform made for it, and the element of the title,
+   * which holds `title` and where the views may add to it.
+   */
+  draw(el: HTMLElement, title: HTMLElement): void;
   /** Called once it is closed, by the user or by the function `openDialog` returned. */
   onClose(): void;
 }

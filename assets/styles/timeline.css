@@ -289,6 +289,11 @@
   white-space: nowrap;
 }
 
+/* A line's account opens it on the account's timeline. */
+.hueke-card-account-link:hover {
+  text-decoration: underline;
+}
+
 /* Link marks keep a chip's own size, as they have after an account. */
 .hueke-card-when .hueke-chip:not(.hueke-link-mark) {
   padding: 0 var(--size-4-1);
@@ -404,7 +409,7 @@
   font-family: var(--font-monospace);
 }
 
-/* A card's primary tag, among the tags a query is on: in the colors of Obsidian's own tags. */
+/* A primary tag, on a card or among a transaction's tags: in the colors of Obsidian's own tags. */
 .hueke-chip.hueke-primary-tag {
   color: var(--tag-color);
   background: var(--tag-background);
@@ -417,6 +422,12 @@
   background: color-mix(in srgb, var(--hueke-balance) 10%, transparent);
 }
 
+.hueke-kind-event {
+  color: var(--hueke-event);
+  border-color: color-mix(in srgb, var(--hueke-event) 50%, transparent);
+  background: color-mix(in srgb, var(--hueke-event) 10%, transparent);
+}
+
 .hueke-kind-balance.is-failed {
   color: var(--hueke-error);
   border-color: color-mix(in srgb, var(--hueke-error) 50%, transparent);
@@ -427,18 +438,20 @@
   border-color: var(--hueke-error);
 }
 
-/* The days a transaction over several days covers, as a day's marker. */
-.hueke-timeline-span .hueke-timeline-date {
-  font-variant-numeric: tabular-nums;
+/* A day's note on its marker that it is before or after an event's days. */
+.hueke-timeline-note {
+  margin-left: var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+  color: var(--hueke-outside-event);
 }
 
-/* The calendar day's transactions without a time of day, and its Balances: cards above the
-   timeline, off its line. */
-.hueke-untimed {
+/* The calendar day's "All day" part: what covers the day as a bar, the transactions without a
+   time of day, and its Balances, as cards above the timeline, off its line. */
+.hueke-all-day {
   margin: var(--size-4-2) 0;
 }
 
-.hueke-untimed .hueke-timeline-item::before {
+.hueke-all-day .hueke-timeline-item::before {
   display: none;
 }
 
@@ -525,4 +538,42 @@
 .hueke-chip.hueke-obligation-state.hueke-link:hover,
 .hueke-chip.hueke-link-mark.hueke-link:hover {
   background: var(--background-modifier-hover);
+}
+
+/*
+ * On an obligation, the account and its state open the same linked records: hovering one shows
+ * both hovered, on a card's line, a posting card's account chip, and a posting in the details.
+ */
+.hueke-card-account.is-joined:has(.hueke-link:hover) .hueke-card-account-link {
+  color: var(--text-accent);
+  text-decoration: underline;
+}
+
+.hueke-card-account.is-joined:has(.hueke-link:hover) .hueke-obligation-state,
+.hueke-card.is-joined:has(.hueke-account-chip.hueke-link:hover) .hueke-obligation-state.hueke-link,
+.hueke-card-title.hueke-link:hover .hueke-obligation-state {
+  background: var(--background-modifier-hover);
+}
+
+.hueke-card.is-joined:has(.hueke-obligation-state.hueke-link:hover) .hueke-account-chip.hueke-link {
+  color: var(--text-accent);
+}
+
+/* A card a link pointed at, such as a Balance opened from the calendar: ringed for a moment. */
+.hueke-timeline-item .hueke-card {
+  transition: box-shadow 0.4s ease;
+}
+
+.hueke-timeline-item.is-pointed .hueke-card {
+  box-shadow: 0 0 0 2px var(--interactive-accent);
+}
+
+/* Metadata values an account's `view_meta` names, on one faint line under the title. */
+.hueke-card-fields {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-top: var(--size-2-1);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
 }

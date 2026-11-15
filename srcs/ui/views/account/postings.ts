@@ -14,8 +14,9 @@ import {
   type Transaction,
 } from "@hueke/hueke";
 import { t } from "../../../i18n";
+import { accountViewMeta } from "../../../ledger/account";
 import { sumByCommodity } from "../../../ledger/amounts";
-import { assertions, balanceTime, type Assertion } from "../../../ledger/assertions";
+import { assertions, balanceIndex, balanceTime, type Assertion } from "../../../ledger/assertions";
 import { percentileRank, rankSize, today } from "../../../ledger/calendar";
 import { filtered, inCommodities, list, type Filters } from "../../../ledger/filters";
 import { keyOfTag } from "../../../ledger/tags";
@@ -24,17 +25,28 @@ import { flatPostings, runningBalances } from "../../../ledger/register";
 import { postingRows, type PostingRow } from "../../../ledger/rows";
 import { atEndOfDay, byDate, newestFirst } from "../../../ledger/timeline";
 import { dailySums, mostUsedCommodity } from "../../../ledger/trend";
-import { accountLink } from "../../host";
+import { accountLink, type TimelineFocus } from "../../host";
 import type { Order, PageContext } from "../page";
 import { heatmap, type HeatDay } from "../chart";
 import { tabStrip } from "../controls";
 import { accountOpener, assertionCard, postingCard } from "../feed";
-import { dayMarker, dayOnTimeline, lazyDays, timeline, type LazyDays } from "../timeline";
+import {
+  cardOnTimeline,
+  dayMarker,
+  dayOnTimeline,
+  lazyDays,
+  timeline,
+  type LazyDays,
+} from "../timeline";
 import { createDiv, createEl } from "../../dom";
 
 /** One account with the account tab's conditions, and how its timeline is drawn. */
 export interface AccountView {
   readonly account: string;
+  /** The record to scroll to: a Balance assertion or a posting. */
+  readonly focus?: TimelineFocus;
+  /** Called once the view tried to scroll to `focus`, whether it was there or not. */
+  readonly onFocused?: () => void;
   readonly filters: Filters;
   readonly order: Order;
   readonly lazy: LazyDays;
@@ -60,6 +72,8 @@ export function accountPostings(c: PageContext, el: HTMLElement, v: AccountView)
     flatPostings(ledger, filtered(ledger, f, [account]), true, axis).filter(inCommodity);
   const postings = postingsUnder(filters);
   const shownAssertions = accountAssertions(c, account, filters, axis);
+  // The metadata the account's own `view_meta` names, on every posting card.
+  const metaKeys = accountViewMeta(ledger, account);
   if (postings.length === 0 && shownAssertions.length === 0) {
     createDiv(el, { cls: "hueke-empty", text: t("empty.postings") });
     return;
@@ -99,10 +113,7 @@ export function accountPostings(c: PageContext, el: HTMLElement, v: AccountView)
       dayMarker(line, day.date);
       for (const item of day.items) {
         if ("balance" in item) {
-          const { balance: b, padding } = item;
-          const own = padding?.postings.find((p) => p.account === b.account);
-          const balance = own && running.get(own);
-          assertionCard(c, line, item, { filters, ...(balance && { running: balance }) });
+          assertionCard(c, line, item, { filters });
           continue;
         }
         const r = item;
@@ -112,6 +123,7 @@ export function accountPostings(c: PageContext, el: HTMLElement, v: AccountView)
         const balance = running.get(r.posting);
         postingCard(c, line, r, {
           marked: tags,
+          metaKeys,
           // A posting on a sub-account names it, as a chip that moves into it.
           ...(sub !== "" && {
             account: {
@@ -142,6 +154,31 @@ export function accountPostings(c: PageContext, el: HTMLElement, v: AccountView)
     dayOnTimeline(line, date);
   });
   if (!heatSlot.hasChildNodes()) heatSlot.remove();
+  if (v.focus !== undefined) {
+    const { focus } = v;
+    // A posting a pad generated is on its Balance's card.
+    const isTarget = (x: PostingRow | Assertion): boolean =>
+      "balance" in focus
+        ? "balance" in x && x.balance === ledger.balances[focus.balance]
+        : "balance" in x
+          ? x.padding?.postings.some((p) => p.id === focus.posting) === true
+          : x.posting.id === focus.posting;
+    // Drawing the days up to its day first, if they are not yet.
+    const index = days.findIndex((d) => d.items.some(isTarget));
+    if (index !== -1) reveal(index);
+    const item = days[index]?.items.find(isTarget);
+    const selector =
+      item === undefined
+        ? undefined
+        : "balance" in item
+          ? `[data-balance="${String(balanceIndex(ledger).get(item.balance) ?? -1)}"]`
+          : `[data-posting="${CSS.escape(item.posting.id)}"]`;
+    if (selector === undefined) v.onFocused?.();
+    else
+      cardOnTimeline(line, selector, () => {
+        v.onFocused?.();
+      });
+  }
 }
 
 /**

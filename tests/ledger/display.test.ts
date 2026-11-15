@@ -66,3 +66,48 @@ describe("presenter", () => {
     expect(p.hidden).toBe(true);
   });
 });
+
+describe("presenter with commodity formats", () => {
+  const formats = ledger(`${DECLARATIONS}
+commodity TWSE
+    precision 0
+    format {amount} shares ({leaf})
+commodity GOLD
+    display-name Gold
+    precision 2
+    format {name} {amount}
+
+2026-10-12 * "Opening"
+    Assets:Broker      1000 TWSE:0050
+    Equity:Opening    -1000 TWSE:0050
+`);
+
+  it("writes an amount with its commodity through the commodity's format", () => {
+    const p = presenter(formats, {
+      flipIncomeExpense: true,
+      negative: "minus",
+      hideAmounts: false,
+    });
+    // Inherited from TWSE; `{leaf}` is the shown commodity's.
+    expect(p.amount({ value: "1000", commodity: "TWSE:0050" })).toBe("1,000 shares (0050)");
+    expect(p.amount({ value: "-2.5", commodity: "GOLD" })).toBe("Gold -2.50");
+    expect(p.amount({ value: "120", commodity: "NTD" })).toBe("120 NTD");
+    // The value alone has no format.
+    expect(p.value({ value: "-2.5", commodity: "GOLD" })).toBe("-2.50");
+  });
+
+  it("puts the value as shown into the format: in parentheses, or hidden", () => {
+    const brackets = presenter(formats, {
+      flipIncomeExpense: true,
+      negative: "parentheses",
+      hideAmounts: false,
+    });
+    expect(brackets.amount({ value: "-2.5", commodity: "GOLD" })).toBe("Gold (2.50)");
+    const hidden = presenter(formats, {
+      flipIncomeExpense: true,
+      negative: "minus",
+      hideAmounts: true,
+    });
+    expect(hidden.amount({ value: "-2.5", commodity: "GOLD" })).toBe("Gold ****");
+  });
+});

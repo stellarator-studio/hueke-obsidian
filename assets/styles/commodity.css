@@ -1,0 +1,23 @@
+/* The commodity and account dialogs: the display name under the title, then the settings as
+   facts. */
+
+.hueke-commodity-name,
+.hueke-account-name {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin-bottom: var(--size-4-2);
+}
+
+/* A mark after a value, such as an inferred precision, and the example under a format. */
+.hueke-commodity-note {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+span.hueke-commodity-note {
+  margin-left: var(--size-4-2);
+}
+
+.hueke-commodity-format {
+  font-family: var(--font-monospace);
+}

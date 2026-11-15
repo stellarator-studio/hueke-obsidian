@@ -1,20 +1,27 @@
 // The catalog: what a ledger has, by kind (accounts, entities, tags, commodities, metadata keys,
-// breakdown names), nested where the kind is nested. A header fixed above the list, like that of
-// Obsidian's own sidebar views, has icons as tabs, one kind listed at a time and accounts at
-// first, and a search button that shows a search box; a search keeps the entries that match, with
-// everything under them and the entries above them, all open. Meant for a sidebar. A click on an
-// account opens it in the ledger page's account tab; a click on another entry opens the query tab
-// with it as the one condition: the catalog is where the ledger's things are found, and the
-// condition panel narrows them.
+// breakdown names, files), nested where the kind is nested. A header fixed above the list, like
+// that of Obsidian's own sidebar views, has icons as tabs, one kind listed at a time and accounts
+// at first, and a search button that shows a search box; a search keeps the entries that match,
+// with everything under them and the entries above them, all open. Meant for a sidebar. A click
+// on an account opens it in the ledger page's account tab; a click on a file opens it in the
+// editor; a click on a commodity opens its dialog over the ledger page; a click on another entry
+// opens the query tab with it as the one condition: the catalog is where the ledger's things are
+// found, and the condition panel narrows them.
 // The catalog has no choice of ledger: it shows the ledger the ledger page shows, so the two stay
 // on the same ledger, and the active file's when no page is open.
 
 import { t } from "../../i18n";
 import { accountLink, breakdownLink, entityLink, tagLink } from "../host";
 import { breakdownNames } from "../../ledger/breakdowns";
-import { accountsWithoutObligations, catalog, type AccountNode } from "../../ledger/catalog";
-import { NO_FILTERS } from "../../ledger/filters";
+import {
+  accountsWithoutObligations,
+  catalog,
+  type AccountNode,
+  type CommodityNode,
+} from "../../ledger/catalog";
+import { fileTree, type FileNode } from "../../ledger/files";
 import { compareText } from "../../ledger/order";
+import { placeText } from "../../ledger/place";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { icon } from "../icons";
 import { twisty } from "./tree";
@@ -33,6 +40,7 @@ const KINDS = [
   { kind: "commodities", icon: "coins" },
   { kind: "metadata", icon: "braces" },
   { kind: "breakdowns", icon: "shopping-basket" },
+  { kind: "files", icon: "files" },
 ] as const;
 type Kind = (typeof KINDS)[number]["kind"];
 
@@ -168,6 +176,50 @@ export class CatalogView extends LedgerPanel {
       },
       children: n.children.map(account),
     });
+    // A commodity by the last segment of its code, or by its display name with that segment
+    // beside it; a code that is only above other commodities opens nothing.
+    const commodity = (n: CommodityNode): Entry => {
+      const name = n.commodity?.displayName;
+      return {
+        key: `commodity:${n.id}`,
+        label: name ?? n.name,
+        title: name === undefined ? n.id : `${n.id} · ${name}`,
+        ...(name !== undefined && { aside: n.name }),
+        ...(n.commodity?.item === true && { note: t("catalog.item") }),
+        ...(n.commodity && {
+          onOpen: () => {
+            this.host.openPopup(root, { kind: "commodity", id: n.id });
+          },
+        }),
+        children: n.children.map(commodity),
+      };
+    };
+    // A file by its name, with its path as the title; one that was not loaded opens the
+    // `include` line that names it.
+    const file = (n: FileNode): Entry => {
+      const label = n.path.split("/").pop() ?? n.path;
+      if (n.missing)
+        return {
+          key: `file-missing:${placeText(n.place)}`,
+          label,
+          title: n.path,
+          note: t("catalog.file.missing"),
+          onOpen: () => {
+            this.host.reveal(n.place);
+          },
+        };
+      return {
+        key: `file:${n.path}`,
+        label,
+        title: n.path,
+        ...(n.path === ledger.root && { note: t("catalog.file.root") }),
+        aside: `(${String(n.transactions)})`,
+        onOpen: () => {
+          this.host.reveal({ source: n.path });
+        },
+        children: n.children.map(file),
+      };
+    };
     const lists: Readonly<Record<Kind, () => Entry[]>> = {
       // An obligation account without its obligations, whose own names are never shown.
       accounts: () => accountsWithoutObligations(ledger).map(account),
@@ -216,18 +268,8 @@ export class CatalogView extends LedgerPanel {
             this.host.openPage(root, breakdownLink(x.name));
           },
         })),
-      commodities: () =>
-        c.commodities.map((x) => ({
-          key: `commodity:${x.id}`,
-          label: x.id,
-          ...(x.item && { note: t("catalog.item") }),
-          onOpen: () => {
-            this.host.openPage(root, {
-              tab: "query",
-              filters: { ...NO_FILTERS, commodity: x.id },
-            });
-          },
-        })),
+      commodities: () => c.commodityTree.map(commodity),
+      files: () => fileTree(ledger).map(file),
     };
     const all = lists[this.#kind]();
     if (all.length === 0) {

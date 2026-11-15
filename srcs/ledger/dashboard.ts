@@ -1,10 +1,12 @@
 // The data of a ledger's overviews: the accounts that are not obligations; every account's balance
 // under a tab's conditions; every account's change in one period on the accounting axis; the
-// cash flow of the asset accounts in a period; income and expense by category in one period; and
-// income and expense totals by period on the accounting axis.
+// cash flow of the asset accounts in a period; income and expense by category in one period, or
+// among the members of a primary tag; and income and expense totals by period on the accounting
+// axis.
 
 import {
   balance,
+  compareValues,
   periodLabel,
   query,
   type AccountTreeRow,
@@ -13,13 +15,15 @@ import {
   type Bucket,
   type Hueke,
   type Id,
+  type Query,
 } from "@hueke/hueke";
 import { sumByCommodity } from "./amounts";
 import { addDays, monthKey, monthOf, shiftMonth } from "./calendar";
 import { perLedger, perLedgerKey } from "./memo";
 import { isBelow, obligationAccounts } from "./navigation";
 import { filtered, type Filters } from "./filters";
-import { compareText, mostFrequent } from "./order";
+import { byFrequency, compareText, mostFrequent } from "./order";
+import { tagTarget } from "./tags";
 import { accountType, buildTree, firstRows, withoutObligations } from "./tree";
 
 /**
@@ -279,9 +283,47 @@ export function flowRoots(ledger: Hueke): { readonly income?: Id; readonly expen
 
 /** One category's share of income or expense: a top-level account under a root of the type. */
 export interface Share {
+  /** The category's account; "" for a primary tag's share. */
   readonly account: Id;
   readonly name: string;
   readonly amount: Amount; // as in the ledger: negative when earned
+  /** A primary tag's share: the tag's anchor, `trip` for `^trip`. */
+  readonly primaryTag?: string;
+}
+
+/** The query of one side's postings in one period on the accounting axis; none without accounts. */
+function sideQuery(
+  ledger: Hueke,
+  bucket: Bucket,
+  period: string,
+  type: "income" | "expense",
+): Query | undefined {
+  const accounts = plainAccounts(ledger, [type]);
+  if (accounts.length === 0) return undefined;
+  return query(ledger)
+    .axis("accounting")
+    .accounts(...accounts)
+    .within(periodTime(bucket, period));
+}
+
+/**
+ * The categories of what `q` matches, in one commodity: each top-level account under a root, and
+ * the root itself where it has postings of its own, from Core's `balance`.
+ */
+function categoriesOf(ledger: Hueke, q: Query, commodity: string): Share[] {
+  const tree = buildTree(balance(ledger, q));
+  const of = (amounts: readonly Amount[]): Amount | undefined =>
+    amounts.find((a) => a.commodity === commodity);
+  const out: Share[] = [];
+  for (const root of tree) {
+    const own = of(root.own);
+    if (own) out.push({ account: root.account, name: root.name, amount: own });
+    for (const child of root.children) {
+      const amount = of(child.total);
+      if (amount) out.push({ account: child.account, name: child.name, amount });
+    }
+  }
+  return out;
 }
 
 /**
@@ -297,30 +339,115 @@ export function categoryShares(
   type: "income" | "expense",
   commodity: string,
 ): Share[] {
-  const accounts = plainAccounts(ledger, [type]);
-  if (accounts.length === 0) return [];
-  const tree = buildTree(
-    balance(
-      ledger,
-      query(ledger)
-        .axis("accounting")
-        .accounts(...accounts)
-        .within(periodTime(bucket, period)),
-    ),
-  );
-  const of = (amounts: readonly Amount[]): Amount | undefined =>
-    amounts.find((a) => a.commodity === commodity);
-  const out: Share[] = [];
-  for (const root of tree) {
-    const own = of(root.own);
-    if (own) out.push({ account: root.account, name: root.name, amount: own });
-    for (const child of root.children) {
-      const amount = of(child.total);
-      if (amount) out.push({ account: child.account, name: child.name, amount });
-    }
-  }
-  return out;
+  const q = sideQuery(ledger, bucket, period, type);
+  return q ? categoriesOf(ledger, q, commodity) : [];
 }
+
+/**
+ * The shares of `categoryShares` with the transactions that have a primary tag taken out first:
+ * one share per primary tag (Core's `groupBy("primaryTag")`), named by the description of the
+ * record that defines its anchor, else `^anchor`; then the categories of the rest, from Core's
+ * `balance` on the postings of the transactions without one (kept by ID, as Core has no clause
+ * for "no primary tag"). The shares add up to the same total; a share that comes to zero, such as
+ * a category all of whose postings went to primary tags, is left out.
+ */
+export function primaryShares(
+  ledger: Hueke,
+  bucket: Bucket,
+  period: string,
+  type: "income" | "expense",
+  commodity: string,
+): Share[] {
+  const q = sideQuery(ledger, bucket, period, type);
+  if (!q) return [];
+  const tagged: Share[] = [];
+  for (const g of q.groupBy("primaryTag").sum()) {
+    const tag = g.key.primaryTag;
+    const amount = g.value.find((a) => a.commodity === commodity);
+    if (typeof tag === "string" && amount)
+      tagged.push({
+        account: "",
+        name: tagName(ledger).get(tag) ?? `^${tag}`,
+        amount,
+        primaryTag: tag,
+      });
+  }
+  const untagged = [...q]
+    .filter((tx) => tx.primaryTag === undefined)
+    .flatMap((tx) => tx.postings.map((p) => p.id));
+  const rest = untagged.length > 0 ? categoriesOf(ledger, q.ids(...untagged), commodity) : [];
+  return [...tagged, ...rest].filter((x) => compareValues(x.amount.value, "0") !== 0);
+}
+
+/**
+ * The queries of each side's postings in the transactions whose primary tag is `anchor`, such as
+ * `trip` for `^trip`, all their postings; a side with no accounts of its type is left out. What
+ * carries `#trip` otherwise is not counted: the primary tag is what a project's totals go by.
+ */
+const primarySideQueries = perLedgerKey(
+  (ledger: Hueke, anchor: string): { readonly income?: Query; readonly expense?: Query } => {
+    const side = (type: "income" | "expense"): Query | undefined => {
+      const accounts = plainAccounts(ledger, [type]);
+      return accounts.length === 0
+        ? undefined
+        : query(ledger)
+            .accounts(...accounts)
+            .primaryTag(anchor);
+    };
+    const income = side("income");
+    const expense = side("expense");
+    return { ...(income && { income }), ...(expense && { expense }) };
+  },
+);
+
+/**
+ * The categories of income or expense in the transactions whose primary tag is `anchor`,
+ * whenever they happened, in one commodity, as `categoryShares` has them for a period. Obligation
+ * accounts are left out.
+ */
+export function primaryTagShares(
+  ledger: Hueke,
+  anchor: string,
+  type: "income" | "expense",
+  commodity: string,
+): Share[] {
+  const q = primarySideQueries(ledger, anchor)[type];
+  return q ? categoriesOf(ledger, q, commodity) : [];
+}
+
+/**
+ * The commodities of the income and expense postings in the transactions whose primary tag is
+ * `anchor`, the most used first, only those in `chosen` when some are; none when they have no
+ * such postings.
+ */
+export function primaryTagCommodities(
+  ledger: Hueke,
+  anchor: string,
+  chosen: readonly string[],
+): string[] {
+  const postings = (["income", "expense"] as const).flatMap(
+    (type) => primarySideQueries(ledger, anchor)[type]?.postings() ?? [],
+  );
+  return byFrequency(
+    postings
+      .map((p) => p.amount.commodity)
+      .filter((x) => chosen.length === 0 || chosen.includes(x)),
+  );
+}
+
+/** Each primary tag's name: the description of the record that defines its anchor, when it has one. */
+const tagName = perLedger((ledger: Hueke): ReadonlyMap<string, string> => {
+  const byId = new Map(ledger.transactions.map((tx) => [tx.id, tx]));
+  const names = new Map<string, string>();
+  for (const tx of ledger.transactions) {
+    const tag = tx.primaryTag;
+    if (tag === undefined || names.has(tag)) continue;
+    const target = tagTarget(ledger, `tag:${tag}`);
+    const description = target === undefined ? undefined : byId.get(target)?.description;
+    if (description !== undefined && description !== "") names.set(tag, description);
+  }
+  return names;
+});
 
 /** Amounts added by commodity, in commodity order. */
 function sum(amounts: readonly Amount[]): Amount[] {

@@ -1,8 +1,9 @@
 // Small form controls and table cells the views share.
 
-import type { Amount } from "@hueke/hueke";
+import type { Amount, Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
 import type { Presenter } from "../../ledger/display";
+import { commodityTitle } from "../../ledger/format";
 import { placeText, type Place } from "../../ledger/place";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import type { Host } from "../host";
@@ -199,4 +200,39 @@ export function table(
     createEl(head, "th", { text: h, cls: figures.includes(i) ? "hueke-figure-head" : "" });
   });
   return createEl(t, "tbody");
+}
+
+/**
+ * The commodity a chart is drawn in, as a menu button over it that switches to another of
+ * `choices`; none when there is only one. The button shows the code; the menu, each code with its
+ * display name.
+ */
+export function commodityMenu(
+  host: Host,
+  ledger: Hueke,
+  el: HTMLElement,
+  choices: readonly string[],
+  current: string | undefined,
+  onSwitch: (commodity: string) => void,
+): void {
+  if (choices.length < 2 || current === undefined) return;
+  const button = createEl(createDiv(el, { cls: "hueke-chart-commodity" }), "button", {
+    cls: "hueke-menu-button",
+    text: current,
+    attr: { "aria-label": t("page.commodity"), "aria-haspopup": "menu" },
+  });
+  icon(createSpan(button, { cls: "hueke-menu-chevron" }), "chevron-down");
+  button.addEventListener("click", () => {
+    host.showMenu(
+      choices.map((x) => ({
+        title: commodityTitle(ledger, x),
+        icon: "coins",
+        checked: x === current,
+        onClick: () => {
+          onSwitch(x);
+        },
+      })),
+      button,
+    );
+  });
 }

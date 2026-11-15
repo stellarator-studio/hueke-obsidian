@@ -6,6 +6,7 @@ import {
   axisTicks,
   BALANCE_SHEET,
   categoryShares,
+  primaryShares,
   cashFlow,
   flowRoots,
   incomeExpense,
@@ -14,6 +15,8 @@ import {
   periodsBetween,
   periodTime,
   plainAccounts,
+  primaryTagCommodities,
+  primaryTagShares,
   rootTotals,
   shiftDate,
 } from "../../srcs/ledger/dashboard";
@@ -358,5 +361,134 @@ ${DECLARATIONS}
       ["IncomeExpenses:Food", "-100"],
       ["IncomeExpenses:Salary", "-1000"],
     ]);
+  });
+});
+
+describe("primaryShares", () => {
+  const trip = (merged: boolean) =>
+    ledger(`${DECLARATIONS}${merged ? "option income-expense on Flow\n" : ""}
+2026-10-01..2026-10-03 %trip "Trip to Kyoto"
+
+2026-10-01 * "Hotel" ^trip
+    Expenses:Lodging        3000 NTD
+    Expenses:Fees             30 NTD
+    Assets:Cash            -3030 NTD
+
+2026-10-02 * "Lunch" ^trip
+    Expenses:Food:Lunch      200 NTD
+    Assets:Cash             -200 NTD
+
+2026-10-05 * "Dinner"
+    Expenses:Food:Dinner     300 NTD
+    Assets:Cash             -300 NTD
+
+2026-10-06 * "Concert" ^show
+    Expenses:Fun             500 NTD
+    Assets:Cash             -500 NTD
+`);
+  const shares = (of: ReturnType<typeof trip>): unknown[] =>
+    primaryShares(of, "month", "2026-10", "expense", "NTD").map((s) => [
+      s.primaryTag ?? s.account,
+      s.name,
+      s.amount.value,
+    ]);
+
+  it("gives each primary tag a share first, named by its anchor's record, then the categories of the rest", () => {
+    expect(shares(trip(false))).toEqual([
+      ["show", "^show", "500"],
+      ["trip", "Trip to Kyoto", "3230"],
+      ["Expenses:Food", "Food", "300"],
+    ]);
+  });
+
+  it("keeps the categories of two roots of one type apart, and a root's own postings", () => {
+    const two = ledger(`${DECLARATIONS}
+account-root Spending expense
+
+2026-10-01 * "Groceries"
+    Expenses:Food           100 NTD
+    Spending:Food            40 NTD
+    Spending                  7 NTD
+    Assets:Cash            -147 NTD
+`);
+    expect(
+      primaryShares(two, "month", "2026-10", "expense", "NTD").map((x) => [
+        x.account,
+        x.amount.value,
+      ]),
+    ).toEqual(
+      categoryShares(two, "month", "2026-10", "expense", "NTD").map((x) => [
+        x.account,
+        x.amount.value,
+      ]),
+    );
+  });
+
+  it("finds the categories under a merged income and expense root", () => {
+    expect(shares(trip(true)).map((x) => (x as unknown[])[2])).toEqual(["500", "3230", "300"]);
+  });
+});
+
+describe("primaryTagShares", () => {
+  const hueke = ledger(`${DECLARATIONS}
+2026-10-01..2026-10-03 %trip "Trip to Kyoto"
+
+2025-12-20 * "Flight" ^trip
+    Expenses:Travel:Flight  9000 NTD
+    Assets:Cash            -9000 NTD
+
+2026-10-01 * "Hotel" ^trip
+    Expenses:Lodging        3000 NTD
+    Assets:Cash            -3000 NTD
+
+2026-10-02 * "Lunch"
+    Expenses:Food            200 NTD #trip
+    Expenses:Fun             100 NTD
+    Assets:Cash             -300 NTD
+
+2026-10-04 * "Hotel refund" ^trip
+    Assets:Cash              500 NTD
+    Income:Refund           -500 NTD
+
+2026-10-05 * "Snack" #trip
+    Expenses:Food            5 USD
+    Assets:Cash             -5 USD
+
+2026-10-05 * "Taxi" ^trip
+    Expenses:Transport     150 NTD #trip
+    Assets:Cash           -150 NTD
+
+2026-10-06 * "Bus" ^trip
+    Expenses:Transport       2 USD
+    Assets:Cash             -2 USD
+
+2026-10-06 * "Friend's ticket" ^trip
+    Assets:Receivable:ticket   800 NTD
+    Assets:Cash               -800 NTD
+
+2099-01-01 ! "Next trip deposit" ^trip
+    Expenses:Lodging        1000 NTD
+    Assets:Cash            -1000 NTD
+`);
+  const shares = (type: "income" | "expense", commodity: string): unknown[] =>
+    primaryTagShares(hueke, "trip", type, commodity).map((s) => [s.account, s.amount.value]);
+
+  it("adds up the transactions whose primary tag it is, whenever they happened", () => {
+    // Their whole transactions count, the flight booked the year before included, the tag on
+    // one of their postings once; what carries #trip otherwise does not, nor does a planned one.
+    expect(shares("expense", "NTD")).toEqual([
+      ["Expenses:Lodging", "3000"],
+      ["Expenses:Transport", "150"],
+      ["Expenses:Travel", "9000"],
+    ]);
+    expect(shares("income", "NTD")).toEqual([["Income:Refund", "-500"]]);
+    expect(shares("expense", "USD")).toEqual([["Expenses:Transport", "2"]]);
+  });
+
+  it("lists their commodities, the most used first, among those chosen", () => {
+    expect(primaryTagCommodities(hueke, "trip", [])).toEqual(["NTD", "USD"]);
+    expect(primaryTagCommodities(hueke, "trip", ["USD"])).toEqual(["USD"]);
+    expect(primaryTagCommodities(hueke, "trip", ["JPY"])).toEqual([]);
+    expect(primaryTagCommodities(hueke, "none", [])).toEqual([]);
   });
 });

@@ -16,13 +16,15 @@ import type { Diagnostic, Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
 import type { Presenter } from "../../ledger/display";
 import { activatable, clear, createDiv, createSpan, errorBox } from "../dom";
-import type { Host, MenuItem, PageLink, PageTabName, TitlePart } from "../host";
-import type { LinkedSubject } from "../../ledger/linked";
+import type { Host, MenuItem, PageLink, PageTabName, PopupLink, TitlePart } from "../host";
 import { ICON } from "../icon";
 import { LedgerPanel } from "../panel";
 import type { LedgerEntry } from "../../ledger/store";
+import { AccountInfo } from "./account/info";
 import { AccountTab } from "./account/tab";
+import { BalanceDetails } from "./balance";
 import { CalendarTab } from "./calendar";
+import { CommodityInfo } from "./commodity";
 import { conditionChips, conditionPanel } from "./conditions";
 import { DiagnosticsTab } from "./diagnostics";
 import { LinkedRecords } from "./linked";
@@ -101,18 +103,11 @@ export interface PageContext {
   navigate(change: () => void): void;
 }
 
-/**
- * What a dialog over the page shows: one transaction, the records linked to a subject, or the
- * ledger's settings.
- */
-export type PopupLink =
-  | { readonly kind: "transaction"; readonly id: string }
-  | { readonly kind: "linked"; readonly subject: LinkedSubject }
-  | { readonly kind: "options" };
-
 /** What a dialog draws: its title, and its body, drawn again when it redraws. */
 export interface PopupContent {
   title(): string;
+  /** Draws more of the title after `title()`, such as what the dialog is about; nothing without. */
+  heading?(context: PageContext, el: HTMLElement): void;
   render(context: PageContext, el: HTMLElement): void;
 }
 
@@ -589,10 +584,17 @@ export class LedgerPage extends LedgerPanel {
     const content: PopupContent =
       link.kind === "transaction"
         ? new TransactionDetails(link.id)
-        : link.kind === "linked"
-          ? new LinkedRecords(link.subject)
-          : new LedgerOptions();
+        : link.kind === "balance"
+          ? new BalanceDetails(link.index)
+          : link.kind === "linked"
+            ? new LinkedRecords(link.subject)
+            : link.kind === "commodity"
+              ? new CommodityInfo(link.id)
+              : link.kind === "account"
+                ? new AccountInfo(link.id)
+                : new LedgerOptions();
     let body: HTMLElement | undefined;
+    let heading: HTMLElement | undefined;
     let shown = entry;
     const context = (): PageContext =>
       this.#context(shown, {
@@ -609,6 +611,10 @@ export class LedgerPage extends LedgerPanel {
     const draw = (): void => {
       if (!body) return;
       clear(body);
+      if (heading) {
+        heading.textContent = content.title();
+        content.heading?.(context(), heading);
+      }
       try {
         content.render(context(), body);
       } catch (e) {
@@ -618,8 +624,9 @@ export class LedgerPage extends LedgerPanel {
     const dialog: OpenDialog = {
       close: this.host.openDialog({
         title: content.title(),
-        draw: (el) => {
+        draw: (el, title) => {
           body = el;
+          heading = title;
           draw();
         },
         onClose: () => {
@@ -637,6 +644,15 @@ export class LedgerPage extends LedgerPanel {
       },
     };
     this.#dialogs.push(dialog);
+  }
+
+  /**
+   * Opens a dialog over the page from outside it, such as from the catalog, on the ledger the page
+   * shows; nothing while that ledger is not loaded.
+   */
+  popup(link: PopupLink): void {
+    const entry = this.entry();
+    if (entry) this.#popup(entry, link);
   }
 
   /** Closes every dialog over the page, the newest first. */
@@ -676,6 +692,7 @@ function linkState(link: PageLink): Record<string, unknown> {
       filters: link.filters,
       mode: "postings",
       shown: 0,
+      ...(link.focus !== undefined && { focus: link.focus }),
     };
   else if ("mode" in link) state.account = { mode: link.mode };
   else if ("filters" in link) state.query = { filters: link.filters, shown: 0 };

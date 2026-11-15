@@ -47,11 +47,15 @@ export function lazyDays<T>(
   });
 }
 
-/** The marker of one day, with its weekday; `dayOnTimeline` finds it by its date. */
-export function dayMarker(el: HTMLElement, date: string): void {
+/**
+ * The marker of one day, with its weekday and a faint note, such as that the day is before an
+ * event; `dayOnTimeline` finds it by its date.
+ */
+export function dayMarker(el: HTMLElement, date: string, note?: string): void {
   const marker = createDiv(el, { cls: "hueke-timeline-day", attr: { "data-date": date } });
   createSpan(marker, { cls: "hueke-timeline-date", text: date });
   createSpan(marker, { cls: "hueke-timeline-weekday", text: t(`weekday.${weekdayOf(date)}`) });
+  if (note !== undefined) createSpan(marker, { cls: "hueke-timeline-note", text: note });
 }
 
 /**
@@ -62,25 +66,47 @@ export function dayOnTimeline(line: HTMLElement, date: string): void {
   const marker = [...line.querySelectorAll<HTMLElement>(".hueke-timeline-day")].find(
     (m) => m.dataset.date === date,
   );
+  if (marker) scrollToItem(marker);
+}
+
+/**
+ * Once the view is laid out, scrolls the view `line` is in to the card's item that `selector`
+ * finds there and marks it for a moment, as the record a link pointed at. The item is looked up
+ * then, as the view may have been drawn again since; nothing when it is not there, such as when
+ * the conditions leave it out. Either way `done` is called then, so it is tried once.
+ */
+export function cardOnTimeline(line: HTMLElement, selector: string, done: () => void): void {
   const view = line.closest<HTMLElement>(".hueke-view");
-  if (!marker || !view) return;
+  const win = line.ownerDocument.defaultView;
+  const run = (): void => {
+    done();
+    const item = view?.querySelector<HTMLElement>(selector);
+    if (!item) return;
+    scrollToItem(item);
+    item.classList.add("is-pointed");
+    win?.setTimeout(() => {
+      item.classList.remove("is-pointed");
+    }, POINTED_MS);
+  };
+  if (win) win.requestAnimationFrame(run);
+  else run();
+}
+
+/** How long a card a link pointed at stays marked, in milliseconds. */
+const POINTED_MS = 2000;
+
+/** Scrolls the view `el` is in to it, below the view's pinned header. */
+function scrollToItem(el: HTMLElement): void {
+  const view = el.closest<HTMLElement>(".hueke-view");
+  if (!view) return;
   const pinned = view.querySelector<HTMLElement>(".hueke-sticky")?.offsetHeight ?? 0;
   const top =
-    marker.getBoundingClientRect().top -
+    el.getBoundingClientRect().top -
     view.getBoundingClientRect().top +
     view.scrollTop -
     pinned -
     MARGIN;
   view.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
-}
-
-/** The marker of a time over several days, from its first to its last day. */
-export function spanMarker(el: HTMLElement, first: string, last: string): void {
-  const marker = createDiv(el, { cls: "hueke-timeline-day hueke-timeline-span" });
-  createSpan(marker, {
-    cls: "hueke-timeline-date",
-    text: t("timeline.span", { first, last }),
-  });
 }
 
 /** A figure as text, marked negative for its color. */
@@ -100,7 +126,12 @@ export interface CardLine {
    * came to where it went. In an exchange, the line's `figure`, the amount it came in, follows
    * `text`, and on a narrow card the pair goes on a line of its own after `↓`.
    */
-  readonly pair?: { readonly text: string; readonly marker?: string; readonly exchange?: true };
+  readonly pair?: {
+    readonly text: string;
+    readonly marker?: string;
+    readonly exchange?: true;
+    readonly onOpen?: () => void;
+  };
   /** Where the money went, under where it came from: indented after `→`. */
   readonly to?: true;
   /** A posting's cost and price as written: "@@ 67,340 NTD". */
@@ -113,6 +144,8 @@ export interface CardLine {
   readonly entities?: readonly CardEntity[];
   /** What the posting is linked to, after the account. */
   readonly link?: LinkMark;
+  /** Opens the posting, such as on its account's timeline; its account name is then a link. */
+  readonly onOpen?: () => void;
 }
 
 /**
@@ -182,7 +215,7 @@ export interface Card {
   readonly time?: string; // time of day, "12:30"
   /** What the record is linked to, after the time and the entities. */
   readonly link?: LinkMark;
-  /** The transaction's primary tag as a chip after the time, `^travel`, when the view marks it. */
+  /** The transaction's primary tag as a chip after the time, `^travel`, when the card shows it. */
   readonly primaryTag?: string;
   readonly title: string;
   readonly cls?: string;
@@ -190,6 +223,11 @@ export interface Card {
   readonly running?: Figure;
   /** A posting's cost and price as written, under its amount. */
   readonly price?: string;
+  /**
+   * Metadata values on one faint line under the title, such as those an account's `view_meta`
+   * names, each as `key: value`; the whole line is the tooltip.
+   */
+  readonly fields?: readonly { readonly key: string; readonly value: string }[];
   /** Comments, shown in part. */
   readonly note?: string;
   /** Entity references, shown after the time; each can open the entity. */
@@ -203,12 +241,20 @@ export interface Card {
   readonly lines: readonly CardLine[];
   /** Lines left out, after those drawn; said on a faint line of its own. */
   readonly more?: number;
+  /** A faint last line, such as how many records an event gathers. */
+  readonly footer?: string;
+  /**
+   * The account chip and the link mark open the same linked records, as on an obligation:
+   * hovering either shows both hovered.
+   */
+  readonly joined?: true;
   readonly onOpen: () => void;
 }
 
-export function card(el: HTMLElement, c: Card): void {
+/** Draws a card on the timeline `el`; returns its item, such as to scroll to it. */
+export function card(el: HTMLElement, c: Card): HTMLElement {
   const item = createDiv(el, { cls: `hueke-timeline-item ${c.cls ?? ""}` });
-  const box = createDiv(item, { cls: "hueke-card hueke-link" });
+  const box = createDiv(item, { cls: `hueke-card hueke-link${c.joined ? " is-joined" : ""}` });
   activatable(box, c.onOpen, "button");
   const meta = createDiv(box, { cls: "hueke-card-meta" });
   const when = createDiv(meta, { cls: "hueke-card-when" });
@@ -237,6 +283,11 @@ export function card(el: HTMLElement, c: Card): void {
     text: c.title || t("transaction.untitled"),
   });
   if (c.figure) figure(head, c.figure, "");
+  if (c.fields !== undefined && c.fields.length > 0) {
+    // A value written on several lines is one line here.
+    const text = c.fields.map((f) => `${f.key}: ${f.value.replace(/\s*\n\s*/g, " ")}`).join(" · ");
+    createDiv(box, { cls: "hueke-card-fields", text, attr: { title: text } });
+  }
   if (c.price !== undefined) createDiv(box, { cls: "hueke-card-price", text: c.price });
   if (c.note !== undefined && c.note !== "")
     createDiv(box, { cls: "hueke-card-note", text: c.note });
@@ -263,28 +314,33 @@ export function card(el: HTMLElement, c: Card): void {
     if (line.pair) {
       // Two accounts on one line, each cut short on its own, the arrow toward where it went.
       label.classList.add("is-pair");
-      const name = (text: string, marker: string | undefined, el = label): void => {
+      const name = (
+        text: string,
+        marker: string | undefined,
+        onOpen: (() => void) | undefined,
+        el = label,
+      ): void => {
         const part = createSpan(el, { cls: "hueke-card-account-part", attr: { title: text } });
         if (marker !== undefined)
           createSpan(part, { cls: `hueke-tree-marker hueke-type-${marker}` });
-        createSpan(part, { cls: "hueke-card-account-name", text });
+        accountName(part, text, onOpen);
       };
       if (line.pair.exchange) {
         // Two halves, each kept on one line: where it came from with the amount, then `→` and
         // where it went; on a narrow card the second half goes under the first, after `↓`.
         label.classList.add("is-exchange");
         const from = createSpan(label, { cls: "hueke-card-half" });
-        name(line.text, line.marker, from);
+        name(line.text, line.marker, line.onOpen, from);
         if (line.figure) figure(from, line.figure, lineFigure);
         const to = createSpan(label, { cls: "hueke-card-half" });
         const arrow = createSpan(to, { cls: "hueke-card-arrow" });
         createSpan(arrow, { cls: "hueke-arrow-across", text: "→" });
         createSpan(arrow, { cls: "hueke-arrow-down", text: "↓" });
-        name(line.pair.text, line.pair.marker, to);
+        name(line.pair.text, line.pair.marker, line.pair.onOpen, to);
       } else {
-        name(line.text, line.marker);
+        name(line.text, line.marker, line.onOpen);
         createSpan(label, { cls: "hueke-card-arrow", text: "→" });
-        name(line.pair.text, line.pair.marker);
+        name(line.pair.text, line.pair.marker, line.pair.onOpen);
       }
     } else {
       label.setAttribute("title", line.text);
@@ -294,9 +350,13 @@ export function card(el: HTMLElement, c: Card): void {
       }
       if (line.marker !== undefined)
         createSpan(label, { cls: `hueke-tree-marker hueke-type-${line.marker}` });
-      label.append(line.text);
+      accountName(label, line.text, line.onOpen);
     }
-    if (line.link) linkMark(label, line.link, true);
+    if (line.link) {
+      linkMark(label, line.link, true);
+      // On an obligation the account opens the same linked records: hovered together.
+      if (line.link.onOpen && line.onOpen) label.classList.add("is-joined");
+    }
     if (line.price !== undefined)
       createSpan(row, { cls: "hueke-card-line-price", text: line.price });
     if (line.figure && !line.pair?.exchange) figure(row, line.figure, lineFigure);
@@ -313,6 +373,19 @@ export function card(el: HTMLElement, c: Card): void {
   }
   if (c.more !== undefined && c.more > 0)
     createDiv(box, { cls: "hueke-card-more", text: t("card.morePostings", { count: c.more }) });
+  if (c.footer !== undefined) createDiv(box, { cls: "hueke-card-more", text: c.footer });
+  return item;
+}
+
+/** A line's account name; with `onOpen` it is a link that opens that, not the card. */
+function accountName(el: HTMLElement, text: string, onOpen: (() => void) | undefined): void {
+  const name = createSpan(el, { cls: "hueke-card-account-name", text });
+  if (!onOpen) return;
+  name.classList.add("hueke-link", "hueke-card-account-link");
+  name.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    onOpen();
+  });
 }
 
 /** A chip of the class `kind`; with `onOpen` it opens that, not the card. */

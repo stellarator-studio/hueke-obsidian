@@ -72,12 +72,16 @@ export function lineTotal(line: Breakdown): LineTotal | undefined {
 
 /**
  * The lines' totals added up by commodity, never converted; totals written without a commodity
- * make one sum of their own, first. Lines without a total are left out.
+ * make one sum of their own, first. Lines without a total are left out. `valueOf` gives the value
+ * a line's total is added as, such as with its sign as shown for its account; as written without.
  */
-export function totalsByCommodity(lines: readonly Breakdown[]): CommodityTotal[] {
-  const totals = lines.flatMap((line) => {
+export function totalsByCommodity(
+  lines: readonly Breakdown[],
+  valueOf: (total: LineTotal, index: number) => string = (total) => total.value,
+): CommodityTotal[] {
+  const totals = lines.flatMap((line, i) => {
     const total = lineTotal(line);
-    return total ? [{ value: total.value, commodity: total.commodity }] : [];
+    return total ? [{ value: valueOf(total, i), commodity: total.commodity }] : [];
   });
   return [...sumByCommodity(totals)]
     .sort(([a], [b]) => (a === undefined ? -1 : b === undefined ? 1 : compareText(a, b)))
@@ -101,13 +105,17 @@ export function quantityText(q: NonNullable<Breakdown["quantity"]>): string {
 }
 
 /**
- * A figure as amounts are written (`Presenter.value`), with its commodity when written; one
- * written without a commodity is rounded as a commodity of precision 0 would be.
+ * A figure as amounts are written: with its commodity when written (`Presenter.amount`, through
+ * the commodity's format); one written without a commodity is the value alone, rounded as a
+ * commodity of precision 0 would be. With `account`, the account the figure's posting is on, its
+ * sign is flipped as that account's amounts are.
  */
 export function figureText(
   f: { readonly value: string; readonly commodity?: string },
   show: Presenter,
+  account?: string,
 ): string {
-  const value = show.value({ value: f.value, commodity: f.commodity ?? "" });
-  return `${value}${f.commodity !== undefined ? ` ${f.commodity}` : ""}`;
+  return f.commodity !== undefined
+    ? show.amount({ value: f.value, commodity: f.commodity }, account)
+    : show.value({ value: f.value, commodity: "" }, account);
 }
