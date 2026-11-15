@@ -376,3 +376,8 @@ body:not(.is-mobile) .view-header-title.hueke-title-menu {
   color: var(--text-faint);
   line-height: 1.1;
 }
+
+/* The account's settings button, at the end of the row. */
+.hueke-mode-bar-end {
+  margin-left: auto;
+}

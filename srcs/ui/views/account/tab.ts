@@ -9,9 +9,10 @@
 
 import { t } from "../../../i18n";
 import type { Condition } from "../../../ledger/filters";
+import { obligationOf } from "../../../ledger/navigation";
 import { savedObject, savedText } from "../../../ledger/saved";
 import { createDiv } from "../../dom";
-import { tabStrip } from "../controls";
+import { iconButton, tabStrip } from "../controls";
 import type { AccountMode, TimelineFocus } from "../../host";
 import {
   TimelineState,
@@ -128,6 +129,23 @@ export class AccountTab implements PageTab<AccountState> {
     const row = createDiv(slots.below, { cls: "hueke-mode-bar" });
     this.#modeSwitch(c, row);
     if (this.#reconciling()) this.#reconcile.header(c, row, this.#account);
+    // The account's settings, at the row's end; not for the top level, for one obligation, whose
+    // own name is never shown, or for a parent that is only above other accounts, which Core does
+    // not list.
+    const account = this.#account;
+    if (
+      obligationOf(c.ledger, account) === undefined &&
+      c.ledger.accounts.some((a) => a.id === account)
+    )
+      iconButton(
+        row,
+        "settings",
+        t("accountInfo.open"),
+        () => {
+          c.popup({ kind: "account", id: account });
+        },
+        "hueke-mode-bar-end",
+      );
   }
 
   /** Moves to another account, "" for none, keeping the conditions; a step back undoes. */

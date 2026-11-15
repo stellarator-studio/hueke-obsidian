@@ -91,13 +91,22 @@ function tagItems(ledger: Hueke): PickerItem[] {
   );
 }
 
-/** The ledger's commodities for a picker. */
+/**
+ * The ledger's commodities for a picker, by code, with the display name and whether it is an item
+ * faint beside it; the search finds the display name too.
+ */
 function commodityItems(ledger: Hueke): PickerItem[] {
-  return catalog(ledger).commodities.map((c) => ({
-    id: c.id,
-    label: c.id,
-    ...(c.item && { note: t("catalog.item") }),
-  }));
+  return catalog(ledger).commodities.map((c) => {
+    const note = [c.displayName, c.item ? t("catalog.item") : undefined].filter(
+      (x): x is string => x !== undefined,
+    );
+    return {
+      id: c.id,
+      label: c.id,
+      ...(c.displayName !== undefined && { title: `${c.id} · ${c.displayName}` }),
+      ...(note.length > 0 && { note: note.join(" · ") }),
+    };
+  });
 }
 
 export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {

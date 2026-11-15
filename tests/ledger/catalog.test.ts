@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { accountsWithoutObligations, catalog, type AccountNode } from "../../srcs/ledger/catalog";
+import {
+  accountsWithoutObligations,
+  catalog,
+  type AccountNode,
+  type CommodityNode,
+} from "../../srcs/ledger/catalog";
 import { DECLARATIONS, ledger } from "../helpers";
 
 const hueke = ledger(`${DECLARATIONS}
@@ -124,5 +129,56 @@ describe("catalog metadata", () => {
       { key: "place", count: 2 },
       { key: "receipt", count: 1 },
     ]);
+  });
+});
+
+describe("catalog of commodities", () => {
+  const c = catalog(
+    ledger(`${DECLARATIONS}
+commodity TWSE:0050
+    display-name "Yuanta Taiwan 50"
+commodity CAMERA
+    item
+
+2026-10-12 * "Shares"
+    Assets:Broker     10 TWSE:0050
+    Equity:Opening   -10 TWSE:0050
+
+2026-10-13 * "More shares"
+    Assets:Broker      5 TWSE:2330
+    Equity:Opening    -5 TWSE:2330
+`),
+  );
+
+  /** Each code with its depth, in tree order, marking those that are not commodities. */
+  function codes(nodes: readonly CommodityNode[], depth = 0): string[] {
+    return nodes.flatMap((n) => [
+      `${"  ".repeat(depth)}${n.name}${n.commodity ? "" : " (none)"}`,
+      ...codes(n.children, depth + 1),
+    ]);
+  }
+
+  it("nests the codes by segment, with codes that are only above others", () => {
+    expect(codes(c.commodityTree)).toEqual([
+      "CAMERA",
+      "NTD",
+      "TWSE (none)",
+      "  0050",
+      "  2330",
+      "USD",
+    ]);
+  });
+
+  it("gives each commodity its display name and whether it is an item", () => {
+    const twse = c.commodityTree.find((n) => n.id === "TWSE");
+    expect(twse?.children[0]?.commodity).toEqual({
+      id: "TWSE:0050",
+      item: false,
+      displayName: "Yuanta Taiwan 50",
+    });
+    expect(c.commodityTree.find((n) => n.id === "CAMERA")?.commodity).toEqual({
+      id: "CAMERA",
+      item: true,
+    });
   });
 });

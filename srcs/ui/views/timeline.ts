@@ -223,6 +223,11 @@ export interface Card {
   readonly running?: Figure;
   /** A posting's cost and price as written, under its amount. */
   readonly price?: string;
+  /**
+   * Metadata values on one faint line under the title, such as those an account's `view_meta`
+   * names, each as `key: value`; the whole line is the tooltip.
+   */
+  readonly fields?: readonly { readonly key: string; readonly value: string }[];
   /** Comments, shown in part. */
   readonly note?: string;
   /** Entity references, shown after the time; each can open the entity. */
@@ -278,6 +283,11 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
     text: c.title || t("transaction.untitled"),
   });
   if (c.figure) figure(head, c.figure, "");
+  if (c.fields !== undefined && c.fields.length > 0) {
+    // A value written on several lines is one line here.
+    const text = c.fields.map((f) => `${f.key}: ${f.value.replace(/\s*\n\s*/g, " ")}`).join(" · ");
+    createDiv(box, { cls: "hueke-card-fields", text, attr: { title: text } });
+  }
   if (c.price !== undefined) createDiv(box, { cls: "hueke-card-price", text: c.price });
   if (c.note !== undefined && c.note !== "")
     createDiv(box, { cls: "hueke-card-note", text: c.note });

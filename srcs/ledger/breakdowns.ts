@@ -105,15 +105,17 @@ export function quantityText(q: NonNullable<Breakdown["quantity"]>): string {
 }
 
 /**
- * A figure as amounts are written (`Presenter.value`), with its commodity when written; one
- * written without a commodity is rounded as a commodity of precision 0 would be. With `account`,
- * the account the figure's posting is on, its sign is flipped as that account's amounts are.
+ * A figure as amounts are written: with its commodity when written (`Presenter.amount`, through
+ * the commodity's format); one written without a commodity is the value alone, rounded as a
+ * commodity of precision 0 would be. With `account`, the account the figure's posting is on, its
+ * sign is flipped as that account's amounts are.
  */
 export function figureText(
   f: { readonly value: string; readonly commodity?: string },
   show: Presenter,
   account?: string,
 ): string {
-  const value = show.value({ value: f.value, commodity: f.commodity ?? "" }, account);
-  return `${value}${f.commodity !== undefined ? ` ${f.commodity}` : ""}`;
+  return f.commodity !== undefined
+    ? show.amount({ value: f.value, commodity: f.commodity }, account)
+    : show.value({ value: f.value, commodity: "" }, account);
 }

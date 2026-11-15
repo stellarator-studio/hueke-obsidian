@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { roundedValue, shownName, valueText } from "../../srcs/ledger/format";
+import { formatted, roundedValue, shownName, valueText } from "../../srcs/ledger/format";
 import { diagnosticPlace } from "../../srcs/ledger/place";
 import { postingRows } from "../../srcs/ledger/rows";
 import { statusOf } from "../../srcs/ledger/status";
-import { check, query } from "@hueke/hueke";
+import { check, query, type Commodity, type Hueke } from "@hueke/hueke";
 import { DECLARATIONS, ledger } from "../helpers";
 
 describe("valueText", () => {
@@ -111,5 +111,37 @@ describe("diagnosticPlace", () => {
 `);
     const [d] = check(hueke).filter((x) => x.code === "txn.unbalanced");
     expect(d && diagnosticPlace(hueke, d)).toEqual({ source: "main.hueke", line: 15, column: 1 });
+  });
+});
+
+/** A commodity of a ledger, failing the test when there is none. */
+function commodityOf(hueke: Hueke, id: string): Commodity {
+  const commodity = hueke.commodities.find((c) => c.id === id);
+  if (!commodity) throw new Error(`no commodity ${id}`);
+  return commodity;
+}
+
+describe("formatted", () => {
+  it("replaces every placeholder, as often as it is written", () => {
+    const hueke = ledger(`${DECLARATIONS}
+commodity TWSE:0050
+    display-name "Yuanta Taiwan 50"
+    format {name} {amount} {code}/{leaf} {leaf}
+`);
+    expect(formatted(commodityOf(hueke, "TWSE:0050"), "-12.5")).toBe(
+      "Yuanta Taiwan 50 -12.5 TWSE:0050/0050 0050",
+    );
+  });
+
+  it("writes the code for the name when there is no display name", () => {
+    const hueke = ledger(`${DECLARATIONS}
+commodity GOLD
+    format {amount} of {name}
+`);
+    expect(formatted(commodityOf(hueke, "GOLD"), "3")).toBe("3 of GOLD");
+  });
+
+  it("writes the amount and then the code without a format", () => {
+    expect(formatted(commodityOf(ledger(DECLARATIONS), "USD"), "1,234.00")).toBe("1,234.00 USD");
   });
 });

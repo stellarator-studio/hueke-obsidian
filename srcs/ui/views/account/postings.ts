@@ -14,6 +14,7 @@ import {
   type Transaction,
 } from "@hueke/hueke";
 import { t } from "../../../i18n";
+import { accountViewMeta } from "../../../ledger/account";
 import { sumByCommodity } from "../../../ledger/amounts";
 import { assertions, balanceIndex, balanceTime, type Assertion } from "../../../ledger/assertions";
 import { percentileRank, rankSize, today } from "../../../ledger/calendar";
@@ -71,6 +72,8 @@ export function accountPostings(c: PageContext, el: HTMLElement, v: AccountView)
     flatPostings(ledger, filtered(ledger, f, [account]), true, axis).filter(inCommodity);
   const postings = postingsUnder(filters);
   const shownAssertions = accountAssertions(c, account, filters, axis);
+  // The metadata the account's own `view_meta` names, on every posting card.
+  const metaKeys = accountViewMeta(ledger, account);
   if (postings.length === 0 && shownAssertions.length === 0) {
     createDiv(el, { cls: "hueke-empty", text: t("empty.postings") });
     return;
@@ -120,6 +123,7 @@ export function accountPostings(c: PageContext, el: HTMLElement, v: AccountView)
         const balance = running.get(r.posting);
         postingCard(c, line, r, {
           marked: tags,
+          metaKeys,
           // A posting on a sub-account names it, as a chip that moves into it.
           ...(sub !== "" && {
             account: {

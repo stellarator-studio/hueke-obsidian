@@ -219,7 +219,7 @@ export class OverviewTab implements PageTab<OverviewState> {
       (chosenCommodities.length === 1
         ? chosenCommodities[0]
         : sheetMost(ledger, chosenCommodities));
-    commodityMenu(c.host, stats, choices, commodity ?? sheetCommodity, (x) => {
+    commodityMenu(c.host, c.ledger, stats, choices, commodity ?? sheetCommodity, (x) => {
       this.#commodity = x;
       c.redraw();
     });

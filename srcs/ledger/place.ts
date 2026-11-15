@@ -1,6 +1,13 @@
 // Where something is written: a module's logical path and, when known, its line and column.
 
-import { position, type Diagnostic, type Entity, type Hueke } from "@hueke/hueke";
+import {
+  position,
+  type Account,
+  type Commodity,
+  type Diagnostic,
+  type Entity,
+  type Hueke,
+} from "@hueke/hueke";
 
 /** A place in a module: its logical path and, when known, 1-based line and column. */
 export interface Place {
@@ -20,23 +27,36 @@ export function placeOf(
   return data && span ? { source, ...position(data, span.start) } : { source };
 }
 
+/** Where an entity is declared, or undefined when it is used without a declaration. */
+export const entityPlace = (ledger: Hueke, entity: Entity): Place | undefined =>
+  declarationPlace(ledger, "entity", entity);
+
+/** Where a commodity is declared, or undefined when it is used without a declaration. */
+export const commodityPlace = (ledger: Hueke, commodity: Commodity): Place | undefined =>
+  declarationPlace(ledger, "commodity", commodity);
+
+/** Where an account is declared, or undefined when it is used without a declaration. */
+export const accountPlace = (ledger: Hueke, account: Account): Place | undefined =>
+  declarationPlace(ledger, "account", account);
+
 /**
- * Where an entity is declared, or undefined when it is used without a declaration. Core gives the
- * declaration's span but not its module, so the module is the one with an `entity` declaration of
- * that ID at that span: offsets alone repeat across files, such as a declaration at the top of
- * each.
+ * Where a declaration is. Core gives the declaration's span but not its module; only the root
+ * module's declarations take effect (hueke docs/core/modules.md, "Declarations in included
+ * modules"), so it is in the root module, checked to have a declaration of that kind and ID at that
+ * span.
  */
-export function entityPlace(ledger: Hueke, entity: Entity): Place | undefined {
-  const span = entity.span;
+function declarationPlace(
+  ledger: Hueke,
+  kind: "account" | "entity" | "commodity",
+  declared: { readonly id: string; readonly span?: { readonly start: number } },
+): Place | undefined {
+  const span = declared.span;
   if (!span) return undefined;
-  for (const [source, data] of ledger.data)
-    if (
-      data.items.some(
-        (i) => i.kind === "entity" && i.span?.start === span.start && i.args[0] === entity.id,
-      )
-    )
-      return placeOf(ledger, source, span);
-  return undefined;
+  const data = ledger.data.get(ledger.root);
+  const found = data?.items.some(
+    (i) => i.kind === kind && i.span?.start === span.start && i.args[0] === declared.id,
+  );
+  return found ? placeOf(ledger, ledger.root, span) : undefined;
 }
 
 export function diagnosticPlace(ledger: Hueke, d: Diagnostic): Place | undefined {

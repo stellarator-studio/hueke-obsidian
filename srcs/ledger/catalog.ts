@@ -1,7 +1,8 @@
 // What a ledger has, by kind: its accounts as a tree, its entities, the tags its records carry,
-// and its commodities. No amounts: the catalog only says what there is. The tags come from Core's
-// grouping (hueke docs/core/query.md, "Grouping") over a query with no clauses, so only tags
-// on postings of occurred transactions are listed: not those only on planned or cancelled ones.
+// and its commodities, as a list and as a tree by code. No amounts: the catalog only says what
+// there is. The tags come from Core's grouping (hueke docs/core/query.md, "Grouping") over a
+// query with no clauses, so only tags on postings of occurred transactions are listed: not those
+// only on planned or cancelled ones.
 
 import { query, type AccountType, type Hueke, type Id } from "@hueke/hueke";
 import { entityList } from "./entities";
@@ -28,6 +29,19 @@ export interface TagScope {
 export interface CommodityEntry {
   readonly id: Id;
   readonly item: boolean;
+  readonly displayName?: string;
+}
+
+/**
+ * A commodity code in the tree of codes, by their `:` segments (hueke docs/core/commodities.md,
+ * "Commodity hierarchy").
+ */
+export interface CommodityNode {
+  readonly id: Id;
+  readonly name: string; // the last segment
+  /** Absent for a code that is only above other commodities, not a commodity of the ledger. */
+  readonly commodity?: CommodityEntry;
+  readonly children: readonly CommodityNode[];
 }
 
 /** A metadata key, with how many times it is written. */
@@ -41,18 +55,28 @@ export interface Catalog {
   readonly entities: readonly { readonly id: Id; readonly name: string }[];
   readonly tags: readonly TagScope[];
   readonly primaryTags: readonly string[];
+  /** In the ledger's order. */
   readonly commodities: readonly CommodityEntry[];
+  readonly commodityTree: readonly CommodityNode[];
   readonly metadata: readonly MetadataKey[];
 }
 
-export const catalog = perLedger((ledger: Hueke): Catalog => ({
-  accounts: accountNodes(ledger),
-  entities: entityList(ledger),
-  tags: tagScopes(ledger),
-  primaryTags: groupKeys(ledger, "primaryTag"),
-  commodities: ledger.commodities.map((c) => ({ id: c.id, item: c.item })),
-  metadata: metadataKeys(ledger),
-}));
+export const catalog = perLedger((ledger: Hueke): Catalog => {
+  const commodities = ledger.commodities.map((c): CommodityEntry => ({
+    id: c.id,
+    item: c.item,
+    ...(c.displayName !== undefined && { displayName: c.displayName }),
+  }));
+  return {
+    accounts: accountNodes(ledger),
+    entities: entityList(ledger),
+    tags: tagScopes(ledger),
+    primaryTags: groupKeys(ledger, "primaryTag"),
+    commodities,
+    commodityTree: commodityNodes(commodities),
+    metadata: metadataKeys(ledger),
+  };
+});
 
 /**
  * The metadata keys written in the ledger, sorted by code point, each with how many times it is
@@ -106,6 +130,34 @@ function accountNodes(ledger: Hueke): AccountNode[] {
   return (childrenOf.get("") ?? [])
     .sort((a, b) => rank(a) - rank(b) || compareText(a, b))
     .map(node);
+}
+
+/**
+ * The commodities as a tree by their code's segments, including codes above them that are not
+ * commodities of the ledger; each level sorted by code point.
+ */
+function commodityNodes(commodities: readonly CommodityEntry[]): CommodityNode[] {
+  const entries = new Map(commodities.map((c) => [c.id, c]));
+  const childrenOf = new Map<Id, Set<Id>>();
+  for (const c of commodities) {
+    const parts = c.id.split(":");
+    for (let i = 1; i <= parts.length; i++) {
+      const parent = parts.slice(0, i - 1).join(":");
+      const set = childrenOf.get(parent) ?? new Set<Id>();
+      set.add(parts.slice(0, i).join(":"));
+      childrenOf.set(parent, set);
+    }
+  }
+  const node = (id: Id): CommodityNode => {
+    const commodity = entries.get(id);
+    return {
+      id,
+      name: id.slice(id.lastIndexOf(":") + 1),
+      ...(commodity && { commodity }),
+      children: [...(childrenOf.get(id) ?? [])].sort(compareText).map(node),
+    };
+  };
+  return [...(childrenOf.get("") ?? [])].sort(compareText).map(node);
 }
 
 /**
