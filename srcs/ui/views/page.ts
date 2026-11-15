@@ -22,6 +22,7 @@ import { ICON } from "../icon";
 import { LedgerPanel } from "../panel";
 import type { LedgerEntry } from "../../ledger/store";
 import { AccountTab } from "./account/tab";
+import { BalanceDetails } from "./balance";
 import { CalendarTab } from "./calendar";
 import { conditionChips, conditionPanel } from "./conditions";
 import { DiagnosticsTab } from "./diagnostics";
@@ -102,11 +103,13 @@ export interface PageContext {
 }
 
 /**
- * What a dialog over the page shows: one transaction, the records linked to a subject, or the
- * ledger's settings.
+ * What a dialog over the page shows: one transaction, one Balance assertion with no transaction,
+ * by its place in the ledger's Balances, the records linked to a subject, or the ledger's
+ * settings.
  */
 export type PopupLink =
   | { readonly kind: "transaction"; readonly id: string }
+  | { readonly kind: "balance"; readonly index: number }
   | { readonly kind: "linked"; readonly subject: LinkedSubject }
   | { readonly kind: "options" };
 
@@ -591,9 +594,11 @@ export class LedgerPage extends LedgerPanel {
     const content: PopupContent =
       link.kind === "transaction"
         ? new TransactionDetails(link.id)
-        : link.kind === "linked"
-          ? new LinkedRecords(link.subject)
-          : new LedgerOptions();
+        : link.kind === "balance"
+          ? new BalanceDetails(link.index)
+          : link.kind === "linked"
+            ? new LinkedRecords(link.subject)
+            : new LedgerOptions();
     let body: HTMLElement | undefined;
     let heading: HTMLElement | undefined;
     let shown = entry;
@@ -684,7 +689,7 @@ function linkState(link: PageLink): Record<string, unknown> {
       filters: link.filters,
       mode: "postings",
       shown: 0,
-      ...(link.balance !== undefined && { focus: link.balance }),
+      ...(link.focus !== undefined && { focus: link.focus }),
     };
   else if ("mode" in link) state.account = { mode: link.mode };
   else if ("filters" in link) state.query = { filters: link.filters, shown: 0 };

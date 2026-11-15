@@ -1,6 +1,11 @@
 import { check } from "@hueke/hueke";
 import { describe, expect, it } from "vitest";
-import { assertions, balanceTime, isPadTransaction } from "../../srcs/ledger/assertions";
+import {
+  assertionDifference,
+  assertions,
+  balanceTime,
+  isPadTransaction,
+} from "../../srcs/ledger/assertions";
 import { NO_FILTERS } from "../../srcs/ledger/filters";
 import { DECLARATIONS, ledger } from "../helpers";
 
@@ -47,6 +52,65 @@ describe("assertions", () => {
     expect(assertions(padded, [], (b) => b.account === "Assets:Cash").map((a) => a.date)).toEqual([
       "2026-10-25",
     ]);
+  });
+});
+
+describe("assertionDifference", () => {
+  it("is the padding, zero when the Balance holds, else recorded minus asserted", () => {
+    const all = assertions(padded, check(padded), () => true);
+    expect(all.map((a) => assertionDifference(padded, a))).toEqual([
+      { value: "300", commodity: "NTD" },
+      { value: "0", commodity: "NTD" },
+      { value: "0", commodity: "NTD" },
+      { value: "-100", commodity: "NTD" },
+    ]);
+  });
+
+  it("counts only the entity a Balance is limited to", () => {
+    const shared = ledger(`${DECLARATIONS}
+2026-10-11 * "Rent" @acme
+    Bank:Checking     1000 NTD
+    Income:Salary    -1000 NTD
+
+2026-10-12 * "Gift"
+    Bank:Checking      500 NTD
+    Income:Salary     -500 NTD
+
+2026-10-31 balance Bank:Checking @acme 1200 NTD
+`);
+    const [a] = assertions(shared, check(shared), () => true);
+    expect(a && assertionDifference(shared, a)).toEqual({ value: "-200", commodity: "NTD" });
+  });
+
+  it("adds the padding written to what is recorded, as Core reports a failing pad", () => {
+    const written = ledger(`${DECLARATIONS}
+2026-10-11 * "Salary"
+    Bank:Checking     1000 NTD
+    Income:Salary    -1000 NTD
+
+2026-10-31 balance Bank:Checking 1500 NTD pad 400 NTD -> Expenses:ReconcileDiff
+`);
+    const [a] = assertions(written, check(written), () => true);
+    expect(a?.diagnostics.map((d) => d.code)).toEqual(["balance.mismatch"]);
+    expect(a && assertionDifference(written, a)).toEqual({ value: "-100", commodity: "NTD" });
+  });
+
+  it("counts every posting on an obligation, which an entity never narrows", () => {
+    const lent = ledger(`${DECLARATIONS}
+2026-10-11 * "Lunch for two" @alice
+    Assets:Receivable:lunch-1011     300 NTD
+    Bank:Checking                   -300 NTD
+
+2026-10-20 * "Repaid in part" @bob
+    Assets:Receivable:lunch-1011    -100 NTD
+    Bank:Checking                    100 NTD
+
+2026-10-31 balance Assets:Receivable:lunch-1011 @alice 0 NTD pad -150 NTD -> Expenses:ReconcileDiff
+`);
+    const [a] = assertions(lent, check(lent), () => true);
+    expect(a?.diagnostics.map((d) => d.code)).toEqual(["balance.mismatch"]);
+    // 300 - 100 recorded, -150 written: off by 50 NTD.
+    expect(a && assertionDifference(lent, a)).toEqual({ value: "50", commodity: "NTD" });
   });
 });
 

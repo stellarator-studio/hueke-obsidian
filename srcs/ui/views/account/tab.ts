@@ -12,7 +12,7 @@ import type { Condition } from "../../../ledger/filters";
 import { savedObject, savedText } from "../../../ledger/saved";
 import { createDiv } from "../../dom";
 import { tabStrip } from "../controls";
-import type { AccountMode } from "../../host";
+import type { AccountMode, TimelineFocus } from "../../host";
 import {
   TimelineState,
   type HeaderSlots,
@@ -47,10 +47,10 @@ interface AccountState extends TimelineSaved {
   readonly commodity: string;
   readonly reconcile: ReconcileState;
   /**
-   * The Balance assertion to scroll to, by its place in the ledger's Balances, as a link gives it;
-   * kept until the view tried to scroll to it once, so the step of navigation carries it.
+   * The record to scroll to, a Balance assertion or a posting, as a link gives it; kept until the
+   * view tried to scroll to it once, so the step of navigation carries it.
    */
-  readonly focus?: number;
+  readonly focus?: TimelineFocus;
 }
 
 export class AccountTab implements PageTab<AccountState> {
@@ -59,8 +59,8 @@ export class AccountTab implements PageTab<AccountState> {
   readonly #timeline = new TimelineState(CONDITIONS);
   #mode: AccountMode = "postings";
   #commodity = "";
-  /** The Balance to scroll to, until the view tried once. */
-  #focus: number | undefined;
+  /** The record to scroll to, until the view tried once. */
+  #focus: TimelineFocus | undefined;
   readonly #reconcile = new Reconciliation();
   /** The breadcrumb, with the lists it opens; not saved. */
   readonly #crumbs = new AccountBreadcrumb();
@@ -90,7 +90,7 @@ export class AccountTab implements PageTab<AccountState> {
       mode: MODES.find((m) => m === s.mode) ?? "postings",
       commodity: savedText(s, "commodity", ""),
       reconcile: this.#reconcile.parse(s.reconcile),
-      ...(typeof s.focus === "number" && Number.isInteger(s.focus) && { focus: s.focus }),
+      ...focusFrom(s.focus),
     };
   }
 
@@ -185,4 +185,14 @@ export class AccountTab implements PageTab<AccountState> {
       },
     });
   }
+}
+
+/** The record to scroll to, read back from saved state; anything else is none. */
+function focusFrom(state: unknown): { focus?: TimelineFocus } {
+  if (state === undefined) return {};
+  const s = savedObject(state);
+  if (typeof s.balance === "number" && Number.isInteger(s.balance))
+    return { focus: { balance: s.balance } };
+  if (typeof s.posting === "string" && s.posting !== "") return { focus: { posting: s.posting } };
+  return {};
 }

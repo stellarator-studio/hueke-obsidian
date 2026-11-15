@@ -126,7 +126,12 @@ export interface CardLine {
    * came to where it went. In an exchange, the line's `figure`, the amount it came in, follows
    * `text`, and on a narrow card the pair goes on a line of its own after `↓`.
    */
-  readonly pair?: { readonly text: string; readonly marker?: string; readonly exchange?: true };
+  readonly pair?: {
+    readonly text: string;
+    readonly marker?: string;
+    readonly exchange?: true;
+    readonly onOpen?: () => void;
+  };
   /** Where the money went, under where it came from: indented after `→`. */
   readonly to?: true;
   /** A posting's cost and price as written: "@@ 67,340 NTD". */
@@ -139,6 +144,8 @@ export interface CardLine {
   readonly entities?: readonly CardEntity[];
   /** What the posting is linked to, after the account. */
   readonly link?: LinkMark;
+  /** Opens the posting, such as on its account's timeline; its account name is then a link. */
+  readonly onOpen?: () => void;
 }
 
 /**
@@ -231,13 +238,18 @@ export interface Card {
   readonly more?: number;
   /** A faint last line, such as how many records an event gathers. */
   readonly footer?: string;
+  /**
+   * The account chip and the link mark open the same linked records, as on an obligation:
+   * hovering either shows both hovered.
+   */
+  readonly joined?: true;
   readonly onOpen: () => void;
 }
 
 /** Draws a card on the timeline `el`; returns its item, such as to scroll to it. */
 export function card(el: HTMLElement, c: Card): HTMLElement {
   const item = createDiv(el, { cls: `hueke-timeline-item ${c.cls ?? ""}` });
-  const box = createDiv(item, { cls: "hueke-card hueke-link" });
+  const box = createDiv(item, { cls: `hueke-card hueke-link${c.joined ? " is-joined" : ""}` });
   activatable(box, c.onOpen, "button");
   const meta = createDiv(box, { cls: "hueke-card-meta" });
   const when = createDiv(meta, { cls: "hueke-card-when" });
@@ -292,28 +304,33 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
     if (line.pair) {
       // Two accounts on one line, each cut short on its own, the arrow toward where it went.
       label.classList.add("is-pair");
-      const name = (text: string, marker: string | undefined, el = label): void => {
+      const name = (
+        text: string,
+        marker: string | undefined,
+        onOpen: (() => void) | undefined,
+        el = label,
+      ): void => {
         const part = createSpan(el, { cls: "hueke-card-account-part", attr: { title: text } });
         if (marker !== undefined)
           createSpan(part, { cls: `hueke-tree-marker hueke-type-${marker}` });
-        createSpan(part, { cls: "hueke-card-account-name", text });
+        accountName(part, text, onOpen);
       };
       if (line.pair.exchange) {
         // Two halves, each kept on one line: where it came from with the amount, then `→` and
         // where it went; on a narrow card the second half goes under the first, after `↓`.
         label.classList.add("is-exchange");
         const from = createSpan(label, { cls: "hueke-card-half" });
-        name(line.text, line.marker, from);
+        name(line.text, line.marker, line.onOpen, from);
         if (line.figure) figure(from, line.figure, lineFigure);
         const to = createSpan(label, { cls: "hueke-card-half" });
         const arrow = createSpan(to, { cls: "hueke-card-arrow" });
         createSpan(arrow, { cls: "hueke-arrow-across", text: "→" });
         createSpan(arrow, { cls: "hueke-arrow-down", text: "↓" });
-        name(line.pair.text, line.pair.marker, to);
+        name(line.pair.text, line.pair.marker, line.pair.onOpen, to);
       } else {
-        name(line.text, line.marker);
+        name(line.text, line.marker, line.onOpen);
         createSpan(label, { cls: "hueke-card-arrow", text: "→" });
-        name(line.pair.text, line.pair.marker);
+        name(line.pair.text, line.pair.marker, line.pair.onOpen);
       }
     } else {
       label.setAttribute("title", line.text);
@@ -323,9 +340,13 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
       }
       if (line.marker !== undefined)
         createSpan(label, { cls: `hueke-tree-marker hueke-type-${line.marker}` });
-      label.append(line.text);
+      accountName(label, line.text, line.onOpen);
     }
-    if (line.link) linkMark(label, line.link, true);
+    if (line.link) {
+      linkMark(label, line.link, true);
+      // On an obligation the account opens the same linked records: hovered together.
+      if (line.link.onOpen && line.onOpen) label.classList.add("is-joined");
+    }
     if (line.price !== undefined)
       createSpan(row, { cls: "hueke-card-line-price", text: line.price });
     if (line.figure && !line.pair?.exchange) figure(row, line.figure, lineFigure);
@@ -344,6 +365,17 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
     createDiv(box, { cls: "hueke-card-more", text: t("card.morePostings", { count: c.more }) });
   if (c.footer !== undefined) createDiv(box, { cls: "hueke-card-more", text: c.footer });
   return item;
+}
+
+/** A line's account name; with `onOpen` it is a link that opens that, not the card. */
+function accountName(el: HTMLElement, text: string, onOpen: (() => void) | undefined): void {
+  const name = createSpan(el, { cls: "hueke-card-account-name", text });
+  if (!onOpen) return;
+  name.classList.add("hueke-link", "hueke-card-account-link");
+  name.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    onOpen();
+  });
 }
 
 /** A chip of the class `kind`; with `onOpen` it opens that, not the card. */
