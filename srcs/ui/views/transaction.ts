@@ -14,7 +14,8 @@ import {
   type Transaction,
 } from "@hueke/hueke";
 import { t } from "../../i18n";
-import { accountLink, entityLink, tagLink } from "../host";
+import { entityLink, postingLink, tagLink } from "../host";
+import { NO_FILTERS } from "../../ledger/filters";
 import { figureText, lineTotal, quantityText } from "../../ledger/breakdowns";
 import type { Presenter } from "../../ledger/display";
 import {
@@ -23,7 +24,7 @@ import {
   referenceText,
   transactionNotes,
 } from "../../ledger/notes";
-import { placeOf, placeText } from "../../ledger/place";
+import { placeOf, placeText, type Place } from "../../ledger/place";
 import { postingOrder } from "../../ledger/sides";
 import { statusOf } from "../../ledger/status";
 import { isPadTransaction } from "../../ledger/assertions";
@@ -116,15 +117,7 @@ export class TransactionDetails implements PopupContent {
     // The source as one link that opens the ledger file there.
     if (place)
       fact(t("transaction.source"), undefined, (dd) => {
-        const open = createSpan(dd, {
-          cls: "hueke-link hueke-source",
-          attr: { title: t("transaction.openSource") },
-        });
-        createSpan(open, { cls: "hueke-source-text", text: placeText(place) });
-        icon(createSpan(open, { cls: "hueke-source-icon" }), "external-link");
-        activatable(open, () => {
-          c.host.reveal(place);
-        });
+        sourceLink(c, dd, place);
       });
 
     createEl(el, "h4", { text: t("transaction.postings") });
@@ -138,6 +131,19 @@ export class TransactionDetails implements PopupContent {
   }
 }
 
+/** Where a record is written, as one link that opens the ledger file there. */
+export function sourceLink(c: PageContext, el: HTMLElement, place: Place): void {
+  const open = createSpan(el, {
+    cls: "hueke-link hueke-source",
+    attr: { title: t("transaction.openSource") },
+  });
+  createSpan(open, { cls: "hueke-source-text", text: placeText(place) });
+  icon(createSpan(open, { cls: "hueke-source-icon" }), "external-link");
+  activatable(open, () => {
+    c.host.reveal(place);
+  });
+}
+
 /** The chip of a transaction's kind: an event, or what a Balance's pad generated; none else. */
 function kindChip(tx: Transaction): { readonly text: string; readonly cls: string } | undefined {
   if (isEvent(tx)) return { text: t("event.kind"), cls: "hueke-kind-event" };
@@ -148,6 +154,11 @@ function kindChip(tx: Transaction): { readonly text: string; readonly cls: strin
 /** Whether the dialog's title says what the transaction is: it has a description or a kind. */
 function hasHeading(tx: Transaction): boolean {
   return (tx.description !== undefined && tx.description !== "") || kindChip(tx) !== undefined;
+}
+
+/** Comments or messages, each a line under a title. */
+export function notes(el: HTMLElement, list: readonly string[]): void {
+  for (const note of list) createDiv(el, { cls: "hueke-detail-note", text: note });
 }
 
 /**
@@ -187,7 +198,7 @@ function posting(c: PageContext, el: HTMLElement, tx: Transaction, p: Posting): 
       c,
       p.account,
       () => {
-        c.open(accountLink(shown));
+        c.open(postingLink(shown, NO_FILTERS, p.id));
       },
       tx,
     ),
@@ -279,11 +290,6 @@ function breakdown(
     });
     if (derived) total.setAttribute("title", t("transaction.breakdown.derived"));
   }
-}
-
-/** Comments, one paragraph each, as an explanation under a title. */
-function notes(el: HTMLElement, list: readonly string[]): void {
-  for (const note of list) createDiv(el, { cls: "hueke-detail-note", text: note });
 }
 
 /**

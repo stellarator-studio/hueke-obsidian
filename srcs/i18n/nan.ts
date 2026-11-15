@@ -239,6 +239,7 @@ export const nan: Bilingual = {
   "catalog.commodities": { hani: "商品", latn: "Siong-phín" },
   "catalog.metadata": { hani: "Metadata", latn: "Metadata" },
   "catalog.breakdowns": { hani: "明細", latn: "Bîng-sè" },
+  "catalog.files": { hani: "檔案", latn: "Tóng-àn" },
   "list.more": {
     hani: "顯示較濟（猶有 {count} 項）",
     latn: "Hián-sī khah tsē (iáu ū {count} hāng)",
@@ -252,6 +253,8 @@ export const nan: Bilingual = {
     latn: "Tsit-má ê tóng-àn sóo-sio̍k ê siàu-phōo",
   },
   "catalog.item": { hani: "物件", latn: "Mi̍h-kiānn" },
+  "catalog.file.root": { hani: "root", latn: "root" },
+  "catalog.file.missing": { hani: "揣無", latn: "Tshuē-bô" },
   "catalog.search.show": { hani: "顯示揣的框仔", latn: "Hián-sī tshuē ê khing-á" },
   "catalog.search.clear": { hani: "清掉揣的字", latn: "Tshing-tiāu tshuē ê jī" },
   "catalog.search.none": { hani: "無符合的項目。", latn: "Bô hû-ha̍p ê hāng-bo̍k." },

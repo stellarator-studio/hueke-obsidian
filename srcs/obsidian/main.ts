@@ -257,12 +257,17 @@ export default class HuekePlugin extends Plugin {
       await leaf.setViewState({ type, active: true, ...(state && { state }) });
     }
     await workspace.revealLeaf(leaf);
-    // On a phone the sidebars are drawers over the page: one left open, such as the catalog's
-    // after choosing in it, would hide what was just opened.
-    if (Platform.isMobile) {
-      workspace.leftSplit.collapse();
-      workspace.rightSplit.collapse();
-    }
+    this.#closeDrawers();
+  }
+
+  /**
+   * On a phone the sidebars are drawers over the page: one left open, such as the catalog's after
+   * choosing in it, would hide what was just opened.
+   */
+  #closeDrawers(): void {
+    if (!Platform.isMobile) return;
+    this.app.workspace.leftSplit.collapse();
+    this.app.workspace.rightSplit.collapse();
   }
 
   /**
@@ -324,6 +329,7 @@ export default class HuekePlugin extends Plugin {
     if (!(leaf.view instanceof MarkdownView && leaf.view.file?.path === file.path))
       await leaf.openFile(file);
     await workspace.revealLeaf(leaf);
+    this.#closeDrawers();
     const view = leaf.view;
     if (!(view instanceof MarkdownView) || place.line === undefined) return;
     const pos = { line: place.line - 1, ch: (place.column ?? 1) - 1 };

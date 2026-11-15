@@ -24,17 +24,23 @@ export type PageLink =
   /** The account tab in a mode, as that mode was left. */
   | { readonly tab: "account"; readonly mode: AccountMode }
   /**
-   * The account tab on one account, with these conditions, in the postings mode; with `balance`,
-   * scrolled to that Balance assertion, by its place in the ledger's Balances.
+   * The account tab on one account, with these conditions, in the postings mode; with `focus`,
+   * scrolled to that record on its timeline.
    */
   | {
       readonly tab: "account";
       readonly account: string;
       readonly filters: Filters;
-      readonly balance?: number;
+      readonly focus?: TimelineFocus;
     }
   /** The query tab with these conditions. */
   | { readonly tab: "query"; readonly filters: Filters };
+
+/**
+ * A record on the account tab's timeline to scroll to: a Balance assertion, by its place in the
+ * ledger's Balances, or a posting, by its ID.
+ */
+export type TimelineFocus = { readonly balance: number } | { readonly posting: string };
 
 /**
  * The account tab on one account, with the other conditions given; none without them. What the
@@ -49,7 +55,15 @@ export function accountLink(account: string, filters: Filters = NO_FILTERS): Pag
  * assertion `balance`, by its place in the ledger's Balances.
  */
 export function balanceLink(account: string, filters: Filters, balance: number): PageLink {
-  return { tab: "account", account, filters, balance };
+  return { tab: "account", account, filters, focus: { balance } };
+}
+
+/**
+ * The account tab on one account, with the other conditions given, scrolled to the posting
+ * `posting`, by its ID.
+ */
+export function postingLink(account: string, filters: Filters, posting: string): PageLink {
+  return { tab: "account", account, filters, focus: { posting } };
 }
 
 /** The query tab on what names one entity. */
