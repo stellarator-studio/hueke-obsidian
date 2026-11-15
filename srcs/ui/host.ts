@@ -3,6 +3,7 @@
 
 import type { TextPatch } from "@hueke/hueke";
 import { NO_FILTERS, type Filters } from "../ledger/filters";
+import type { LinkedSubject } from "../ledger/linked";
 import type { Place } from "../ledger/place";
 import type { LedgerSettings } from "./settings";
 import type { LedgerStore } from "../ledger/store";
@@ -43,6 +44,19 @@ export type PageLink =
 export type TimelineFocus = { readonly balance: number } | { readonly posting: string };
 
 /**
+ * What a dialog over the ledger page shows: one transaction, one Balance assertion with no
+ * transaction, by its place in the ledger's Balances, the records linked to a subject, the
+ * ledger's settings, one commodity, or one account.
+ */
+export type PopupLink =
+  | { readonly kind: "transaction"; readonly id: string }
+  | { readonly kind: "balance"; readonly index: number }
+  | { readonly kind: "linked"; readonly subject: LinkedSubject }
+  | { readonly kind: "options" }
+  | { readonly kind: "commodity"; readonly id: string }
+  | { readonly kind: "account"; readonly id: string };
+
+/**
  * The account tab on one account, with the other conditions given; none without them. What the
  * account tab does not offer, such as a breakdown name, is dropped there.
  */
@@ -79,6 +93,11 @@ export function tagLink(tag: string, filters: Filters = NO_FILTERS): PageLink {
   return { tab: "query", filters: { ...filters, tag } };
 }
 
+/** The query tab with one commodity as its one condition. */
+export function commodityLink(commodity: string): PageLink {
+  return { tab: "query", filters: { ...NO_FILTERS, commodity } };
+}
+
 /** The query tab on the breakdown lines with one name. */
 export function breakdownLink(name: string): PageLink {
   return { tab: "query", filters: { ...NO_FILTERS, breakdown: name } };
@@ -97,6 +116,11 @@ export interface Host {
   reveal(place: Place): void;
   /** Opens the ledger page of a ledger at a tab, as a step of its history. */
   openPage(root: string, link: PageLink): void;
+  /**
+   * Opens a dialog over the ledger page of a ledger, opening the page first when it does not show
+   * that ledger; not a step of its history.
+   */
+  openPopup(root: string, link: PopupLink): void;
   /** Shows the catalog, such as in a sidebar or, on a phone, its drawer. */
   openCatalog(): void;
   /** Opens the platform's settings of Hueke. */

@@ -567,3 +567,13 @@
 .hueke-timeline-item.is-pointed .hueke-card {
   box-shadow: 0 0 0 2px var(--interactive-accent);
 }
+
+/* Metadata values an account's `view_meta` names, on one faint line under the title. */
+.hueke-card-fields {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-top: var(--size-2-1);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}

@@ -16,14 +16,15 @@ import type { Diagnostic, Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
 import type { Presenter } from "../../ledger/display";
 import { activatable, clear, createDiv, createSpan, errorBox } from "../dom";
-import type { Host, MenuItem, PageLink, PageTabName, TitlePart } from "../host";
-import type { LinkedSubject } from "../../ledger/linked";
+import type { Host, MenuItem, PageLink, PageTabName, PopupLink, TitlePart } from "../host";
 import { ICON } from "../icon";
 import { LedgerPanel } from "../panel";
 import type { LedgerEntry } from "../../ledger/store";
+import { AccountInfo } from "./account/info";
 import { AccountTab } from "./account/tab";
 import { BalanceDetails } from "./balance";
 import { CalendarTab } from "./calendar";
+import { CommodityInfo } from "./commodity";
 import { conditionChips, conditionPanel } from "./conditions";
 import { DiagnosticsTab } from "./diagnostics";
 import { LinkedRecords } from "./linked";
@@ -101,17 +102,6 @@ export interface PageContext {
   /** Changes the tab's state as one step of navigation, which going back undoes. */
   navigate(change: () => void): void;
 }
-
-/**
- * What a dialog over the page shows: one transaction, one Balance assertion with no transaction,
- * by its place in the ledger's Balances, the records linked to a subject, or the ledger's
- * settings.
- */
-export type PopupLink =
-  | { readonly kind: "transaction"; readonly id: string }
-  | { readonly kind: "balance"; readonly index: number }
-  | { readonly kind: "linked"; readonly subject: LinkedSubject }
-  | { readonly kind: "options" };
 
 /** What a dialog draws: its title, and its body, drawn again when it redraws. */
 export interface PopupContent {
@@ -598,7 +588,11 @@ export class LedgerPage extends LedgerPanel {
           ? new BalanceDetails(link.index)
           : link.kind === "linked"
             ? new LinkedRecords(link.subject)
-            : new LedgerOptions();
+            : link.kind === "commodity"
+              ? new CommodityInfo(link.id)
+              : link.kind === "account"
+                ? new AccountInfo(link.id)
+                : new LedgerOptions();
     let body: HTMLElement | undefined;
     let heading: HTMLElement | undefined;
     let shown = entry;
@@ -650,6 +644,15 @@ export class LedgerPage extends LedgerPanel {
       },
     };
     this.#dialogs.push(dialog);
+  }
+
+  /**
+   * Opens a dialog over the page from outside it, such as from the catalog, on the ledger the page
+   * shows; nothing while that ledger is not loaded.
+   */
+  popup(link: PopupLink): void {
+    const entry = this.entry();
+    if (entry) this.#popup(entry, link);
   }
 
   /** Closes every dialog over the page, the newest first. */

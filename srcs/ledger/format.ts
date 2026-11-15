@@ -2,7 +2,7 @@
 // "Output") so a number reads the same in the terminal and in Obsidian. Nothing here changes what
 // the API computed.
 
-import type { Amount, Hueke, Id } from "@hueke/hueke";
+import type { Amount, Commodity, Hueke, Id } from "@hueke/hueke";
 
 /**
  * Writes a value without its commodity: in the ledger's marks, padded with zeros up to the
@@ -73,4 +73,30 @@ export function shownName(
     account: (id) => accounts.get(id) ?? id,
     entity: (id) => entities.get(id) ?? id,
   };
+}
+
+/**
+ * A commodity as a list names it: its code, followed by ` · ` and its display name when it has
+ * one, as `TWSE:0050 · Yuanta Taiwan 50`.
+ */
+export function commodityTitle(ledger: Hueke, id: string): string {
+  const name = ledger.commodities.find((c) => c.id === id)?.displayName;
+  return name === undefined ? id : `${id} · ${name}`;
+}
+
+/**
+ * A value written through a commodity's format, as Core's CLI writes a table amount: `{amount}`,
+ * `{code}`, `{leaf}` (the code's last segment) and `{name}` (the display name, else the code).
+ */
+export function formatted(commodity: Commodity, value: string): string {
+  const fields: Readonly<Record<string, string>> = {
+    amount: value,
+    code: commodity.id,
+    leaf: commodity.id.slice(commodity.id.lastIndexOf(":") + 1),
+    name: commodity.displayName ?? commodity.id,
+  };
+  return (commodity.format ?? "{amount} {code}").replace(
+    /\{(amount|code|leaf|name)\}/g,
+    (_, key: string) => fields[key] ?? "",
+  );
 }

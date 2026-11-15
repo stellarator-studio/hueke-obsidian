@@ -4,17 +4,22 @@
 // at first, and a search button that shows a search box; a search keeps the entries that match,
 // with everything under them and the entries above them, all open. Meant for a sidebar. A click
 // on an account opens it in the ledger page's account tab; a click on a file opens it in the
-// editor; a click on another entry opens the query tab with it as the one condition: the catalog
-// is where the ledger's things are found, and the condition panel narrows them.
+// editor; a click on a commodity opens its dialog over the ledger page; a click on another entry
+// opens the query tab with it as the one condition: the catalog is where the ledger's things are
+// found, and the condition panel narrows them.
 // The catalog has no choice of ledger: it shows the ledger the ledger page shows, so the two stay
 // on the same ledger, and the active file's when no page is open.
 
 import { t } from "../../i18n";
 import { accountLink, breakdownLink, entityLink, tagLink } from "../host";
 import { breakdownNames } from "../../ledger/breakdowns";
-import { accountsWithoutObligations, catalog, type AccountNode } from "../../ledger/catalog";
+import {
+  accountsWithoutObligations,
+  catalog,
+  type AccountNode,
+  type CommodityNode,
+} from "../../ledger/catalog";
 import { fileTree, type FileNode } from "../../ledger/files";
-import { NO_FILTERS } from "../../ledger/filters";
 import { compareText } from "../../ledger/order";
 import { placeText } from "../../ledger/place";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
@@ -171,6 +176,24 @@ export class CatalogView extends LedgerPanel {
       },
       children: n.children.map(account),
     });
+    // A commodity by the last segment of its code, or by its display name with that segment
+    // beside it; a code that is only above other commodities opens nothing.
+    const commodity = (n: CommodityNode): Entry => {
+      const name = n.commodity?.displayName;
+      return {
+        key: `commodity:${n.id}`,
+        label: name ?? n.name,
+        title: name === undefined ? n.id : `${n.id} · ${name}`,
+        ...(name !== undefined && { aside: n.name }),
+        ...(n.commodity?.item === true && { note: t("catalog.item") }),
+        ...(n.commodity && {
+          onOpen: () => {
+            this.host.openPopup(root, { kind: "commodity", id: n.id });
+          },
+        }),
+        children: n.children.map(commodity),
+      };
+    };
     // A file by its name, with its path as the title; one that was not loaded opens the
     // `include` line that names it.
     const file = (n: FileNode): Entry => {
@@ -245,18 +268,7 @@ export class CatalogView extends LedgerPanel {
             this.host.openPage(root, breakdownLink(x.name));
           },
         })),
-      commodities: () =>
-        c.commodities.map((x) => ({
-          key: `commodity:${x.id}`,
-          label: x.id,
-          ...(x.item && { note: t("catalog.item") }),
-          onOpen: () => {
-            this.host.openPage(root, {
-              tab: "query",
-              filters: { ...NO_FILTERS, commodity: x.id },
-            });
-          },
-        })),
+      commodities: () => c.commodityTree.map(commodity),
       files: () => fileTree(ledger).map(file),
     };
     const all = lists[this.#kind]();

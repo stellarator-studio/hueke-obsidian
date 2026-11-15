@@ -35,6 +35,7 @@ import {
 import { byDate, newestFirst, timeOf, type FeedItem } from "../../ledger/timeline";
 import { obligationOf, shownAccount } from "../../ledger/navigation";
 import { arrow, headline, postingOrder } from "../../ledger/sides";
+import { metaFields } from "../../ledger/account";
 import { accountType } from "../../ledger/tree";
 import type { Order, PageContext } from "./page";
 import {
@@ -499,6 +500,8 @@ export interface PostingCardOptions {
   readonly marked?: readonly string[];
   /** The linked records the timeline is, whose marks do not open them again. */
   readonly current?: LinkedSubject;
+  /** Metadata keys whose values the card shows, such as the account's `view_meta`. */
+  readonly metaKeys?: readonly string[];
 }
 
 /**
@@ -522,6 +525,7 @@ export function postingCard(
     ...(hasPrimaryTag(r.transaction, o.marked ?? []) && primaryChip(r.transaction)),
     ...subjectMark(c, linkedSubject(c.ledger, r.transaction, [r.posting]), o.current),
     title: transactionTitle(c.ledger, r.transaction),
+    fields: metaFields(r.transaction, r.posting, o.metaKeys ?? []),
     note: postingCardNotes(r.transaction, r.posting).join(" · "),
     ...withPrice(r.posting, c.show),
     entities: postingReferences(r.transaction, r.posting).map((x) => ({

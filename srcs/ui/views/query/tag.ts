@@ -100,7 +100,7 @@ export function tagDonuts(
   if (commodity === undefined) return;
   const roots = flowRoots(ledger);
   const box = createDiv(el, { cls: "hueke-section hueke-share hueke-tag-shares" });
-  commodityMenu(c.host, box, choices, commodity, onSwitch);
+  commodityMenu(c.host, ledger, box, choices, commodity, onSwitch);
   // What carries the tag without it as the primary tag is in the timeline, not here.
   createDiv(box, { cls: "hueke-note", text: t("event.primaryOnly", { tag: `^${anchor}` }) });
   for (const side of ["income", "expense"] as const)

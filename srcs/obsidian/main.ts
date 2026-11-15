@@ -21,7 +21,7 @@ import { chooseLanguage, setPlatformLanguage, t, type MessageKey } from "../i18n
 import { applyPatches } from "../ledger/patch";
 import type { Place } from "../ledger/place";
 import { ledgerEditor } from "../ui/editor";
-import type { Host, PageLink } from "../ui/host";
+import type { Host, PageLink, PopupLink } from "../ui/host";
 import { ICON, ICON_SVG } from "../ui/icon";
 import { setIconDrawer } from "../ui/icons";
 import { isLedgerPath, LedgerStore } from "../ledger/store";
@@ -69,6 +69,7 @@ export default class HuekePlugin extends Plugin {
       pageRoot: () => this.#pageRoot(),
       reveal: (place) => void this.reveal(place),
       openPage: (root, link) => void this.openView(LEDGER_VIEW, pageState(root, link)),
+      openPopup: (root, link) => void this.#openPopup(root, link),
       openCatalog: () => void this.openCatalog(),
       openSettings: () => {
         this.#openSettings();
@@ -258,6 +259,27 @@ export default class HuekePlugin extends Plugin {
     }
     await workspace.revealLeaf(leaf);
     this.#closeDrawers();
+  }
+
+  /**
+   * Opens a dialog over the ledger page, after opening the page on that ledger when it shows
+   * another or none. A page already on it keeps its tab and history.
+   */
+  async #openPopup(root: string, link: PopupLink): Promise<void> {
+    // A page in a tab not shown since start-up is loaded first, so it keeps its saved state.
+    await this.app.workspace.getLeavesOfType(LEDGER_VIEW)[0]?.loadIfDeferred();
+    const page = (): LedgerPage | undefined => {
+      const view = this.app.workspace.getLeavesOfType(LEDGER_VIEW)[0]?.view;
+      return view instanceof PanelView && view.panel instanceof LedgerPage ? view.panel : undefined;
+    };
+    if (page()?.shownRoot() === root) {
+      const leaf = this.app.workspace.getLeavesOfType(LEDGER_VIEW)[0];
+      if (leaf) await this.app.workspace.revealLeaf(leaf);
+      this.#closeDrawers();
+    } else await this.openView(LEDGER_VIEW, pageState(root));
+    // Only once the page shows that ledger: a dialog on another closes as soon as it is drawn.
+    const shown = page();
+    if (shown?.shownRoot() === root) shown.popup(link);
   }
 
   /**

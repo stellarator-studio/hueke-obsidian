@@ -1,8 +1,9 @@
 // Small form controls and table cells the views share.
 
-import type { Amount } from "@hueke/hueke";
+import type { Amount, Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
 import type { Presenter } from "../../ledger/display";
+import { commodityTitle } from "../../ledger/format";
 import { placeText, type Place } from "../../ledger/place";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import type { Host } from "../host";
@@ -203,10 +204,12 @@ export function table(
 
 /**
  * The commodity a chart is drawn in, as a menu button over it that switches to another of
- * `choices`; none when there is only one.
+ * `choices`; none when there is only one. The button shows the code; the menu, each code with its
+ * display name.
  */
 export function commodityMenu(
   host: Host,
+  ledger: Hueke,
   el: HTMLElement,
   choices: readonly string[],
   current: string | undefined,
@@ -222,7 +225,7 @@ export function commodityMenu(
   button.addEventListener("click", () => {
     host.showMenu(
       choices.map((x) => ({
-        title: x,
+        title: commodityTitle(ledger, x),
         icon: "coins",
         checked: x === current,
         onClick: () => {

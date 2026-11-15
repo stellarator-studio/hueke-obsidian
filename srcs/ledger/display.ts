@@ -4,10 +4,10 @@
 // parentheses. Every value is written rounded to two places past its commodity's precision, so
 // a fraction or a long product reads at a glance. Only the text changes; every amount stays the
 // ledger's exact value. With amounts hidden, every value is written as asterisks, and nothing
-// tells its size or sign.
+// tells its size or sign. An amount with its commodity follows the commodity's format.
 
 import { compareValues, negateValue, type Amount, type Hueke, type Id } from "@hueke/hueke";
-import { precisionOf, roundedValue, valueText } from "./format";
+import { formatted, precisionOf, roundedValue, valueText } from "./format";
 import { accountType } from "./tree";
 
 export type NegativeStyle = "minus" | "parentheses";
@@ -39,7 +39,10 @@ export interface Presenter {
   shown(a: Amount, account?: Id): Amount;
   /** The value as text, without its commodity, rounded to `ROUGH_PLACES` past its precision. */
   value(a: Amount, account?: Id): string;
-  /** The value and its commodity as text, rounded as `value` rounds it. */
+  /**
+   * The value and its commodity as text, rounded as `value` rounds it, written through the
+   * commodity's format when it has one, else as `value code`.
+   */
   amount(a: Amount, account?: Id): string;
   /**
    * The amount rounded as it is written, not flipped: for what must agree with the text, such as
@@ -64,6 +67,7 @@ export function presenter(ledger: Hueke, options: DisplayOptions): Presenter {
   };
   const text = valueText(ledger);
   const precision = precisionOf(ledger);
+  const commodities = new Map(ledger.commodities.map((c) => [c.id, c]));
   /** The value rounded for display: `ROUGH_PLACES` past its commodity's precision. */
   const rounded = (a: Amount): Amount => ({
     ...a,
@@ -83,7 +87,11 @@ export function presenter(ledger: Hueke, options: DisplayOptions): Presenter {
     shown,
     rounded,
     value,
-    amount: (a, account) => `${value(a, account)} ${a.commodity}`,
+    amount: (a, account) => {
+      const commodity = commodities.get(a.commodity);
+      const v = value(a, account);
+      return commodity ? formatted(commodity, v) : `${v} ${a.commodity}`;
+    },
     negative,
     hidden: options.hideAmounts,
   };
