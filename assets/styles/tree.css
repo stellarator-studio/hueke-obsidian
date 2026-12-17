@@ -171,6 +171,10 @@
   color: var(--text-faint);
 }
 
+.hueke-tree-label > .hueke-zone {
+  margin-inline-end: var(--size-4-1);
+}
+
 /* A hovered posting changes as a whole: its date, time, title and amount, not just its title. */
 .hueke-obligation-posting:hover .hueke-obligation-date,
 .hueke-obligation-posting:hover .hueke-obligation-time,

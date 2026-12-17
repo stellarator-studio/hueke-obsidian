@@ -10,6 +10,7 @@
 // The catalog has no choice of ledger: it shows the ledger the ledger page shows, so the two stay
 // on the same ledger, and the active file's when no page is open.
 
+import { compareText } from "@hueke/hueke";
 import { t } from "../../i18n";
 import { accountLink, breakdownLink, entityLink, tagLink } from "../host";
 import { breakdownNames } from "../../ledger/breakdowns";
@@ -20,7 +21,6 @@ import {
   type CommodityNode,
 } from "../../ledger/catalog";
 import { fileTree, type FileNode } from "../../ledger/files";
-import { compareText } from "../../ledger/order";
 import { placeText } from "../../ledger/place";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { icon } from "../icons";

@@ -5,6 +5,7 @@
 // axis.
 
 import {
+  compareText,
   balance,
   compareValues,
   periodLabel,
@@ -19,10 +20,10 @@ import {
 } from "@hueke/hueke";
 import { sumByCommodity } from "./amounts";
 import { addDays, monthKey, monthOf, shiftMonth } from "./calendar";
-import { perLedger, perLedgerKey } from "./memo";
+import { perLedger, perLedgerKey, transactionIndex } from "./memo";
 import { isBelow, obligationAccounts } from "./navigation";
 import { filtered, type Filters } from "./filters";
-import { byFrequency, compareText, mostFrequent } from "./order";
+import { byFrequency, mostFrequent } from "./order";
 import { tagTarget } from "./tags";
 import { accountType, buildTree, firstRows, withoutObligations } from "./tree";
 
@@ -438,7 +439,7 @@ export function primaryTagCommodities(
 
 /** Each primary tag's name: the description of the record that defines its anchor, when it has one. */
 const tagName = perLedger((ledger: Hueke): ReadonlyMap<string, string> => {
-  const byId = new Map(ledger.transactions.map((tx) => [tx.id, tx]));
+  const byId = transactionIndex(ledger);
   const names = new Map<string, string>();
   for (const tx of ledger.transactions) {
     const tag = tx.primaryTag;

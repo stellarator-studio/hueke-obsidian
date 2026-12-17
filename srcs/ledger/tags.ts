@@ -1,15 +1,21 @@
 // The tags of a ledger: as written, how often each is, and the record a tag's anchor names.
 
-import { anchorKey, type Hueke, type Id, type Query, type Tag } from "@hueke/hueke";
+import { compareText, anchorKey, type Hueke, type Id, type Query, type Tag } from "@hueke/hueke";
 import { perLedger } from "./memo";
-import { byUse, compareText, writtenCounts } from "./order";
+import { byUse, writtenCounts } from "./order";
 
-/** A tag in full, as Core's `tags` clause reads it: `tag:travel`, `shared:trip:hotel`. */
-export const tagKey = (x: Tag): string => `${x.scope}:${anchorKey(x.ref)}`;
+/**
+ * A tag in full, as Core's `tags` clause reads it: `tag:travel`, `shared:trip`,
+ * `shared:trip:hotel`. An anchor in the `shared` namespace already starts its key with `shared:`
+ * (hueke docs/core/anchors.md, "Concepts").
+ */
+export function tagKey(x: Tag): string {
+  const key = anchorKey(x.ref);
+  return x.ref.scope === undefined ? `${x.scope}:${key}` : key;
+}
 
 /** A tag as written in the ledger: `#travel`, or `#shared:trip:hotel` with a scope of its own. */
-export const tagText = (x: Tag): string =>
-  `#${x.scope === "tag" ? "" : `${x.scope}:`}${anchorKey(x.ref)}`;
+export const tagText = (x: Tag): string => textOfKey(tagKey(x));
 
 /**
  * The key of a tag as a person may have written it: `#travel`, `travel` or `tag:travel` are all

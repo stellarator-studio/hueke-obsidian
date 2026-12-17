@@ -10,7 +10,7 @@ import { shownAccount } from "../../ledger/navigation";
 import { placeOf } from "../../ledger/place";
 import { createDiv, createEl, createSpan } from "../dom";
 import { balanceLink, entityLink } from "../host";
-import { amountText, entityChip, factList } from "./controls";
+import { amountText, entityChip, factList, timeFact } from "./controls";
 import type { PageContext, PopupContent } from "./page";
 import { notes, sourceLink } from "./transaction";
 
@@ -51,9 +51,14 @@ export class BalanceDetails implements PopupContent {
       a.diagnostics.map((d) => d.message),
     );
     const fact = factList(createEl(el, "dl", { cls: "hueke-facts" }));
-    fact(t("transaction.effective"), b.effective.literal);
-    if (b.accounting !== undefined && b.accounting.literal !== b.effective.literal)
-      fact(t("transaction.accounting"), b.accounting.literal);
+    fact(t("transaction.effective"), undefined, (dd) => {
+      timeFact(dd, b.effective, c.ledger);
+    });
+    const accounting = b.accounting;
+    if (accounting !== undefined && accounting.literal !== b.effective.literal)
+      fact(t("transaction.accounting"), undefined, (dd) => {
+        timeFact(dd, accounting, c.ledger);
+      });
     fact(t("transaction.status"), undefined, (dd) => {
       createSpan(dd, {
         cls: `hueke-chip hueke-kind hueke-kind-balance${failed ? " is-failed" : ""}`,

@@ -43,6 +43,7 @@ const KEYWORDS = new Set([
   "fee",
   "first-period",
   "follows",
+  "format",
   "from",
   "include",
   "installment",

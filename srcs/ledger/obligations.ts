@@ -3,6 +3,7 @@
 // rows kept are those of its answer with no entity, so they stay in its order.
 
 import {
+  compareText,
   obligations,
   type Amount,
   type Hueke,
@@ -12,9 +13,8 @@ import {
 } from "@hueke/hueke";
 import { sumByCommodity } from "./amounts";
 import { perLedger, postingIndex } from "./memo";
-import { compareText } from "./order";
 import { postingRows, type PostingRow } from "./rows";
-import { dateOf } from "./timeline";
+import { dateOf, withoutZones } from "./timeline";
 
 interface ObligationConditions {
   /** Empty for every obligation account. */
@@ -90,7 +90,8 @@ export function obligationsByEntity(
         .sort((a, b) => (position.get(a) ?? 0) - (position.get(b) ?? 0))
         .flatMap((id) => index.get(id) ?? []);
       const rows = postingRows(ledger, postings, "effective")
-        .sort((a, b) => compareText(a.date, b.date))
+        // A zone written after a date would sort it after the day's times.
+        .sort((a, b) => compareText(withoutZones(a.date), withoutZones(b.date)))
         .reverse();
       return {
         entity,

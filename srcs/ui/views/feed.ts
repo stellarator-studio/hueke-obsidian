@@ -32,7 +32,14 @@ import {
   referenceText,
   transactionNotes,
 } from "../../ledger/notes";
-import { byDate, newestFirst, timeOf, type FeedItem } from "../../ledger/timeline";
+import {
+  byDate,
+  newestFirst,
+  timeOf,
+  timeZones,
+  zonesOf,
+  type FeedItem,
+} from "../../ledger/timeline";
 import { obligationOf, shownAccount } from "../../ledger/navigation";
 import { arrow, headline, postingOrder } from "../../ledger/sides";
 import { metaFields } from "../../ledger/account";
@@ -79,6 +86,7 @@ export function transactionCard(
   const { ledger } = c;
   // Over several days, its days, as a day's list of all-day transactions cannot tell them.
   const time = spansDays(tx) ? spanText(tx) : timeOf(tx.effective.literal);
+  const zone = cardZone(ledger, tx);
   const status = statusOf(tx);
   const whole = linkedSubject(ledger, tx);
   const top = headline(ledger, tx.postings);
@@ -86,6 +94,7 @@ export function transactionCard(
   card(line, {
     status,
     ...(time !== undefined && { time }),
+    ...(zone !== undefined && { zone }),
     ...primaryChip(tx),
     ...(whole.obligations.length === 0 && subjectMark(c, whole, current)),
     title: transactionTitle(ledger, tx),
@@ -171,6 +180,10 @@ function spanText(tx: Transaction): string | undefined {
   return `${t("timeline.span", { first, last })} · ${t("event.days", { count: daysCovered(first, last) })}`;
 }
 
+/** A transaction's zone on its card, when it is not the ledger's. */
+const cardZone = (ledger: Hueke, tx: Transaction): string | undefined =>
+  timeZones(ledger, tx.effective)[0];
+
 /**
  * An event, a transaction with no postings, as a card: the event chip in place of the state, its
  * days, its title and comments, its entities and its tags. When it defines an anchor that records
@@ -197,10 +210,12 @@ export function eventCard(
   const spent = kind?.totals.find((x) => x.type === "expense");
   const [first] = spent?.amounts ?? [];
   const when = spanText(tx);
+  const zone = cardZone(ledger, tx);
   const whole = linkedSubject(ledger, tx);
   card(line, {
     kind: { text: t("event.kind"), cls: "hueke-kind-event" },
     ...(when !== undefined && { time: when }),
+    ...(zone !== undefined && { zone }),
     ...primaryChip(tx),
     ...subjectMark(c, whole, o.current),
     title: transactionTitle(ledger, tx),
@@ -512,9 +527,11 @@ export function postingCard(
   const { show } = c;
   const account = r.posting.account;
   const time = timeOf(r.date);
+  const [zone] = zonesOf(r.date, c.ledger.settings.timezone);
   const item = card(line, {
     status: statusOf(r.transaction, r.posting),
     ...(time !== undefined && { time }),
+    ...(zone !== undefined && { zone }),
     ...(hasPrimaryTag(r.transaction, o.marked ?? []) && primaryChip(r.transaction)),
     ...subjectMark(c, linkedSubject(c.ledger, r.transaction, [r.posting]), o.current),
     title: transactionTitle(c.ledger, r.transaction),

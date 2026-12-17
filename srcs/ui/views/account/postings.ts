@@ -8,6 +8,7 @@
 
 import {
   compareValues,
+  inAccount,
   negateValue,
   type Axis,
   type Posting,
@@ -20,7 +21,7 @@ import { assertions, balanceIndex, balanceTime, type Assertion } from "../../../
 import { percentileRank, rankSize, today } from "../../../ledger/calendar";
 import { filtered, inCommodities, list, type Filters } from "../../../ledger/filters";
 import { keyOfTag } from "../../../ledger/tags";
-import { isBelow, isUnder, shownAccount } from "../../../ledger/navigation";
+import { isBelow, shownAccount } from "../../../ledger/navigation";
 import { flatPostings, runningBalances } from "../../../ledger/register";
 import { postingRows, type PostingRow } from "../../../ledger/rows";
 import { atEndOfDay, byDate, newestFirst } from "../../../ledger/timeline";
@@ -195,7 +196,7 @@ function accountAssertions(c: PageContext, account: string, f: Filters, axis: Ax
     c.ledger,
     c.diagnostics,
     (b) =>
-      isUnder(b.account, account) &&
+      inAccount(b.account, account) &&
       chosen(b.amount.commodity) &&
       (who.length === 0 || (b.entity !== undefined && who.includes(b.entity))) &&
       inTime(b.effective.localDate),

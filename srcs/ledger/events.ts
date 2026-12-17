@@ -4,6 +4,7 @@
 // type.
 
 import {
+  compareText,
   query,
   type Amount,
   type Hueke,
@@ -13,7 +14,6 @@ import {
 } from "@hueke/hueke";
 import { sumByCommodity } from "./amounts";
 import { perLedgerKey } from "./memo";
-import { compareText } from "./order";
 import { PLAIN } from "./tags";
 import { accountType } from "./tree";
 

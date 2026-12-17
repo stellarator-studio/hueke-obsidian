@@ -6,15 +6,21 @@
 // at once, split by the anchors each record carries, kept per ledger: a query per tag took most of
 // a second on a ledger of thousands of transactions.
 
-import type { Amount, Hueke, Id, Posting, Transaction } from "@hueke/hueke";
+import {
+  compareText,
+  type Amount,
+  type Hueke,
+  type Id,
+  type Posting,
+  type Transaction,
+} from "@hueke/hueke";
 import { filtered, NO_FILTERS, queryFeed } from "./filters";
 import { perLedger, recordOf } from "./memo";
 import { obligationOf } from "./navigation";
-import { compareText } from "./order";
 import { flatPostings, runningBalances } from "./register";
 import { postingRows } from "./rows";
 import { anchorOfKey, tagKey, tagList, tagTarget, type TagEntry } from "./tags";
-import { dateOf, type FeedItem } from "./timeline";
+import { dateOf, withoutZones, type FeedItem } from "./timeline";
 
 export interface LinkedRecords {
   readonly anchor: string;
@@ -183,7 +189,7 @@ export function subjectRecords(ledger: Hueke, s: LinkedSubject): SubjectRecords 
   }));
   const day = new Set<FeedItem>(first);
   const items = [...first, ...members]
-    .map((x, i) => ({ x, i, key: day.has(x) ? dateOf(x.date) : x.date }))
+    .map((x, i) => ({ x, i, key: day.has(x) ? dateOf(x.date) : withoutZones(x.date) }))
     .sort((a, b) => compareText(a.key, b.key) || a.i - b.i)
     .map((y) => y.x);
   return { items, members, running };

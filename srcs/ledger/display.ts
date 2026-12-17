@@ -6,8 +6,16 @@
 // ledger's exact value. With amounts hidden, every value is written as asterisks, and nothing
 // tells its size or sign. An amount with its commodity follows the commodity's format.
 
-import { compareValues, negateValue, type Amount, type Hueke, type Id } from "@hueke/hueke";
-import { formatted, precisionOf, roundedValue, valueText } from "./format";
+import {
+  compareValues,
+  formatText,
+  negateValue,
+  valueText,
+  type Amount,
+  type Hueke,
+  type Id,
+} from "@hueke/hueke";
+import { precisionOf, roundedValue } from "./format";
 import { commodityIndex } from "./memo";
 import { accountType } from "./tree";
 
@@ -91,7 +99,10 @@ export function presenter(ledger: Hueke, options: DisplayOptions): Presenter {
     amount: (a, account) => {
       const commodity = commodities.get(a.commodity);
       const v = value(a, account);
-      return commodity ? formatted(commodity, v) : `${v} ${a.commodity}`;
+      if (commodity?.format === undefined) return `${v} ${a.commodity}`;
+      // Through a format, parentheses hold the whole text, as the minus sign leads it.
+      if (!v.startsWith("(")) return formatText(commodity, v);
+      return `(${formatText(commodity, v.slice(1, -1))})`;
     },
     negative,
     hidden: options.hideAmounts,

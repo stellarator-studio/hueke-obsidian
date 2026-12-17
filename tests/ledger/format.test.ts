@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { formatted, roundedValue, shownName, valueText } from "../../srcs/ledger/format";
+import { roundedValue, shownName } from "../../srcs/ledger/format";
 import { diagnosticPlace } from "../../srcs/ledger/place";
 import { postingRows } from "../../srcs/ledger/rows";
 import { statusOf } from "../../srcs/ledger/status";
-import { check, query, type Commodity, type Hueke } from "@hueke/hueke";
+import { check, formatText, query, valueText, type Commodity, type Hueke } from "@hueke/hueke";
 import { DECLARATIONS, ledger } from "../helpers";
 
 describe("valueText", () => {
@@ -121,15 +121,15 @@ function commodityOf(hueke: Hueke, id: string): Commodity {
   return commodity;
 }
 
-describe("formatted", () => {
-  it("replaces every placeholder, as often as it is written", () => {
+describe("formatText", () => {
+  it("replaces every placeholder, as often as it is written, with the sign before the text", () => {
     const hueke = ledger(`${DECLARATIONS}
 commodity TWSE:0050
     display-name "Yuanta Taiwan 50"
     format {name} {amount} {code}/{leaf} {leaf}
 `);
-    expect(formatted(commodityOf(hueke, "TWSE:0050"), "-12.5")).toBe(
-      "Yuanta Taiwan 50 -12.5 TWSE:0050/0050 0050",
+    expect(formatText(commodityOf(hueke, "TWSE:0050"), "-12.5")).toBe(
+      "-Yuanta Taiwan 50 12.5 TWSE:0050/0050 0050",
     );
   });
 
@@ -138,10 +138,10 @@ commodity TWSE:0050
 commodity GOLD
     format {amount} of {name}
 `);
-    expect(formatted(commodityOf(hueke, "GOLD"), "3")).toBe("3 of GOLD");
+    expect(formatText(commodityOf(hueke, "GOLD"), "3")).toBe("3 of GOLD");
   });
 
   it("writes the amount and then the code without a format", () => {
-    expect(formatted(commodityOf(ledger(DECLARATIONS), "USD"), "1,234.00")).toBe("1,234.00 USD");
+    expect(formatText(commodityOf(ledger(DECLARATIONS), "USD"), "1,234.00")).toBe("1,234.00 USD");
   });
 });

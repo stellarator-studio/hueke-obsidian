@@ -1,12 +1,7 @@
-// The order of names, IDs and dates in lists: by UTF-16 code unit, as `<` compares strings, the
-// same in every locale; and lists from the most to the least used.
+// The order of names, IDs and dates in lists: by Core's `compareText`, which compares code points,
+// the same in every locale; and lists from the most to the least used.
 
-import type { Hueke, Posting, Transaction } from "@hueke/hueke";
-
-/** Compares two strings for `sort`, by UTF-16 code unit. */
-export function compareText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
+import { compareText, type Hueke, type Posting, type Transaction } from "@hueke/hueke";
 
 /** The text that occurs most often, the first by `compareText` among equals; undefined for none. */
 export function mostFrequent(texts: Iterable<string>): string | undefined {

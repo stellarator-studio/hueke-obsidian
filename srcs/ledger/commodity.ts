@@ -3,11 +3,16 @@
 // of its format, the diagnostics on its declaration, and how many transactions the query tab lists
 // for it alone.
 
-import type { Commodity, Diagnostic, Hueke } from "@hueke/hueke";
+import {
+  compareText,
+  formatText,
+  valueText,
+  type Commodity,
+  type Diagnostic,
+  type Hueke,
+} from "@hueke/hueke";
 import { NO_FILTERS, queryFeed } from "./filters";
 import { commodityIndex, perLedgerKey } from "./memo";
-import { formatted, valueText } from "./format";
-import { compareText } from "./order";
 import { commodityPlace, type Place } from "./place";
 
 /** The value written through a format to show what it looks like. */
@@ -47,7 +52,7 @@ export function commodityDetails(
   const example =
     commodity.format === undefined
       ? undefined
-      : formatted(commodity, valueText(ledger)({ value: EXAMPLE_VALUE, commodity: id }));
+      : formatText(commodity, valueText(ledger)({ value: EXAMPLE_VALUE, commodity: id }));
   return {
     commodity,
     ...(place && { place }),

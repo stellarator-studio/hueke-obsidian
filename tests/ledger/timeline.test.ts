@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { atEndOfDay, byDate, newestFirst } from "../../srcs/ledger/timeline";
+import {
+  atEndOfDay,
+  byDate,
+  newestFirst,
+  withoutZones,
+  zoneName,
+  zonesOf,
+} from "../../srcs/ledger/timeline";
 
 describe("atEndOfDay", () => {
   it("puts items at the end of their day, or on a day of their own in date order", () => {
@@ -35,5 +42,21 @@ describe("newestFirst", () => {
       ["2026-10-02", [4, 3]],
       ["2026-10-01", [2, 1]],
     ]);
+  });
+});
+
+describe("zones", () => {
+  it("lists the zones a time names other than the ledger's, each once, and names each by its last part", () => {
+    expect(zonesOf("2026-10-01[Asia/Tokyo]..2026-10-05[Asia/Tokyo]", "Asia/Taipei")).toEqual([
+      "Asia/Tokyo",
+    ]);
+    expect(zonesOf("2026-10-01T09:00", "Asia/Taipei")).toEqual([]);
+    // A zone written in the text, the same as the ledger's, is not named.
+    expect(zonesOf("2026-10-01T09:00[Asia/Taipei]", "Asia/Taipei")).toEqual([]);
+    expect(withoutZones("2026-10-01[Asia/Tokyo]..2026-10-05[Asia/Tokyo]")).toBe(
+      "2026-10-01..2026-10-05",
+    );
+    expect(zoneName("America/New_York")).toBe("New York");
+    expect(zoneName("UTC")).toBe("UTC");
   });
 });

@@ -4,10 +4,16 @@
 // transaction whose time covers several days, such as a month or an interval, and an event, a
 // transaction with no postings, are on no day's list; they are bars across their days.
 
-import { periodLabel, query, type Hueke, type Transaction, type Weekday } from "@hueke/hueke";
+import {
+  compareText,
+  periodLabel,
+  query,
+  type Hueke,
+  type Transaction,
+  type Weekday,
+} from "@hueke/hueke";
 import { isEvent } from "./events";
 import { perLedger } from "./memo";
-import { compareText } from "./order";
 
 export const WEEKDAYS: readonly Weekday[] = [
   "monday",

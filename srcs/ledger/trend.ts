@@ -4,6 +4,7 @@
 // amounts of each period are added up in order, those before the first period included.
 
 import {
+  compareText,
   periodLabel,
   query,
   sumValues,
@@ -15,7 +16,7 @@ import {
 } from "@hueke/hueke";
 import type { Period, PeriodTotals } from "./dashboard";
 import { perLedger, perLedgerKey } from "./memo";
-import { byFrequency, compareText, mostFrequent } from "./order";
+import { byFrequency, mostFrequent } from "./order";
 import { postingRows } from "./rows";
 import { dateOf } from "./timeline";
 

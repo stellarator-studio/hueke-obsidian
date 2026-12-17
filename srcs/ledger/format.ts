@@ -2,30 +2,8 @@
 // "Output") so a number reads the same in the terminal and in Obsidian. Nothing here changes what
 // the API computed.
 
-import type { Amount, Commodity, Hueke, Id } from "@hueke/hueke";
+import type { Hueke, Id } from "@hueke/hueke";
 import { accountIndex, commodityIndex, entityIndex } from "./memo";
-
-/**
- * Writes a value without its commodity: in the ledger's marks, padded with zeros up to the
- * commodity's precision, never dropping digits. A fraction is grouped but not padded.
- */
-export function valueText(ledger: Hueke): (a: Amount) => string {
-  const precisions = new Map(ledger.commodities.map((c) => [c.id, c.precision]));
-  const { decimalMark, groupMark } = ledger.settings;
-  const number = (value: string, precision: number): string => {
-    const negative = value.startsWith("-");
-    const [whole = "", fraction = ""] = (negative ? value.slice(1) : value).split(".");
-    const grouped = groupMark === null ? whole : whole.replace(/\B(?=(\d{3})+$)/g, groupMark);
-    const digits = fraction.padEnd(precision, "0");
-    return `${negative ? "-" : ""}${grouped}${digits ? `${decimalMark}${digits}` : ""}`;
-  };
-  return (a) => {
-    const slash = a.value.indexOf("/");
-    if (slash >= 0)
-      return `${number(a.value.slice(0, slash), 0)}/${number(a.value.slice(slash + 1), 0)}`;
-    return number(a.value, precisions.get(a.commodity) ?? 0);
-  };
-}
 
 /** Each commodity's precision, the places its amounts are padded to; 0 for one not listed. */
 export function precisionOf(ledger: Hueke): (commodity: string) => number {
@@ -83,21 +61,4 @@ export function shownName(
 export function commodityTitle(ledger: Hueke, id: string): string {
   const name = commodityIndex(ledger).get(id)?.displayName;
   return name === undefined ? id : `${id} · ${name}`;
-}
-
-/**
- * A value written through a commodity's format, as Core's CLI writes a table amount: `{amount}`,
- * `{code}`, `{leaf}` (the code's last segment) and `{name}` (the display name, else the code).
- */
-export function formatted(commodity: Commodity, value: string): string {
-  const fields: Readonly<Record<string, string>> = {
-    amount: value,
-    code: commodity.id,
-    leaf: commodity.id.slice(commodity.id.lastIndexOf(":") + 1),
-    name: commodity.displayName ?? commodity.id,
-  };
-  return (commodity.format ?? "{amount} {code}").replace(
-    /\{(amount|code|leaf|name)\}/g,
-    (_, key: string) => fields[key] ?? "",
-  );
 }

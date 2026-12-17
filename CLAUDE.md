@@ -13,7 +13,7 @@ An Obsidian plugin that reads plain-text Hueke ledgers (`.hueke` files) in the v
 - hueke is installed from npm as `@hueke/hueke` at an exact version and bundled into `main.js`. Core's API for the plugin is that version's, not `../hueke`'s current branch.
 - To try an unreleased Core, `pnpm hueke:link` links `../hueke` (and `pnpm core` then builds it); `pnpm hueke:unlink` goes back. Never commit while linked: `pnpm check` fails then. Code that needs an unreleased API is committed together with the version bump once Core releases it.
 - Core's documents (`../hueke/docs/`) are the specification for what the API returns. A change the plugin needs in Core follows Core's own workflow: change Core's docs first, then its code (see `../hueke/CLAUDE.md`).
-- What Core implements depends on its version; check the feature status in Core's docs at that version's tag (`v0.0.1`, …) before building on a feature. Features marked `specified` or `draft` there are not available.
+- What Core implements depends on its version; check the feature status in Core's docs at that version's tag (`0.0.1`, …) before building on a feature. Features marked `specified` or `draft` there are not available.
 - The plugin writes ledger files only by applying Core's text patches, never by editing the text itself. So far it writes only a ledger's settings (`setOption`, the ledger settings dialog); other writing waits for Core's other text-patch functions (`assignIds`, `markStatus`, …).
 - No Markdown code blocks: queries and reports in Obsidian come from the plugin's own views (product decision). Do not add a code-block processor.
 
@@ -52,6 +52,10 @@ Ask before adding new top-level directories.
 
 - Work happens on `feature-mvp`. Merge into `dev` with `--no-ff` only when the user says a stage is done; `main` only on the user's word.
 - Commit or push only when the user asks.
+
+## Subagents
+
+- Reading or comparing documents (Core's `docs/`, `.work/spec.md`) uses few subagents: at most four, each covering several related documents, or none when the work fits in the main session. Do not start one per document.
 
 ## Checks
 

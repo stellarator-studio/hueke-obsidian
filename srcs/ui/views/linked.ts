@@ -12,7 +12,7 @@ import { obligationRows } from "../../ledger/obligations";
 import { isRefundKey, refundProgress, type RefundState } from "../../ledger/refunds";
 import { shownAccount } from "../../ledger/navigation";
 import { createDiv, createEl, createSpan } from "../dom";
-import { amountText, entityChip, factList } from "./controls";
+import { amountText, entityChip, factList, timeFact } from "./controls";
 import { accountLink, entityLink } from "../host";
 import { feedCounts, feedTimeline } from "./feed";
 import type { PageContext, PopupContent } from "./page";
@@ -87,7 +87,11 @@ function obligationSection(c: PageContext, el: HTMLElement, obligation: string):
     fact(t("obligation.account"), shownAccount(c.ledger, obligation));
     fact(t("obligation.original"), show.amount(r.original, obligation));
     fact(t("obligation.repaid"), show.amount(r.repaid, obligation));
-    if (r.lastRepaid) fact(t("obligation.lastRepaid"), r.lastRepaid.literal);
+    const repaid = r.lastRepaid;
+    if (repaid)
+      fact(t("obligation.lastRepaid"), undefined, (dd) => {
+        timeFact(dd, repaid, c.ledger);
+      });
     if (r.entities.length > 0)
       fact(t("transaction.entities"), undefined, (dd) => {
         for (const entity of r.entities)

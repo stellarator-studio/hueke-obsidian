@@ -463,6 +463,7 @@ export const nan: Bilingual = {
   "accountInfo.type.equity": { hani: "權益", latn: "Khuân-ik" },
   "accountInfo.type.income": { hani: "收入", latn: "Siu-ji̍p" },
   "accountInfo.type.expense": { hani: "支出", latn: "Tsi-tshut" },
+  "accountInfo.type.shared": { hani: "公家", latn: "Kong-ke" },
   "accountInfo.type.unknown": { hani: "毋知", latn: "M̄-tsai" },
   "accountInfo.anchor": { hani: "Anchor", latn: "Anchor" },
   "accountInfo.obligation": { hani: "義務", latn: "Gī-bū" },

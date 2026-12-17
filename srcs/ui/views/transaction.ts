@@ -39,7 +39,7 @@ import type { PageContext, PopupContent } from "./page";
 import { statusIcon } from "./status";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { icon } from "../icons";
-import { amountText, entityChip, factList, table } from "./controls";
+import { amountText, entityChip, factList, table, timeFact } from "./controls";
 
 export class TransactionDetails implements PopupContent {
   constructor(readonly id: string) {}
@@ -85,9 +85,13 @@ export class TransactionDetails implements PopupContent {
 
     const facts = createEl(el, "dl", { cls: "hueke-facts" });
     const fact = factList(facts);
-    fact(t("transaction.effective"), tx.effective.literal);
+    fact(t("transaction.effective"), undefined, (dd) => {
+      timeFact(dd, tx.effective, c.ledger);
+    });
     if (tx.accounting.literal !== tx.effective.literal)
-      fact(t("transaction.accounting"), tx.accounting.literal);
+      fact(t("transaction.accounting"), undefined, (dd) => {
+        timeFact(dd, tx.accounting, c.ledger);
+      });
     fact(t("transaction.status"), undefined, (dd) => {
       statusIcon(dd, statusOf(tx));
       dd.append(t(`status.${statusOf(tx)}`));
@@ -218,7 +222,9 @@ function posting(c: PageContext, el: HTMLElement, tx: Transaction, p: Posting): 
   if (p.price) fact(t("transaction.price"), show.amount(p.price));
   if (p.cost) fact(t("transaction.cost"), show.amount(p.cost));
   if (p.effective.literal !== tx.effective.literal)
-    fact(t("transaction.effective"), p.effective.literal);
+    fact(t("transaction.effective"), undefined, (dd) => {
+      timeFact(dd, p.effective, c.ledger);
+    });
   if (!p.id.startsWith("~")) fact(t("transaction.id"), `%${p.id}`);
   const refs = postingReferences(tx, p);
   if (refs.length > 0)

@@ -4,11 +4,10 @@
 // query with no clauses, so only tags on postings of occurred transactions are listed: not those
 // only on planned or cancelled ones.
 
-import { query, type AccountType, type Hueke, type Id } from "@hueke/hueke";
+import { compareText, query, type AccountType, type Hueke, type Id } from "@hueke/hueke";
 import { entityList } from "./entities";
 import { accountIndex, perLedger } from "./memo";
 import { obligationAccounts } from "./navigation";
-import { compareText } from "./order";
 import { accountType } from "./tree";
 
 export interface AccountNode {

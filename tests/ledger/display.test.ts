@@ -90,19 +90,20 @@ commodity GOLD
     });
     // Inherited from TWSE; `{leaf}` is the shown commodity's.
     expect(p.amount({ value: "1000", commodity: "TWSE:0050" })).toBe("1,000 shares (0050)");
-    expect(p.amount({ value: "-2.5", commodity: "GOLD" })).toBe("Gold -2.50");
+    expect(p.amount({ value: "-2.5", commodity: "GOLD" })).toBe("-Gold 2.50");
     expect(p.amount({ value: "120", commodity: "NTD" })).toBe("120 NTD");
     // The value alone has no format.
     expect(p.value({ value: "-2.5", commodity: "GOLD" })).toBe("-2.50");
   });
 
-  it("puts the value as shown into the format: in parentheses, or hidden", () => {
+  it("puts the sign before the format's whole text, parentheses around it, or hides the value", () => {
     const brackets = presenter(formats, {
       flipIncomeExpense: true,
       negative: "parentheses",
       hideAmounts: false,
     });
-    expect(brackets.amount({ value: "-2.5", commodity: "GOLD" })).toBe("Gold (2.50)");
+    expect(brackets.amount({ value: "-2.5", commodity: "GOLD" })).toBe("(Gold 2.50)");
+    expect(brackets.amount({ value: "-120", commodity: "NTD" })).toBe("(120) NTD");
     const hidden = presenter(formats, {
       flipIncomeExpense: true,
       negative: "minus",

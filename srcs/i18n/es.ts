@@ -356,6 +356,7 @@ export const es: Messages = {
   "accountInfo.type.equity": "Patrimonio",
   "accountInfo.type.income": "Ingresos",
   "accountInfo.type.expense": "Gastos",
+  "accountInfo.type.shared": "Compartida",
   "accountInfo.type.unknown": "Desconocido",
   "accountInfo.anchor": "Ancla",
   "accountInfo.obligation": "Obligación",

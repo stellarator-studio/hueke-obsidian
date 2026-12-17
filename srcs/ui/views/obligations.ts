@@ -17,9 +17,9 @@ import { obligationRows, obligationsByEntity } from "../../ledger/obligations";
 import { obligationOf } from "../../ledger/navigation";
 import { linkedSubject } from "../../ledger/linked";
 import { savedObject } from "../../ledger/saved";
-import { dateOf, timeOf } from "../../ledger/timeline";
+import { dateOf, timeOf, zonesOf } from "../../ledger/timeline";
 import { activatable, createDiv, createSpan } from "../dom";
-import { amountText } from "./controls";
+import { amountText, zoneChip } from "./controls";
 import { keptConditions } from "./conditions";
 import { transactionTitle } from "./feed";
 import { twisty } from "./tree";
@@ -100,7 +100,9 @@ export class ObligationsTab implements PageTab<ObligationsState> {
               c.popup({ kind: "transaction", id: p.transaction.id });
             });
             const text = createDiv(line, { cls: "hueke-tree-label" });
-            // The date, and after it, smaller, the time when one is written.
+            // Its zone when not the ledger's, the date, and after it, smaller, the time when one
+            // is written.
+            for (const zone of zonesOf(p.date, c.ledger.settings.timezone)) zoneChip(text, zone);
             const when = createSpan(text, { cls: "hueke-obligation-date", text: dateOf(p.date) });
             const time = timeOf(p.date);
             if (time !== undefined) createSpan(when, { cls: "hueke-obligation-time", text: time });

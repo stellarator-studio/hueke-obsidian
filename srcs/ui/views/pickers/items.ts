@@ -1,7 +1,7 @@
 // What every picker lists: an item, how a search matches it, how a row shows it, and items
 // counted by how often they are used.
 
-import { compareText } from "../../../ledger/order";
+import { compareText } from "@hueke/hueke";
 import { createSpan } from "../../dom";
 
 export interface PickerItem {

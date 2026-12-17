@@ -7,19 +7,17 @@
 // those four find at most one transaction.
 
 import {
-  negateValue,
-  query,
-  sumValues,
+  balanceChecks,
   timeOnAxis,
   type Amount,
   type Balance,
+  type BalanceCheck,
   type Diagnostic,
   type Hueke,
   type Transaction,
 } from "@hueke/hueke";
 import { filtered, NO_FILTERS, type Filters } from "./filters";
 import { perLedger } from "./memo";
-import { obligationOf } from "./navigation";
 import { postingRows } from "./rows";
 
 /** Whether Core generated a transaction for a `pad` Balance: it carries `system:balance`. */
@@ -116,29 +114,22 @@ export const balanceIndex = perLedger(
   (ledger: Hueke): ReadonlyMap<Balance, number> => new Map(ledger.balances.map((b, i) => [b, i])),
 );
 
+/** Each Balance's check by Core (`balanceChecks`), which gives them in the ledger's order. */
+const checks = perLedger((ledger: Hueke): ReadonlyMap<Balance, BalanceCheck> => {
+  const found = balanceChecks(ledger);
+  return new Map(ledger.balances.flatMap((b, i) => (found[i] ? [[b, found[i]] as const] : [])));
+});
+
 /**
- * A Balance's difference, as its card shows it: the padding its pad generated, on the asserted
- * account; when it fails, the recorded balance, plus the padding when it is written, minus the
- * asserted one, as Core's `balance.mismatch` reports it (hueke docs/core/balance.md): the
- * occurred postings on the account and under it up to its day, on the effective axis, limited to
- * its entity when it has one, except on an obligation, which an entity never narrows; otherwise
- * zero.
+ * A Balance's difference, as its card shows it, from Core's check of it (hueke
+ * docs/core/balance.md, "Balance checks"): the padding its pad generated, on the asserted
+ * account; zero when it holds; otherwise the recorded balance, plus the padding written, minus
+ * the asserted one, as `balance.mismatch` reports it.
  */
 export function assertionDifference(ledger: Hueke, a: Assertion): Amount {
-  const { balance: b, padding } = a;
-  const { commodity } = b.amount;
-  const padded = padding?.postings.find(
-    (p) => p.account === b.account && p.amount.commodity === commodity,
-  );
-  if (padded) return padded.amount;
-  if (!a.diagnostics.some((d) => d.severity !== "info")) return { value: "0", commodity };
-  let q = query(ledger).axis("effective").accounts(b.account).until(b.effective.literal);
-  if (b.entity !== undefined && obligationOf(ledger, b.account) === undefined)
-    q = q.entities(b.entity);
-  const recorded = q
-    .postings()
-    .filter((p) => p.amount.commodity === commodity)
-    .map((p) => p.amount.value);
-  const written = b.pad?.commodity === commodity ? [b.pad.value] : [];
-  return { value: sumValues([...recorded, ...written, negateValue(b.amount.value)]), commodity };
+  const found = checks(ledger).get(a.balance);
+  if (found?.padding) return found.padding;
+  if (!found || found.status === "holds")
+    return { value: "0", commodity: a.balance.amount.commodity };
+  return found.difference;
 }

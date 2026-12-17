@@ -17,6 +17,7 @@ const TYPES: Readonly<Record<AccountType, MessageKey>> = {
   equity: "accountInfo.type.equity",
   income: "accountInfo.type.income",
   expense: "accountInfo.type.expense",
+  shared: "accountInfo.type.shared",
 };
 
 export class AccountInfo implements PopupContent {

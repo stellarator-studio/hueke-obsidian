@@ -1,10 +1,16 @@
 // The filters the views share, turned into one query the way the CLI's filter options are
 // (hueke docs/cli.md, "Filters"). Empty text means the filter is not set.
 
-import { query, type Axis, type Hueke, type Query, type Transaction } from "@hueke/hueke";
+import {
+  compareText,
+  query,
+  type Axis,
+  type Hueke,
+  type Query,
+  type Transaction,
+} from "@hueke/hueke";
 import { savedObject, savedText } from "./saved";
 import { isEvent } from "./events";
-import { compareText } from "./order";
 import { keyOfTag, PLAIN, tagKey, taggedOrPrimary } from "./tags";
 import { dateOf, feed, type FeedItem } from "./timeline";
 

@@ -5,6 +5,7 @@ import { t } from "../../i18n";
 import type { Presenter } from "../../ledger/display";
 import { commodityTitle } from "../../ledger/format";
 import { diagnosticPlace, placeText, type Place } from "../../ledger/place";
+import { timeZones, withoutZones, zoneName, type Time } from "../../ledger/timeline";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import type { Host } from "../host";
 import { icon } from "../icons";
@@ -164,6 +165,21 @@ export function factList(
     if (value !== undefined) dd.textContent = value;
     fill?.(dd);
   };
+}
+
+/** A time zone as a chip, `Tokyo`, with its full name as the tooltip. */
+export function zoneChip(parent: HTMLElement, zone: string): HTMLElement {
+  return createSpan(parent, {
+    cls: "hueke-chip hueke-zone",
+    text: zoneName(zone),
+    attr: { title: zone },
+  });
+}
+
+/** A time in a fact: a chip per zone other than the ledger's, then the time without its zones. */
+export function timeFact(dd: HTMLElement, time: Time, ledger: Hueke): void {
+  for (const zone of timeZones(ledger, time)) zoneChip(dd, zone);
+  dd.append(withoutZones(time.literal));
 }
 
 /** An entity as a chip shows it. */

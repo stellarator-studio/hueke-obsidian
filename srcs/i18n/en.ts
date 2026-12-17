@@ -354,6 +354,7 @@ export const en = {
   "accountInfo.type.equity": "Equity",
   "accountInfo.type.income": "Income",
   "accountInfo.type.expense": "Expense",
+  "accountInfo.type.shared": "Shared",
   "accountInfo.type.unknown": "Unknown",
   "accountInfo.anchor": "Anchor",
   "accountInfo.obligation": "Obligation",

@@ -352,6 +352,7 @@ export const hak: Messages = {
   "accountInfo.type.equity": "權益",
   "accountInfo.type.income": "收入",
   "accountInfo.type.expense": "支出",
+  "accountInfo.type.shared": "公家",
   "accountInfo.type.unknown": "毋知",
   "accountInfo.anchor": "Anchor",
   "accountInfo.obligation": "義務",

@@ -5,6 +5,7 @@
 // for display.
 
 import {
+  compareText,
   multiplyValues,
   query,
   type Breakdown,
@@ -14,7 +15,7 @@ import {
 import { sumByCommodity } from "./amounts";
 import type { Presenter } from "./display";
 import { perLedger } from "./memo";
-import { byUse, compareText } from "./order";
+import { byUse } from "./order";
 
 export interface BreakdownName {
   readonly name: string;

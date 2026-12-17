@@ -15,7 +15,7 @@ import type { StatusKind } from "../../ledger/status";
 import { drawInSteps, type Steps } from "./steps";
 import { activatable, createDiv, createSpan } from "../dom";
 import { statusIcon } from "./status";
-import { entityChip, type ChipEntity } from "./controls";
+import { entityChip, zoneChip, type ChipEntity } from "./controls";
 
 export function timeline(el: HTMLElement): HTMLElement {
   return createDiv(el, { cls: "hueke-timeline" });
@@ -207,6 +207,8 @@ export interface Card {
   /** Drawn in place of the state. */
   readonly kind?: CardKind;
   readonly time?: string; // time of day, "12:30"
+  /** The time's zone, as a chip before the time, when it is not the ledger's. */
+  readonly zone?: string;
   /** What the record is linked to, after the time and the entities. */
   readonly link?: LinkMark;
   /** The transaction's primary tag as a chip after the time, `^travel`, when the card shows it. */
@@ -259,6 +261,7 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
       ...(c.kind.title !== undefined && { attr: { title: c.kind.title } }),
     });
   else if (c.status) statusIcon(when, c.status);
+  if (c.zone !== undefined) zoneChip(when, c.zone);
   if (c.time !== undefined) createSpan(when, { cls: "hueke-card-time", text: c.time });
   if (c.primaryTag !== undefined)
     createSpan(when, {

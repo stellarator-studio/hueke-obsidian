@@ -4,7 +4,7 @@
 // other conditions too; the commodity condition reads the commodity the line is written in. Above
 // the timeline, how many lines there are and their totals by commodity, never converted.
 
-import { timeOnAxis, type BreakdownLineRow, type Hueke } from "@hueke/hueke";
+import { timeOnAxis, timeText, type BreakdownLineRow, type Hueke } from "@hueke/hueke";
 import { t } from "../../../i18n";
 import {
   breakdownsByUse,
@@ -17,7 +17,7 @@ import {
 } from "../../../ledger/breakdowns";
 import { filtered, list, type Filters } from "../../../ledger/filters";
 import { postingReferences } from "../../../ledger/notes";
-import { byDate, newestFirst, timeOf } from "../../../ledger/timeline";
+import { byDate, newestFirst, timeOf, zonesOf } from "../../../ledger/timeline";
 import { shownAccount } from "../../../ledger/navigation";
 import { createDiv, createEl } from "../../dom";
 import { accountLink } from "../../host";
@@ -54,7 +54,10 @@ export function breakdownLines(
   const lines: Dated[] = filtered(c.ledger, filters)
     .breakdownLines()
     .filter((r) => lineInCommodities(r.line, chosen))
-    .map((row) => ({ date: timeOnAxis(row.transaction, row.posting, axis).literal, row }));
+    .map((row) => ({
+      date: timeText(timeOnAxis(row.transaction, row.posting, axis), c.ledger.settings.timezone),
+      row,
+    }));
   if (lines.length === 0) {
     createDiv(el, { cls: "hueke-empty", text: t("breakdown.empty") });
     return;
@@ -102,6 +105,7 @@ function nameItem(x: BreakdownName): PickerItem {
 function lineCard(c: PageContext, el: HTMLElement, x: Dated, filters: Filters): void {
   const { transaction, posting, line } = x.row;
   const time = timeOf(x.date);
+  const [zone] = zonesOf(x.date, c.ledger.settings.timezone);
   const total = lineTotal(line);
   const account = shownAccount(c.ledger, posting.account);
   const quantity = line.quantity ? quantityText(line.quantity) : undefined;
@@ -111,6 +115,7 @@ function lineCard(c: PageContext, el: HTMLElement, x: Dated, filters: Filters): 
   const note = [quantity, unitPrice].filter((s) => s !== undefined).join(" × ");
   card(el, {
     ...(time !== undefined && { time }),
+    ...(zone !== undefined && { zone }),
     title: transactionTitle(c.ledger, transaction),
     entities: entityChips(c, postingReferences(transaction, posting)),
     ...(total && {
