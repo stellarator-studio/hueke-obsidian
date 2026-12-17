@@ -1,0 +1,306 @@
+/* The reading view of a ledger file, drawn over the Markdown Obsidian renders of it. */
+
+/* The rendered Markdown stays, hidden: Obsidian keeps working with it, such as for search. */
+.hueke-reading > :not(.hueke-reader) {
+  display: none !important;
+}
+
+.hueke-reader {
+  height: 100%;
+  overflow-y: auto;
+  /* As a note's: above and below, then at the sides. */
+  padding: var(--file-margins);
+  padding-bottom: var(--size-4-12);
+}
+
+.is-mobile .hueke-reader {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+.hueke-reader-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.hueke-reader-path {
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+}
+
+/* The name as a note's title, on phones alone: elsewhere the path is the title. */
+.hueke-reader-name {
+  display: none;
+  font-family: var(--font-text);
+  font-size: var(--font-preferred-size);
+  overflow-wrap: anywhere;
+}
+
+/* The header floats over the view: room for it, as a note leaves. Its buttons open the ledger and
+   edit the file already. */
+.is-phone .hueke-reader {
+  padding-top: var(--view-top-spacing-markdown);
+}
+
+.is-phone .hueke-reader-name {
+  display: block;
+}
+
+.is-phone .hueke-reader-path {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-normal);
+}
+
+.is-phone .hueke-reader-buttons {
+  display: none;
+}
+
+.hueke-reader-ledger {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+
+.hueke-reader-ledger:hover {
+  color: var(--text-accent);
+}
+
+.hueke-reader-buttons {
+  display: flex;
+  margin-left: auto;
+}
+
+.hueke-reader-note {
+  margin-top: var(--size-4-1);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.hueke-reader-comments {
+  margin: var(--size-4-2) 0 0;
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  white-space: pre-wrap;
+}
+
+.hueke-reader-section {
+  margin-top: var(--size-4-6);
+}
+
+.hueke-reader-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding-bottom: var(--size-4-1);
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-weight: var(--font-semibold);
+}
+
+.hueke-reader-section-title .clickable-icon {
+  margin-left: auto;
+}
+
+.hueke-reader-section-title .clickable-icon.is-active {
+  color: var(--text-accent);
+}
+
+/* Settings: name, value in effect, and where it is written or that it is the default. */
+.hueke-reader-settings {
+  display: grid;
+  grid-template-columns: max-content 1fr max-content;
+  gap: var(--size-2-2) var(--size-4-4);
+  margin-top: var(--size-4-2);
+  font-size: var(--font-ui-small);
+}
+
+.hueke-reader-setting {
+  display: contents;
+}
+
+.hueke-reader-setting-name {
+  color: var(--text-muted);
+}
+
+.hueke-reader-setting-value {
+  overflow-wrap: anywhere;
+}
+
+.hueke-reader-setting.is-default .hueke-reader-setting-value,
+.hueke-reader-setting.is-default .hueke-reader-setting-place {
+  color: var(--text-faint);
+}
+
+.hueke-reader-setting-place {
+  font-family: var(--font-monospace);
+  color: var(--text-muted);
+  text-align: right;
+}
+
+/* Directives: one line each, as dense as a list of lines. */
+.hueke-reader-list {
+  margin-top: var(--size-4-2);
+  font-size: var(--font-ui-small);
+}
+
+.hueke-reader-row {
+  border-bottom: 1px solid var(--background-modifier-border-hover);
+}
+
+.hueke-reader-summary {
+  display: grid;
+  grid-template-columns: 3.5em max-content minmax(0, 1fr) max-content;
+  align-items: baseline;
+  gap: var(--size-4-2);
+  padding: var(--size-2-1) var(--size-2-2);
+  cursor: pointer;
+}
+
+.hueke-reader-summary:hover {
+  background: var(--background-modifier-hover);
+}
+
+.hueke-reader-row.has-error .hueke-reader-summary {
+  box-shadow: inset 2px 0 0 var(--hueke-error);
+}
+
+.hueke-reader-row.has-warning .hueke-reader-summary {
+  box-shadow: inset 2px 0 0 var(--hueke-warning);
+}
+
+.hueke-reader-line {
+  font-family: var(--font-monospace);
+  color: var(--text-faint);
+  text-align: right;
+}
+
+.hueke-reader-kind {
+  font-family: var(--font-monospace);
+  color: var(--hueke-syntax-keyword);
+}
+
+.hueke-reader-main {
+  display: flex;
+  gap: var(--size-4-2);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.hueke-reader-part {
+  flex: 0 0 auto;
+}
+
+/* The accounts of a transaction take what room is left and give way first. */
+.hueke-reader-accounts {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+
+.hueke-reader-date {
+  font-family: var(--font-monospace);
+  color: var(--hueke-syntax-time);
+}
+
+.hueke-reader-faint {
+  color: var(--text-faint);
+}
+
+.hueke-reader-aside {
+  display: flex;
+  gap: var(--size-4-2);
+  font-family: var(--font-monospace);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hueke-reader-check {
+  font-family: var(--font-interface);
+}
+
+.hueke-reader-check.is-ok {
+  color: var(--text-success);
+}
+
+/* Text as written, without a frame: a directive opened by itself has a bar beside it. */
+.hueke-reader-text {
+  font-family: var(--font-monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.hueke-reader-row > .hueke-reader-text {
+  margin: 0 0 var(--size-4-2) calc(3.5em + var(--size-4-2) + var(--size-2-2));
+  padding-inline-start: var(--size-4-2);
+  border-inline-start: 2px solid var(--background-modifier-border-hover);
+}
+
+/* Every text shown: one after the other, with the line numbers beside them, as in the file. */
+.hueke-reader-written {
+  display: grid;
+  grid-template-columns: 3.5em minmax(0, 1fr) max-content;
+  gap: var(--size-4-2);
+  padding: var(--size-2-1) var(--size-2-2);
+}
+
+.hueke-reader-written > .hueke-reader-aside {
+  align-items: flex-start;
+}
+
+.hueke-reader-written .clickable-icon {
+  --icon-size: var(--icon-xs);
+  padding: var(--size-2-1);
+  color: var(--text-faint);
+}
+
+.hueke-reader-written.has-error {
+  box-shadow: inset 2px 0 0 var(--hueke-error);
+}
+
+.hueke-reader-written.has-warning {
+  box-shadow: inset 2px 0 0 var(--hueke-warning);
+}
+
+.hueke-reader-row > .hueke-option-diagnostic {
+  margin-left: calc(3.5em + var(--size-4-2) + var(--size-2-2));
+}
+
+.hueke-reader-more {
+  margin-top: var(--size-4-2);
+}
+
+/* Narrow: the accounts of a transaction go. A setting has the place it is written under its value,
+   and by default none, as its color says so. */
+@container hueke (max-width: 420px) {
+  .hueke-reader-settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hueke-reader-setting-place {
+    grid-column: 2;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  .hueke-reader-setting.is-default .hueke-reader-setting-place {
+    display: none;
+  }
+
+  .hueke-reader-accounts {
+    display: none;
+  }
+
+  .hueke-reader-summary {
+    grid-template-columns: 2.5em max-content minmax(0, 1fr) max-content;
+  }
+
+  .hueke-reader-written {
+    grid-template-columns: 2.5em minmax(0, 1fr) max-content;
+  }
+}

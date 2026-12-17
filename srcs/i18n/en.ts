@@ -194,9 +194,15 @@ export const en = {
   "settings.roots.failed": "{root}: loading failed: {message}",
   "settings.strict": "Strict mode",
   "settings.strict.desc": "Accounts, commodities and entities must be declared before use.",
-  "settings.sourceMode": "Open ledgers in source mode",
-  "settings.sourceMode.desc":
-    "Live Preview renders some ledger syntax as Markdown, such as tags and list lines.",
+  "settings.openMode": "Open ledger files in",
+  "settings.openMode.desc":
+    "Except with Obsidian's default, editing a ledger file uses source mode: Live Preview renders some ledger syntax as Markdown, such as tags and list lines.",
+  "settings.openMode.reading": "Reading view",
+  "settings.openMode.source": "Source mode",
+  "settings.openMode.default": "Obsidian's default",
+  "settings.readerText": "Show directives' text",
+  "settings.readerText.desc":
+    "A ledger file's reading view shows the text of every directive, not only one line for each.",
 
   "view.ledger.active": "Active file ({root})",
   "view.ledger.summary": "{transactions} transactions · {files} files",
@@ -285,6 +291,23 @@ export const en = {
   "severity.warning": "Warnings",
   "severity.info": "Info",
   "diagnostics.none": "No problems.",
+
+  "reader.partOf": "Part of {root}",
+  "reader.alone": "Not in a ledger of the scope: shown as written, without checks.",
+  "reader.loading": "Loading its ledger: shown as written meanwhile.",
+  "reader.includedBy": "Included by",
+  "reader.includes": "Includes",
+  "reader.dates": "Transactions",
+  "reader.problems": "Problems",
+  "reader.problems.count": "{errors} errors, {warnings} warnings",
+  "reader.edit": "Edit",
+  "reader.settings": "Settings",
+  "reader.settings.ignored": "Not in effect: only the root file's settings apply.",
+  "reader.directives": "Directives",
+  "reader.all": "All",
+  "reader.transaction": "Transaction",
+  "reader.text": "Show the text of every directive",
+  "reader.empty": "No directives.",
 
   "reconcile.choose": "Choose an account.",
   "reconcile.empty": "No postings or Balances on this account.",

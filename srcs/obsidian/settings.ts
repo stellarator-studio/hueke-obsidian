@@ -10,19 +10,33 @@ import {
 } from "../ui/settings";
 import type HuekePlugin from "./main";
 
+/**
+ * How a .hueke file opens: in its reading view, or in source mode, or as Obsidian opens notes.
+ * Except with Obsidian's way, editing one is in source mode, so Live Preview does not render
+ * `#tag` or `- ` lines.
+ */
+export type OpenMode = "reading" | "source" | "default";
+
+const OPEN_MODES: readonly OpenMode[] = ["reading", "source", "default"];
+
 /** The shared settings, with the scope as vault paths, and those of Obsidian's editor. */
 export interface HuekeSettings extends LedgerSettings {
-  /** Open .hueke files in source mode, so Live Preview does not render `#tag` or `- ` lines. */
-  readonly sourceMode: boolean;
+  readonly openMode: OpenMode;
 }
 
-export const DEFAULT_SETTINGS: HuekeSettings = { ...DEFAULT_LEDGER_SETTINGS, sourceMode: true };
+export const DEFAULT_SETTINGS: HuekeSettings = { ...DEFAULT_LEDGER_SETTINGS, openMode: "reading" };
 
-/** Settings read back from saved data; a single `root` from earlier versions becomes the scope. */
+/**
+ * Settings read back from saved data. From earlier versions, a single `root` becomes the scope,
+ * and `sourceMode` turned off becomes Obsidian's way of opening files.
+ */
 export function settingsFrom(data: unknown): HuekeSettings {
   const d = savedObject(data);
   const scope = savedText(d, "scope", savedText(d, "root", ""));
-  return { ...ledgerSettingsFrom({ ...d, scope }), sourceMode: d.sourceMode !== false };
+  const openMode =
+    OPEN_MODES.find((m) => m === d.openMode) ??
+    (d.sourceMode === false ? "default" : DEFAULT_SETTINGS.openMode);
+  return { ...ledgerSettingsFrom({ ...d, scope }), openMode };
 }
 
 export class HuekeSettingTab extends PluginSettingTab {
@@ -86,13 +100,15 @@ export class HuekeSettingTab extends PluginSettingTab {
     new Setting(containerEl).setName(t("settings.editor")).setHeading();
 
     new Setting(containerEl)
-      .setName(t("settings.sourceMode"))
-      .setDesc(t("settings.sourceMode.desc"))
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.sourceMode).onChange(async (sourceMode) => {
-          await this.plugin.update({ sourceMode }, false);
-        }),
-      );
+      .setName(t("settings.openMode"))
+      .setDesc(t("settings.openMode.desc"))
+      .addDropdown((d) => {
+        for (const mode of OPEN_MODES) d.addOption(mode, t(`settings.openMode.${mode}`));
+        d.setValue(this.plugin.settings.openMode).onChange(async (value) => {
+          const openMode = OPEN_MODES.find((m) => m === value);
+          if (openMode) await this.plugin.update({ openMode }, false);
+        });
+      });
   }
 
   /** One of the shared settings, as Obsidian draws a setting. */

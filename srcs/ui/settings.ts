@@ -39,6 +39,8 @@ export interface LedgerSettings extends LoadSettings {
   readonly priceFile: string;
   /** Prices used when a ledger has nothing to convert by, edited in the commodity dialog. */
   readonly fallbackPrices: readonly PriceEntry[];
+  /** A ledger file's reading view shows every directive's text, not only one line for each. */
+  readonly readerText: boolean;
 }
 
 export const DEFAULT_LEDGER_SETTINGS: LedgerSettings = {
@@ -51,6 +53,7 @@ export const DEFAULT_LEDGER_SETTINGS: LedgerSettings = {
   reportCommodity: "",
   priceFile: "",
   fallbackPrices: [],
+  readerText: false,
 };
 
 /**
@@ -111,6 +114,7 @@ export function ledgerSettingsFrom(data: unknown): LedgerSettings {
     reportCommodity: savedText(d, "reportCommodity", ""),
     priceFile: savedText(d, "priceFile", ""),
     fallbackPrices: fallbackFrom(d.fallbackPrices),
+    readerText: d.readerText === true,
   };
 }
 
@@ -234,6 +238,14 @@ export const SHARED_SETTINGS: readonly SettingGroup[] = [
         reload: false,
         get: (s) => s.hideAmounts,
         set: (hideAmounts) => ({ hideAmounts }),
+      },
+      {
+        kind: "toggle",
+        name: "settings.readerText",
+        desc: "settings.readerText.desc",
+        reload: false,
+        get: (s) => s.readerText,
+        set: (readerText) => ({ readerText }),
       },
     ],
   },

@@ -26,6 +26,7 @@ import { ICON, ICON_SVG } from "../ui/icon";
 import { setIconDrawer } from "../ui/icons";
 import { isLedgerPath, LedgerStore } from "../ledger/store";
 import { CATALOG_VIEW, CatalogView } from "../ui/views/catalog";
+import { ModuleReader } from "../ui/views/module";
 import { LEDGER_VIEW, LedgerPage, pageState } from "../ui/views/page";
 import { openDialog } from "./dialog";
 import { hideTooltip, showTooltip } from "./tooltip";
@@ -46,6 +47,10 @@ export default class HuekePlugin extends Plugin {
    * disabling and enabling the plugin, as an update does, left a second button.
    */
   readonly #actions = new Map<MarkdownView, HTMLElement>();
+  /** The reading view drawn in each editor showing a .hueke file in reading mode. */
+  readonly #readers = new Map<MarkdownView, MountedReader>();
+  /** The file each editor showed when its opening mode was last applied. */
+  readonly #opened = new WeakMap<MarkdownView, string>();
 
   override async onload(): Promise<void> {
     // The interface language comes before anything is named, such as the commands.
@@ -157,13 +162,15 @@ export default class HuekePlugin extends Plugin {
     this.registerEditorExtension(ledgerEditor(this.store, pathOf));
     this.registerEvent(
       this.app.workspace.on("file-open", (file) => {
+        // A tab that showed a ledger file's reading view may now show another file.
+        void this.#followModes();
         if (file?.extension !== "hueke") return;
         const before = this.activeRoot();
         this.#lastFile = file.path;
         // Its diagnostics are drawn in the editor once its ledger is loaded.
         const root = this.activeRoot();
         if (root !== undefined) this.store.want(root);
-        void this.#toSourceMode();
+        void this.#applyOpenMode();
         // Only the views that follow the active file's ledger change, and only when it moves.
         if (this.activeRoot() === before) return;
         this.#refreshViews();
@@ -173,6 +180,8 @@ export default class HuekePlugin extends Plugin {
     this.registerEvent(
       this.app.workspace.on("layout-change", () => {
         this.#updateActions();
+        // A switch between reading and editing is a change of layout.
+        void this.#followModes();
         // The ledger page may have opened or closed.
         this.#refreshCatalog();
       }),
@@ -212,21 +221,40 @@ export default class HuekePlugin extends Plugin {
         if (isLedgerPath(file.path)) this.store.schedule();
       };
       this.registerEvent(this.app.vault.on("create", changed));
-      this.registerEvent(this.app.vault.on("modify", changed));
+      this.registerEvent(
+        this.app.vault.on("modify", (file) => {
+          changed(file);
+          this.#refreshReaders(file.path);
+        }),
+      );
       this.registerEvent(this.app.vault.on("delete", changed));
       this.registerEvent(
         this.app.vault.on("rename", (file, old) => {
-          if (isLedgerPath(file.path) || isLedgerPath(old)) this.store.schedule();
+          if (!isLedgerPath(file.path) && !isLedgerPath(old)) return;
+          this.store.schedule();
+          // An editor that showed the file under its old name still shows it.
+          for (const leaf of this.app.workspace.getLeavesOfType("markdown"))
+            if (leaf.view instanceof MarkdownView && this.#opened.get(leaf.view) === old)
+              this.#opened.set(leaf.view, file.path);
+          // A reading view follows its file to the new path.
+          void this.#followModes();
         }),
       );
       void this.store.reload();
       void this.#ensureCatalog();
+      // The tabs restored at start-up, or open when the plugin is enabled, stay as they were.
+      for (const leaf of this.app.workspace.getLeavesOfType("markdown"))
+        if (leaf.view instanceof MarkdownView && leaf.view.file?.extension === "hueke")
+          this.#opened.set(leaf.view, leaf.view.file.path);
+      void this.#followModes();
     });
   }
 
   override onunload(): void {
     for (const action of this.#actions.values()) action.remove();
     this.#actions.clear();
+    for (const mounted of this.#readers.values()) mounted.unmount();
+    this.#readers.clear();
     hideTooltip();
     this.store.dispose();
   }
@@ -360,11 +388,28 @@ export default class HuekePlugin extends Plugin {
       workspace.getLeaf("tab");
     if (!(leaf.view instanceof MarkdownView && leaf.view.file?.path === file.path))
       await leaf.openFile(file);
+    // Opened to be edited at a place: not as the opening mode says.
+    if (leaf.view instanceof MarkdownView) this.#opened.set(leaf.view, file.path);
     await workspace.revealLeaf(leaf);
     this.#closeDrawers();
     const view = leaf.view;
     if (!(view instanceof MarkdownView) || place.line === undefined) return;
-    const pos = { line: place.line - 1, ch: (place.column ?? 1) - 1 };
+    await this.#edit(view, place.line, place.column);
+  }
+
+  /**
+   * Edits the file an editor shows, leaving its reading view, at a line and column (1-based) when
+   * given. Except with Obsidian's way of opening files, editing is in source mode.
+   */
+  async #edit(view: MarkdownView, line?: number, column?: number): Promise<void> {
+    if (view.getMode() !== "source") {
+      const state = view.getState();
+      const source = this.settings.openMode === "default" ? state.source : true;
+      await view.setState({ ...state, mode: "source", source }, { history: false });
+      void this.#followModes();
+    }
+    if (line === undefined) return;
+    const pos = { line: line - 1, ch: (column ?? 1) - 1 };
     view.editor.setCursor(pos);
     view.editor.scrollIntoView({ from: pos, to: pos }, true);
     view.editor.focus();
@@ -410,15 +455,116 @@ export default class HuekePlugin extends Plugin {
     this.app.workspace.iterateAllLeaves((leaf) => {
       if (leaf.view instanceof PanelView) leaf.view.panel.refresh();
     });
+    for (const mounted of this.#readers.values()) mounted.reader.refresh();
   }
 
-  async #toSourceMode(): Promise<void> {
-    if (!this.settings.sourceMode) return;
+  /**
+   * Opens a .hueke file newly shown in the active editor as the setting says: in its reading view
+   * or in source mode, or as Obsidian opens it. An editor coming back to a file it already shows,
+   * such as on switching tabs, stays as it was left.
+   */
+  async #applyOpenMode(): Promise<void> {
     const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-    if (view?.file?.extension !== "hueke") return;
+    const path = view?.file?.extension === "hueke" ? view.file.path : undefined;
+    if (!view || path === undefined || this.#opened.get(view) === path) return;
+    this.#opened.set(view, path);
     const state = view.getState();
-    if (state.mode === "source" && state.source === true) return;
-    await view.setState({ ...state, mode: "source", source: true }, { history: false });
+    switch (this.settings.openMode) {
+      case "reading":
+        if (state.mode !== "preview")
+          await view.setState({ ...state, mode: "preview" }, { history: false });
+        break;
+      case "source":
+        if (state.mode !== "source" || state.source !== true)
+          await view.setState({ ...state, mode: "source", source: true }, { history: false });
+        break;
+      case "default":
+        break;
+    }
+    await this.#followModes();
+  }
+
+  /**
+   * Draws the reading view in every editor showing a .hueke file in reading mode, and only there;
+   * an editor of one in Live Preview goes to source mode, unless Obsidian's way is chosen.
+   */
+  async #followModes(): Promise<void> {
+    const shown = new Set<MarkdownView>();
+    const editing: MarkdownView[] = [];
+    for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
+      const view = leaf.view;
+      if (!(view instanceof MarkdownView) || view.file?.extension !== "hueke") continue;
+      const path = view.file.path;
+      if (view.getMode() !== "preview") {
+        if (this.settings.openMode !== "default" && view.getState().source !== true)
+          editing.push(view);
+        continue;
+      }
+      shown.add(view);
+      const mounted = this.#readers.get(view);
+      if (mounted?.path === path) continue;
+      mounted?.unmount();
+      this.#readers.set(view, this.#mountReader(view, path));
+    }
+    for (const [view, mounted] of this.#readers)
+      if (!shown.has(view)) {
+        mounted.unmount();
+        this.#readers.delete(view);
+      }
+    for (const view of editing)
+      await view.setState({ ...view.getState(), source: true }, { history: false });
+  }
+
+  /**
+   * Draws again the reading views of a file that changed. Obsidian gives the editor the new text
+   * after the change is reported, so they wait a moment; a file of a loaded ledger is drawn again
+   * by the reload as well.
+   */
+  #refreshReaders(path: string): void {
+    for (const mounted of this.#readers.values())
+      if (mounted.path === path)
+        window.setTimeout(() => {
+          mounted.reader.refresh();
+        }, 250);
+  }
+
+  /**
+   * The reading view of a .hueke file, over the Markdown Obsidian renders of it, which it hides.
+   * Obsidian reports a file as opened before its editor has the text (`data` is then null, though
+   * typed as a string): the file is then read here, and the view drawn once it is.
+   */
+  #mountReader(view: MarkdownView, path: string): MountedReader {
+    const preview = view.previewMode.containerEl;
+    preview.classList.add("hueke-reading");
+    // One left behind, as by a version of the plugin that failed, would take half of the page.
+    for (const left of preview.querySelectorAll(":scope > .hueke-reader")) left.remove();
+    const el = preview.createDiv();
+    let read: string | undefined;
+    const text = (): string | undefined => {
+      const data: unknown = view.data;
+      return typeof data === "string" ? data : read;
+    };
+    const reader = new ModuleReader(this.host, {
+      path,
+      text,
+      edit: (line) => void this.#edit(view, line),
+    });
+    const stop = reader.mount(el);
+    const file = this.app.vault.getFileByPath(path);
+    if (text() === undefined && file)
+      void this.app.vault.cachedRead(file).then((found) => {
+        read = found;
+        reader.refresh();
+      });
+    return {
+      path,
+      reader,
+      unmount: () => {
+        stop();
+        el.remove();
+        preview.classList.remove("hueke-reading");
+      },
+    };
   }
 
   /** A dashboard button in the header of every editor showing a ledger's root, and only there. */
@@ -479,4 +625,11 @@ export default class HuekePlugin extends Plugin {
 function pathOf(view: EditorView): string | undefined {
   const file = view.state.field(editorInfoField, false)?.file;
   return file?.extension === "hueke" ? file.path : undefined;
+}
+
+/** A reading view drawn in an editor: the file it shows, and what takes it away. */
+interface MountedReader {
+  readonly path: string;
+  readonly reader: ModuleReader;
+  readonly unmount: () => void;
 }

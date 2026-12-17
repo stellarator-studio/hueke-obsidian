@@ -5,6 +5,23 @@
   font-family: var(--font-monospace);
 }
 
+/*
+ * Obsidian draws a Markdown `#tag` as a pill, smaller and padded, even in source mode. Its tags stop
+ * at `:`, so only `#shared` of `#shared:group:anchor` became a pill and the columns after it moved.
+ * A ledger tag is colored by its token alone.
+ */
+.markdown-source-view.mod-cm6 .cm-editor.hueke-editor span.cm-hashtag {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  text-decoration: none;
+}
+
 .hueke-tok-comment,
 .hueke-tok-meta {
   color: var(--text-faint);

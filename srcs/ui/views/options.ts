@@ -22,7 +22,8 @@ import { choicePicker } from "./pickers/choice";
 const STRICT_KINDS = ["account", "commodity", "entity"] as const;
 const DEFAULT_MERGED_ROOT = "IncomeExpenses";
 
-const NAMES: Readonly<Record<OptionName, MessageKey>> = {
+/** The name of each setting in the interface. */
+export const OPTION_LABELS: Readonly<Record<OptionName, MessageKey>> = {
   timezone: "options.timezone",
   "pad-account": "options.padAccount",
   "week-start": "options.weekStart",
@@ -106,7 +107,7 @@ export class LedgerOptions implements PopupContent {
     else
       for (const state of states) {
         const part = createDiv(control, { cls: "hueke-option-part" });
-        createSpan(part, { cls: "hueke-option-part-name", text: t(NAMES[state.name]) });
+        createSpan(part, { cls: "hueke-option-part-name", text: t(OPTION_LABELS[state.name]) });
         this.#control(c, part, state);
         this.#marks(c, part, state);
       }

@@ -287,13 +287,21 @@ export const nan: Bilingual = {
     hani: "口座、商品佮對象愛先宣告才會當用。",
     latn: "Kháu-tsō, siong-phín kah tuì-siōng ài sing suan-kò tsiah ē-tàng iōng.",
   },
-  "settings.sourceMode": {
-    hani: "用原始碼模式拍開數簿",
-    latn: "Iōng guân-sí-bé bôo-sik phah-khui siàu-phōo",
+  "settings.openMode": {
+    hani: "數簿檔案拍開的方式",
+    latn: "Siàu-phōo tóng-àn phah-khui ê hong-sik",
   },
-  "settings.sourceMode.desc": {
-    hani: "即時預覽會共一寡數簿語法當做 Markdown 顯示，親像標籤佮清單逝。",
-    latn: "Tsik-sî ī-lám ē kā tsi̍t-kuá siàu-phōo gí-huat tòng-tsò Markdown hián-sī, tshin-tshiūnn phiau-tsiam kah tshing-tuann tsuā.",
+  "settings.openMode.desc": {
+    hani: "除了 Obsidian 的預設，編輯數簿檔案攏用原始碼模式：即時預覽會共一寡數簿語法當做 Markdown 顯示，親像標籤佮清單逝。",
+    latn: "Tû-liáu Obsidian ê ī-siat, pian-tsi̍p siàu-phōo tóng-àn lóng iōng guân-sí-bé bôo-sik: tsik-sî ī-lám ē kā tsi̍t-kuá siàu-phōo gí-huat tòng-tsò Markdown hián-sī, tshin-tshiūnn phiau-tsiam kah tshing-tuann tsuā.",
+  },
+  "settings.openMode.reading": { hani: "閱讀模式", latn: "Ua̍t-tho̍k bôo-sik" },
+  "settings.openMode.source": { hani: "原始碼模式", latn: "Guân-sí-bé bôo-sik" },
+  "settings.openMode.default": { hani: "Obsidian 的預設", latn: "Obsidian ê ī-siat" },
+  "settings.readerText": { hani: "顯示指令的原文", latn: "Hián-sī tsí-līng ê guân-bûn" },
+  "settings.readerText.desc": {
+    hani: "數簿檔案的閱讀模式顯示逐條指令的原文，毋是一條一逝爾爾。",
+    latn: "Siàu-phōo tóng-àn ê ua̍t-tho̍k bôo-sik hián-sī ta̍k-tiâu tsí-līng ê guân-bûn, m̄-sī tsi̍t-tiâu tsi̍t-tsuā niā-niā.",
   },
 
   "view.ledger.active": { hani: "這馬的檔案（{root}）", latn: "Tsit-má ê tóng-àn ({root})" },
@@ -404,6 +412,35 @@ export const nan: Bilingual = {
   "severity.warning": { hani: "警告", latn: "Kíng-kò" },
   "severity.info": { hani: "資訊", latn: "Tsu-sìn" },
   "diagnostics.none": { hani: "無問題。", latn: "Bô būn-tê." },
+
+  "reader.partOf": { hani: "屬於 {root}", latn: "Sio̍k-î {root}" },
+  "reader.alone": {
+    hani: "無佇範圍內底的數簿：照寫的顯示，無檢查。",
+    latn: "Bô tī huān-uî lāi-té ê siàu-phōo: tsiàu siá--ê hián-sī, bô kiám-tshâ.",
+  },
+  "reader.loading": {
+    hani: "當咧載入伊的數簿：這陣先照寫的顯示。",
+    latn: "Tng-leh tsài-ji̍p i ê siàu-phōo: tsit-tsūn sing tsiàu siá--ê hián-sī.",
+  },
+  "reader.includedBy": { hani: "引入伊的檔案", latn: "In-ji̍p i ê tóng-àn" },
+  "reader.includes": { hani: "引入的檔案", latn: "In-ji̍p ê tóng-àn" },
+  "reader.dates": { hani: "交易", latn: "Kau-i̍k" },
+  "reader.problems": { hani: "問題", latn: "Būn-tê" },
+  "reader.problems.count": {
+    hani: "{errors} 个錯誤、{warnings} 个警告",
+    latn: "{errors} ê tshò-ngōo, {warnings} ê kíng-kò",
+  },
+  "reader.edit": { hani: "編輯", latn: "Pian-tsi̍p" },
+  "reader.settings": { hani: "設定", latn: "Siat-tīng" },
+  "reader.settings.ignored": {
+    hani: "無效：干焦 root 檔案的設定有效。",
+    latn: "Bô-hāu: kan-na root tóng-àn ê siat-tīng ū-hāu.",
+  },
+  "reader.directives": { hani: "指令", latn: "Tsí-līng" },
+  "reader.all": { hani: "全部", latn: "Tsuân-pōo" },
+  "reader.transaction": { hani: "交易", latn: "Kau-i̍k" },
+  "reader.text": { hani: "顯示逐條指令的原文", latn: "Hián-sī ta̍k-tiâu tsí-līng ê guân-bûn" },
+  "reader.empty": { hani: "無指令。", latn: "Bô tsí-līng." },
 
   "reconcile.choose": { hani: "請揀一个口座。", latn: "Tshiánn kíng tsi̍t ê kháu-tsō." },
   "reconcile.empty": {

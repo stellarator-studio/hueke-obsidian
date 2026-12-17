@@ -197,9 +197,15 @@ export const es: Messages = {
   "settings.roots.failed": "{root}: error al cargar: {message}",
   "settings.strict": "Modo estricto",
   "settings.strict.desc": "Las cuentas, mercancías y entidades deben declararse antes de usarse.",
-  "settings.sourceMode": "Abrir los libros en modo fuente",
-  "settings.sourceMode.desc":
-    "La vista previa en vivo muestra parte de la sintaxis del libro como Markdown, como las etiquetas y las líneas de lista.",
+  "settings.openMode": "Abrir los archivos del libro en",
+  "settings.openMode.desc":
+    "Salvo con el predeterminado de Obsidian, un archivo del libro se edita en modo fuente: la vista previa en vivo muestra parte de la sintaxis del libro como Markdown, como las etiquetas y las líneas de lista.",
+  "settings.openMode.reading": "Vista de lectura",
+  "settings.openMode.source": "Modo fuente",
+  "settings.openMode.default": "Predeterminado de Obsidian",
+  "settings.readerText": "Mostrar el texto de las directivas",
+  "settings.readerText.desc":
+    "La vista de lectura de un archivo del libro muestra el texto de cada directiva, no solo una línea por cada una.",
 
   "view.ledger.active": "Archivo activo ({root})",
   "view.ledger.summary": "{transactions} transacciones · {files} archivos",
@@ -288,6 +294,24 @@ export const es: Messages = {
   "severity.warning": "Avisos",
   "severity.info": "Información",
   "diagnostics.none": "Sin problemas.",
+
+  "reader.partOf": "Parte de {root}",
+  "reader.alone":
+    "No está en ningún libro del alcance: se muestra tal como está escrito, sin comprobaciones.",
+  "reader.loading": "Cargando su libro: mientras tanto se muestra tal como está escrito.",
+  "reader.includedBy": "Incluido por",
+  "reader.includes": "Incluye",
+  "reader.dates": "Transacciones",
+  "reader.problems": "Problemas",
+  "reader.problems.count": "{errors} errores, {warnings} avisos",
+  "reader.edit": "Editar",
+  "reader.settings": "Ajustes",
+  "reader.settings.ignored": "Sin efecto: solo cuentan los ajustes del archivo raíz.",
+  "reader.directives": "Directivas",
+  "reader.all": "Todas",
+  "reader.transaction": "Transacción",
+  "reader.text": "Mostrar el texto de cada directiva",
+  "reader.empty": "Sin directivas.",
 
   "reconcile.choose": "Elige una cuenta.",
   "reconcile.empty": "Esta cuenta no tiene apuntes ni Balances.",

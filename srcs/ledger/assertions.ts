@@ -120,6 +120,11 @@ const checks = perLedger((ledger: Hueke): ReadonlyMap<Balance, BalanceCheck> => 
   return new Map(ledger.balances.flatMap((b, i) => (found[i] ? [[b, found[i]] as const] : [])));
 });
 
+/** Core's check of a Balance of the ledger. */
+export function balanceCheck(ledger: Hueke, balance: Balance): BalanceCheck | undefined {
+  return checks(ledger).get(balance);
+}
+
 /**
  * A Balance's difference, as its card shows it, from Core's check of it (hueke
  * docs/core/balance.md, "Balance checks"): the padding its pad generated, on the asserted
