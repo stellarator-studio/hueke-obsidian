@@ -334,3 +334,13 @@ function weigh(
   const [first] = errors;
   return { amounts, ...(first && { problem: first.message }) };
 }
+
+/**
+ * An amount typed into a field as Core reads it, such as what a bank says an account holds;
+ * undefined while it cannot be read.
+ */
+export function readAmount(ledger: Hueke, number: string, commodity: string): Amount | undefined {
+  if (number.trim() === "") return undefined;
+  // Against a posting that takes what is left, so any amount balances.
+  return weigh(ledger, [{ amount: `${number} ${commodity}`.trim() }, {}])?.amounts[0];
+}

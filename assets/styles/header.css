@@ -339,8 +339,8 @@ body:not(.is-mobile) .view-header-title.hueke-title-menu {
   margin-bottom: var(--size-4-6);
 }
 
-/* The account tab: postings or reconcile, then the reconciliation's commodities,
-   as tabs in one row under the breadcrumb, wrapping only when the view is too narrow. */
+/* Tabs in one row under the title, such as the statistics' views or a reconciliation's
+   commodities, wrapping only when the view is too narrow. */
 .hueke-mode-bar {
   display: flex;
   flex-wrap: wrap;
@@ -371,9 +371,4 @@ body:not(.is-mobile) .view-header-title.hueke-title-menu {
   font-weight: normal;
   color: var(--text-faint);
   line-height: 1.1;
-}
-
-/* The account's settings button, at the end of the row. */
-.hueke-mode-bar-end {
-  margin-left: auto;
 }

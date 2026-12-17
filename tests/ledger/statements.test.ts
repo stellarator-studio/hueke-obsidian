@@ -10,7 +10,6 @@ import {
   statementStart,
   viewsAt,
 } from "../../srcs/ledger/statements";
-import { labelName, periodName } from "../../srcs/ui/views/chart";
 import { DECLARATIONS, ledger } from "../helpers";
 
 const CARD = `${DECLARATIONS}
@@ -158,12 +157,60 @@ account Liabilities:CardB %b
   });
 });
 
-describe("a period's name from its label", () => {
-  it("follows the label's length, and writes a day as it is", () => {
-    expect(labelName("2026")).toBe(periodName("year", "2026"));
-    expect(labelName("2026-Q3")).toBe(periodName("quarter", "2026-Q3"));
-    expect(labelName("2026-10")).toBe(periodName("month", "2026-10"));
-    expect(labelName("2026-W46")).toBe(periodName("week", "2026-W46"));
-    expect(labelName("2026-11-05")).toBe("2026-11-05");
+describe("statements that close more than once in a month", () => {
+  // Every month until March, then every week.
+  const WEEKLY = `${DECLARATIONS}
+account Liabilities:CreditCard %card
+    statement
+        from 2026-01-25
+        every 1 month
+        from 2026-03-04
+        every 1 week
+        due +5 days
+
+2026-03-02 * "Lunch"
+    Expenses:Food             100 NTD
+    Liabilities:CreditCard   -100 NTD
+
+2026-03-10 * "Dinner"
+    Expenses:Food             700 NTD
+    Liabilities:CreditCard   -700 NTD
+
+2026-03-11 %card/2026-03/2 "Second statement of March"
+`;
+
+  it("find the period an anchor names, its place in the month included", () => {
+    const h = ledger(WEEKLY);
+    expect(statementOf(h, "card/2026-03/2")).toEqual({
+      account: "Liabilities:CreditCard",
+      statement: "2026-03/2",
+    });
+  });
+
+  it("show the one chosen, the first of a month with or without its place", () => {
+    const h = ledger(WEEKLY);
+    const statements = statementsOf(viewsAt(h, "Liabilities:CreditCard\n2026-03-12"));
+    expect(statements.map((s) => s.period.label)).toEqual(["2026-03", "2026-03/2", "2026-03/3"]);
+    const shown = (chosen: string) => shownStatement(statements, chosen)?.period.label;
+    expect(shown("")).toBe("2026-03/2");
+    expect(shown("2026-03")).toBe("2026-03");
+    expect(shown("2026-03/1")).toBe("2026-03");
+    expect(shown("2026-03/3")).toBe("2026-03/3");
+  });
+
+  it("mark each one's closing and due dates on the calendar", () => {
+    const marks = statementMarks(ledger(WEEKLY), "2026-03-01", "2026-03-18", "2026-03-12");
+    expect(
+      [...marks.values()]
+        .flat()
+        .map((m) => `${m.date} ${m.kind} ${m.label}`)
+        .sort(),
+    ).toEqual([
+      "2026-03-04 closes 2026-03",
+      "2026-03-09 due 2026-03",
+      "2026-03-11 closes 2026-03/2",
+      "2026-03-16 due 2026-03/2",
+      "2026-03-18 closes 2026-03/3",
+    ]);
   });
 });

@@ -43,7 +43,7 @@ import { timeOf } from "../../ledger/timeline";
 import { statementMarks, type StatementMark } from "../../ledger/statements";
 import { activatable, clear, createDiv, createEl, createSpan } from "../dom";
 import { statementLink } from "../host";
-import { statementName } from "./account/reconcile";
+import { statementName } from "./reconcile/account";
 import { icon } from "../icons";
 import { iconButton } from "./controls";
 import { monthChooser } from "./pickers/date";
@@ -331,7 +331,7 @@ function markText(m: StatementMark): string {
 
 /**
  * A statement's closing or due date in the chosen day's list: what it is, the account and the
- * statement; it opens the statement in the account tab's reconcile mode.
+ * statement; it opens the statement in the reconcile tab.
  */
 function statementEntry(c: PageContext, el: HTMLElement, m: StatementMark): void {
   const line = createDiv(el, {

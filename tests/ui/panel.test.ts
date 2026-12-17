@@ -11,6 +11,7 @@ import {
   commodityLink,
   entityLink,
   postingLink,
+  reconcileLink,
   statementLink,
   tagLink,
 } from "../../srcs/ui/host";
@@ -185,24 +186,21 @@ describe("LedgerPage query views", () => {
     expect(page.getState()).toMatchObject({ account: { account: "Bank", focus: null } });
   });
 
-  it("opens a statement in the reconcile mode, as of today", () => {
+  it("opens a statement in the reconcile tab, as of today", () => {
     const page = new Page(hostOf());
-    page.setState({ tab: "account", account: { reconcile: { filters: { at: "2026-01-31" } } } });
+    page.setState({ tab: "reconcile", reconcile: { at: "2026-01-31" } });
     page.setState({
       ...page.getState(),
       ...pageState(undefined, statementLink("Liabilities:CreditCard", "2026-10")),
     });
     expect(page.getState()).toMatchObject({
-      tab: "account",
-      account: {
+      tab: "reconcile",
+      reconcile: {
         account: "Liabilities:CreditCard",
-        mode: "reconcile",
-        reconcile: {
-          statement: "2026-10",
-          statementOf: "Liabilities:CreditCard",
-          commodity: "",
-          filters: { at: "" },
-        },
+        statement: "2026-10",
+        statementOf: "Liabilities:CreditCard",
+        commodity: "",
+        at: "",
       },
     });
     // A statement to come opens as of a day in its period.
@@ -211,10 +209,8 @@ describe("LedgerPage query views", () => {
       ...pageState(undefined, statementLink("Liabilities:CreditCard", "2026-12", "2026-12-25")),
     });
     expect(page.getState()).toMatchObject({
-      account: { reconcile: { statement: "2026-12", filters: { at: "2026-12-25" } } },
+      reconcile: { statement: "2026-12", at: "2026-12-25" },
     });
-    page.setState({ ...page.getState(), ...pageState(undefined, accountLink("Bank")) });
-    expect(page.getState()).toMatchObject({ account: { account: "Bank", mode: "postings" } });
   });
 });
 
@@ -222,41 +218,45 @@ describe("LedgerPage menus", () => {
   const entries = (page: Page): string[] =>
     page.titleMenu().map((m) => `${m.group ?? "-"} / ${m.title}${m.checked ? " ✓" : ""}`);
 
-  it("lists the tabs from the title: the ledger as a whole, then lookups and checks", () => {
+  it("lists the tabs from the title: those of the day's work, then those to look things up", () => {
     const page = new Page(hostOf());
+    page.setState(pageState("a.hueke"));
     expect(entries(page)).toEqual([
       "ledger / Calendar ✓",
+      "ledger / Reconcile",
       "ledger / Overview",
-      "ledger / Account",
-      "ledger / Obligations",
-      "ledger / Custom reports",
+      "lookup / Account",
+      "lookup / Obligations",
       "lookup / Query",
-      "lookup / Diagnostics",
     ]);
   });
 
   it("stays on its tab for a state saved on a tab that is now a dialog", () => {
     const page = new Page(hostOf());
-    page.setState({ tab: "transaction", transaction: { id: "t_lunch" } });
+    page.setState({
+      ledger: "a.hueke",
+      tab: "transaction",
+      transaction: { id: "t_lunch" },
+    });
     expect(entries(page)[0]).toBe("ledger / Calendar ✓");
-    expect(entries(page)).toHaveLength(7);
+    expect(entries(page)).toHaveLength(6);
   });
 
   it("lists the tabs in its own menu too, with the catalog and what adds to the ledger", () => {
     const page = new Page(hostOf());
+    page.setState(pageState("a.hueke"));
     expect(
       page.menu().map((m) => `${m.group ?? "-"} / ${m.title}${m.checked ? " ✓" : ""}`),
     ).toEqual([
       "ledger / Calendar ✓",
+      "ledger / Reconcile",
       "ledger / Overview",
-      "ledger / Account",
-      "ledger / Obligations",
-      "ledger / Custom reports",
-      "ledger / Catalog",
+      "lookup / Account",
+      "lookup / Obligations",
       "lookup / Query",
+      "lookup / Catalog",
       "lookup / New transaction",
       "lookup / New account",
-      "lookup / Diagnostics",
     ]);
     expect(page.menu().find((m) => m.title === "Catalog")?.icon).toBe("library");
     expect(page.actions().map((a) => a.icon)).not.toContain("library");
@@ -328,7 +328,7 @@ describe("LedgerPage menus", () => {
 
   it("names the tab after the page, as a path", () => {
     const page = new Page(hostOf());
-    page.setState({ tab: "query" });
+    page.setState({ ledger: "a.hueke", tab: "query" });
     expect(page.title()).toBe("Query");
     expect(page.titlePath().map((p) => p.text)).toEqual(["Hueke ledger"]);
   });
@@ -421,6 +421,7 @@ describe("LedgerPage menus", () => {
   it("hides amounts from its header button, the eye shut and checked while hidden", () => {
     const host = hostOf();
     const page = new Page(host);
+    page.setState(pageState("a.hueke"));
     const eye = (): MenuItem | undefined => page.actions().find((a) => a.title === "Hide amounts");
     expect(eye()).toMatchObject({ icon: "eye", checked: false });
     eye()?.onClick();
@@ -434,6 +435,7 @@ describe("LedgerPage menus", () => {
   it("follows hiding amounts when the setting is changed elsewhere", () => {
     const host = hostOf();
     const page = new Page(host);
+    page.setState(pageState("a.hueke"));
     void host.update({ hideAmounts: true }, false);
     expect(page.actions().find((a) => a.title === "Hide amounts")).toMatchObject({
       icon: "eye-off",
@@ -713,7 +715,6 @@ describe("LedgerPage links", () => {
       account: {
         account: "Bank",
         filters: { ...NO_FILTERS, period: "2026-10" },
-        mode: "postings",
         shown: 0,
       },
     });
@@ -760,18 +761,18 @@ describe("LedgerPage links", () => {
     expect(page.getState()).toMatchObject({ tab: "query", query: { filters: { who: "NAT" } } });
   });
 
-  it("opens the account in the reconcile mode, with its own condition and order", () => {
+  it("opens an account's reconciliation as of today, with its own order", () => {
     const page = new Page(hostOf());
     page.setState(pageState("a.hueke", accountLink("Bank", { ...NO_FILTERS, period: "2026-10" })));
-    page.setState(pageState("a.hueke", { tab: "account", mode: "reconcile" }));
+    page.setState({ tab: "reconcile", reconcile: { at: "2026-01-31" } });
+    page.setState(pageState("a.hueke", reconcileLink("Bank")));
     expect(page.getState()).toMatchObject({
-      account: { account: "Bank", mode: "reconcile", filters: { period: "2026-10" } },
+      tab: "reconcile",
+      reconcile: { account: "Bank", at: "" },
+      account: { account: "Bank", filters: { period: "2026-10" } },
     });
-    // The reconciliation lists the oldest first, and has no chip for the period it does not use.
-    expect(page.actions().map((a) => [a.title, a.checked])).toEqual([
-      ["Hide amounts", false],
-      ["Filter", false],
-    ]);
+    // The reconciliation lists the oldest first, and has no conditions: its date is a field of it.
+    expect(page.actions().map((a) => [a.title, a.checked])).toEqual([["Hide amounts", false]]);
     expect(page.settings(undefined).find((m) => m.title === "Order")?.note).toBe("Oldest first");
   });
 
@@ -790,10 +791,36 @@ describe("LedgerPage links", () => {
 
   it("reads a tab's saved state back with defaults for what does not fit", () => {
     const page = new Page(hostOf());
-    page.setState({ tab: "account", account: { mode: "audit", shown: -3, order: 1 } });
+    page.setState({ tab: "account", account: { account: 3, shown: -3, order: 1 } });
     expect(page.getState()).toMatchObject({
       tab: "account",
-      account: { account: "", mode: "postings", shown: 0, order: "desc" },
+      account: { account: "", shown: 0, order: "desc" },
+    });
+  });
+
+  it("opens what was saved before tabs moved where it is now", () => {
+    const opened = (state: Record<string, unknown>): Record<string, unknown> => {
+      const page = new Page(hostOf());
+      page.setState(state);
+      return page.getState();
+    };
+    expect(opened({ tab: "reports", reports: { report: "Food" } })).toMatchObject({
+      tab: "flow",
+      flow: { view: "reports", reports: { report: "Food" } },
+    });
+    expect(opened({ tab: "balances" })).toMatchObject({ tab: "account", account: { account: "" } });
+    expect(
+      opened({
+        tab: "account",
+        account: {
+          account: "Bank",
+          mode: "reconcile",
+          reconcile: { statement: "2026-10", statementOf: "Bank", filters: { at: "2026-10-31" } },
+        },
+      }),
+    ).toMatchObject({
+      tab: "reconcile",
+      reconcile: { account: "Bank", at: "2026-10-31", statement: "2026-10", statementOf: "Bank" },
     });
   });
 

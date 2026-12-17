@@ -1,16 +1,17 @@
-// The Hueke ledger page: one ledger in tabs. Calendar, shown first; one account, its postings or
-// its reconciliation, and with none, the balances of every account; the overview of income and
-// expense and of each account's changes by accounting time, and of cash flow by effective time;
-// obligations; custom reports; the query, where accounts, entities, tags and breakdown names are
-// conditions; diagnostics. One transaction's
-// details, and the records linked to one, open in dialogs over the page, which are not steps of
-// navigation; one opened from another shows above it. The view's title names the tab, after the
-// page, and opens the list of tabs, which the view's menu also has, with the catalog and the
-// amounts toggle; the tabs also link to each other. A pinned header has the ledger in its corner,
-// which opens a menu of the ledgers and the settings, and the conditions set, as chips, beside
-// it; then what is the tab's own, such as the month or the account's breadcrumb. The tabs that
-// have conditions set them in a panel at the top of that header, opened from the view's filter
-// button.
+// The Hueke ledger page: one ledger in tabs, in the order the bookkeeping goes. The calendar, shown
+// first: a month, what is due, and the chosen day. The reconciliation: the accounts left to
+// check against their bank, and one account's. The overview: charts, each account's changes by
+// accounting time, cash flow by effective time, and custom reports. Then what looks things up: one
+// account's postings, and with none, the balances of every account; the obligations; the query,
+// where accounts, entities, tags and breakdown names are conditions. The diagnostics are a tab too,
+// opened from the settings menu. One transaction's details, and the records linked to one, open in
+// dialogs over the page, which are not steps of navigation; one opened from another shows above it.
+// The view's title names the tab, after the page, whose name opens a menu of the ledgers and the
+// settings; the title opens the list of tabs, which the view's menu also has, with the catalog and
+// what adds to the ledger; the tabs also link to each other. A pinned header has the conditions
+// set, as chips, then what is the tab's own, such as the month or the account's breadcrumb. The
+// tabs that have conditions set them in a panel at the top of that header, opened from the view's
+// filter button.
 
 import type { Diagnostic, Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
@@ -31,7 +32,6 @@ import { DiagnosticsTab } from "./diagnostics";
 import { LinkedRecords } from "./linked";
 import { LedgerOptions } from "./options";
 import { ObligationsTab } from "./obligations";
-import { ReportsTab } from "./reports";
 import {
   filtersFrom,
   isSet,
@@ -44,6 +44,7 @@ import { savedCount, savedObject } from "../../ledger/saved";
 import type { Steps } from "./steps";
 import { OverviewTab } from "./overview";
 import { QueryTab } from "./query/tab";
+import { ReconcileTab } from "./reconcile/tab";
 import { TransactionDetails } from "./transaction";
 import { TransactionForm } from "./form";
 import { BalanceForm } from "./balance-form";
@@ -53,37 +54,37 @@ import { AccountForm } from "./account-form";
 export const LEDGER_VIEW = "hueke-dashboard";
 
 type Tab = PageTabName;
-/** The tabs in the menu's order, a group's tabs together. */
+/** The tabs in the menu's order, a group's tabs together; the diagnostics are not in it. */
 const TABS: readonly Tab[] = [
   "calendar",
+  "reconcile",
   "flow",
   "account",
   "obligations",
-  "reports",
   "query",
   "diagnostics",
 ];
 const ICONS: Readonly<Record<Tab, string>> = {
   calendar: "calendar-days",
+  reconcile: "list-checks",
   flow: "layout-dashboard",
   obligations: "handshake",
-  reports: "bar-chart-3",
   account: "wallet",
   query: "search",
   diagnostics: "alert-triangle",
 };
 /**
- * The group of each tab in the menu: what shows the ledger as a whole, and what looks things up
- * or checks them.
+ * The group of each tab in the menu: the steps of the bookkeeping, and what looks things up. The
+ * diagnostics are in neither: the settings menu, the status bar and a command open them.
  */
-const GROUPS: Readonly<Record<Tab, "ledger" | "lookup">> = {
+const GROUPS: Readonly<Record<Tab, "ledger" | "lookup" | undefined>> = {
   calendar: "ledger",
-  account: "ledger",
+  reconcile: "ledger",
   flow: "ledger",
-  obligations: "ledger",
-  reports: "ledger",
+  account: "lookup",
+  obligations: "lookup",
   query: "lookup",
-  diagnostics: "lookup",
+  diagnostics: undefined,
 };
 
 /** What a tab gets from the page: the ledger, how to show amounts, and ways to move. */
@@ -258,8 +259,11 @@ export interface PageTab<S> {
   restore(state: S): void;
   /** Fills the pinned header: a title, such as a breadcrumb, buttons beside it, more below. */
   header?(context: PageContext, slots: HeaderSlots): void;
-  /** The tab's query conditions; a tab without them has no filter button. */
-  readonly conditions?: TabConditions;
+  /**
+   * The tab's query conditions; a tab without them has no filter button. A getter gives undefined
+   * while what the tab shows has none, such as the overview beside the custom reports.
+   */
+  readonly conditions?: TabConditions | undefined;
   /**
    * What a new transaction starts from on this tab, such as the day or the account it shows;
    * nothing without.
@@ -288,9 +292,9 @@ export class LedgerPage extends LedgerPanel {
   readonly #dialogs: OpenDialog[] = [];
   readonly #tabs: Readonly<Record<Tab, PageTab<unknown>>> = {
     calendar: new CalendarTab(),
-    flow: new OverviewTab(),
+    reconcile: new ReconcileTab(),
+    flow: new OverviewTab(this.host),
     obligations: new ObligationsTab(),
-    reports: new ReportsTab(this.host),
     account: new AccountTab(),
     query: new QueryTab(),
     diagnostics: new DiagnosticsTab(),
@@ -313,19 +317,21 @@ export class LedgerPage extends LedgerPanel {
     ];
   }
 
-  /** The tabs in two groups: the ledger as a whole, then what looks things up or checks them. */
+  /** The tabs in two groups: the steps of the bookkeeping, then what looks things up. */
   override titleMenu(): readonly MenuItem[] {
-    return TABS.map((tab) => this.#tabItem(tab));
+    return TABS.flatMap((tab) => {
+      const group = GROUPS[tab];
+      return group === undefined ? [] : [this.#tabItem(tab, group)];
+    });
   }
 
   /**
-   * The tabs as the title lists them, with the catalog after the first group. The ledgers and the
-   * settings are in the settings button's menu.
+   * The tabs as the title lists them, then the catalog and what adds to the ledger. The ledgers,
+   * the settings and the diagnostics are in the settings button's menu.
    */
   override menu(): readonly MenuItem[] {
-    const tabs = this.titleMenu();
     return [
-      ...tabs.filter((x) => x.group === GROUPS.calendar),
+      ...this.titleMenu(),
       {
         title: t("page.catalog"),
         icon: "library",
@@ -333,12 +339,9 @@ export class LedgerPage extends LedgerPanel {
         onClick: () => {
           this.host.openCatalog();
         },
-        group: GROUPS.calendar,
+        group: "lookup",
       },
-      // What adds to the ledger comes right after the query.
-      ...TABS.filter((tab) => GROUPS[tab] === GROUPS.query).flatMap((tab) =>
-        tab === "query" ? [this.#tabItem(tab), ...this.#newItems()] : [this.#tabItem(tab)],
-      ),
+      ...this.#newItems(),
     ];
   }
 
@@ -355,7 +358,7 @@ export class LedgerPage extends LedgerPanel {
         onClick: () => {
           this.newTransaction();
         },
-        group: GROUPS.query,
+        group: "lookup",
       },
       {
         title: t("accountForm.new"),
@@ -364,12 +367,12 @@ export class LedgerPage extends LedgerPanel {
         onClick: () => {
           this.newAccount();
         },
-        group: GROUPS.query,
+        group: "lookup",
       },
     ];
   }
 
-  #tabItem(tab: Tab): MenuItem {
+  #tabItem(tab: Tab, group: string): MenuItem {
     return {
       title: t(`page.tab.${tab}`),
       icon: ICONS[tab],
@@ -377,7 +380,7 @@ export class LedgerPage extends LedgerPanel {
       onClick: () => {
         this.#open({ tab });
       },
-      group: GROUPS[tab],
+      group,
     };
   }
 
@@ -562,10 +565,8 @@ export class LedgerPage extends LedgerPanel {
    * is, so a link that sets a query's conditions keeps its order of dates.
    */
   protected override applyState(state: Record<string, unknown>): void {
-    // The balances overview is gone; the balances of every account are at the account tab's top.
-    const balances = state.tab === "balances";
-    const tab = balances ? "account" : (TABS.find((x) => x === state.tab) ?? this.#tab);
-    if (balances) state = { ...state, account: { account: "", mode: "postings" } };
+    state = movedState(state);
+    const tab = TABS.find((x) => x === state.tab) ?? this.#tab;
     if (tab !== this.#tab) this.#filtering = false;
     this.#tab = tab;
     for (const tab of TABS) {
@@ -610,8 +611,8 @@ export class LedgerPage extends LedgerPanel {
     const tab = this.#tabs[this.#tab];
     const { conditions } = tab;
 
-    // The pinned header: the panel of conditions when open; the conditions set and the ledger,
-    // which opens a menu of the ledgers; then the tab's own part. Empty parts go.
+    // The pinned header: the panel of conditions when open; the conditions set; then the tab's own
+    // part. Empty parts go.
     const header = createDiv(el, { cls: "hueke-sticky" });
     if (conditions && this.#filtering)
       conditionPanel(header, {
@@ -823,32 +824,60 @@ export class LedgerPage extends LedgerPanel {
 }
 
 /**
+ * A state saved before tabs moved, as they are now: the balances of every account are at the
+ * account tab's top, the custom reports a view of the overview, and an account's reconciliation
+ * a tab of its own.
+ */
+function movedState(state: Record<string, unknown>): Record<string, unknown> {
+  if (state.tab === "balances") return { ...state, tab: "account", account: { account: "" } };
+  if (state.tab === "reports")
+    return {
+      ...state,
+      tab: "flow",
+      flow: { ...savedObject(state.flow), view: "reports", reports: savedObject(state.reports) },
+    };
+  const account = savedObject(state.account);
+  if (state.tab === "account" && account.mode === "reconcile") {
+    const { filters, ...old } = savedObject(account.reconcile);
+    const { at } = savedObject(filters);
+    return {
+      ...state,
+      tab: "reconcile",
+      reconcile: {
+        ...old,
+        ...(typeof account.account === "string" && { account: account.account }),
+        ...(typeof at === "string" && { at }),
+      },
+    };
+  }
+  return state;
+}
+
+/**
  * The page's state for a link, as `applyState` reads it: the tab, and what the link sets. An
- * account, or a query with conditions, starts its timeline again; an account in the postings mode;
- * a day of the calendar shows its month.
+ * account, or a query with conditions, starts its timeline again; a day of the calendar shows its
+ * month.
  */
 function linkState(link: PageLink): Record<string, unknown> {
   const state: Record<string, unknown> = { tab: link.tab };
-  // A statement opens as of its date or today, on the account's first commodity.
-  if ("statement" in link)
-    state.account = {
+  // An account is reconciled as of the link's date or today; a statement, on the one named.
+  if (link.tab === "reconcile" && "account" in link)
+    state.reconcile = {
       account: link.account,
-      mode: "reconcile",
-      reconcile: {
-        filters: { at: link.at ?? "" },
+      at: link.at ?? "",
+      ...(link.statement !== undefined && {
         statement: link.statement,
         statementOf: link.account,
-      },
+      }),
     };
-  else if ("account" in link)
+  else if (link.tab === "account" && "account" in link)
     state.account = {
       account: link.account,
       filters: link.filters,
-      mode: "postings",
       shown: 0,
       focus: link.focus ?? null,
     };
-  else if ("mode" in link) state.account = { mode: link.mode };
+  else if ("view" in link) state.flow = { view: link.view };
   // A new query opens on its summary, with its donuts' own side.
   else if ("filters" in link)
     state.query = { filters: link.filters, shown: 0, side: "", view: "summary" };

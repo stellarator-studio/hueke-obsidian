@@ -1,5 +1,6 @@
-// The overview, in periods of a length chosen in the pinned header, in three views chosen as tabs
-// under it, which share the chosen period. The chart, by accounting time: over it, the chosen
+// The overview, in periods of a length chosen in the pinned header, in views chosen as tabs
+// under it; three of them share the chosen period, under a line that says when accounts are left
+// to reconcile by its end, which leads to them. The chart, by accounting time: over it, the chosen
 // period's net worth at its end with the change of the assets and liabilities, and its net
 // income with the income and expense; then one chart of every period, its income and expense as
 // bars and the net worth at its end, receivables and payables included, as a line on a scale of
@@ -9,8 +10,8 @@
 // a treemap. The account changes, by accounting time: how much each account changed in the chosen
 // period, as a tree. The cash flow, by effective time: each asset account's net change in the
 // chosen period, as a tree. The account changes and the cash flow move between periods with ‹ ›.
-// It has no conditions: a menu beside the views chooses every commodity converted to one, or one
-// commodity alone.
+// They have no conditions: a menu beside the views chooses every commodity converted to one, or one
+// commodity alone. The last view is the custom reports, with their own conditions and no period.
 
 import {
   compareValues,
@@ -21,7 +22,8 @@ import {
   type Hueke,
 } from "@hueke/hueke";
 import { t } from "../../i18n";
-import { accountLink, entityLink, tagLink } from "../host";
+import { accountLink, entityLink, reconcileLink, tagLink, type Host } from "../host";
+import { leftToReconcile } from "../../ledger/reconciliation";
 import {
   accountChanges,
   accountingRange,
@@ -64,9 +66,10 @@ import { amountInto, amountText, iconButton, tabStrip, toggleField } from "./con
 import { amountTone } from "./feed";
 import { toneClasses } from "./timeline";
 import { keyOfPrimary, tagList } from "../../ledger/tags";
-import type { HeaderSlots, PageContext, PageTab } from "./page";
+import type { HeaderSlots, PageContext, PageTab, TabConditions } from "./page";
+import { ReportsTab, type ReportsState } from "./reports";
 import { balanceTree, OPEN_DEPTH } from "./tree";
-import { createDiv, createEl, createSpan } from "../dom";
+import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { finder } from "./pickers/finder";
 import type { PickerItem } from "./pickers/items";
 import { commodityIndex } from "../../ledger/memo";
@@ -78,13 +81,14 @@ const VIEW_NAMES = {
   chart: "overview.view.chart",
   changes: "overview.view.changes",
   cashFlow: "overview.cashFlow",
+  reports: "overview.view.reports",
 } as const;
 /** The donuts, from top to bottom. */
 const SIDES = ["income", "expense"] as const;
 type Side = (typeof SIDES)[number];
 
 /** The views of the overview, as tabs under the period length. */
-const VIEWS = ["chart", "changes", "cashFlow"] as const;
+const VIEWS = ["chart", "changes", "cashFlow", "reports"] as const;
 type View = (typeof VIEWS)[number];
 
 interface OverviewState {
@@ -97,6 +101,7 @@ interface OverviewState {
   readonly convertTo: string;
   /** Whether the donuts group the transactions with a primary tag by it first. */
   readonly byPrimary: boolean;
+  readonly reports: ReportsState;
 }
 
 /**
@@ -127,6 +132,16 @@ export class OverviewTab implements PageTab<OverviewState> {
   #drill: string | undefined;
   /** The accounts toggled in each tree, apart, so one tree's folds leave the other's. */
   readonly #toggled = { changes: new Set<string>(), cashFlow: new Set<string>() };
+  readonly #reports: ReportsTab;
+
+  constructor(host: Host) {
+    this.#reports = new ReportsTab(host);
+  }
+
+  /** The custom reports' own; the other views have none. */
+  get conditions(): TabConditions | undefined {
+    return this.#view === "reports" ? this.#reports.conditions : undefined;
+  }
 
   parse(state: unknown): OverviewState {
     const s = savedObject(state);
@@ -140,6 +155,7 @@ export class OverviewTab implements PageTab<OverviewState> {
       commodity: commodity === "" && chosen.length === 1 ? (chosen[0] ?? "") : commodity,
       convertTo: savedText(s, "convertTo", ""),
       byPrimary: typeof s.byPrimary === "boolean" ? s.byPrimary : true,
+      reports: this.#reports.parse(s.reports),
     };
   }
 
@@ -151,6 +167,7 @@ export class OverviewTab implements PageTab<OverviewState> {
       commodity: this.#commodity ?? "",
       convertTo: this.#convertTo ?? "",
       byPrimary: this.#byPrimary,
+      reports: this.#reports.save(),
     };
   }
 
@@ -161,6 +178,7 @@ export class OverviewTab implements PageTab<OverviewState> {
     this.#commodity = state.commodity === "" ? undefined : state.commodity;
     this.#convertTo = state.convertTo === "" ? undefined : state.convertTo;
     this.#byPrimary = state.byPrimary;
+    this.#reports.restore(state.reports);
   }
 
   /** The conditions an account opened from here gets: the one commodity looked at alone. */
@@ -170,14 +188,16 @@ export class OverviewTab implements PageTab<OverviewState> {
   }
 
   /**
-   * The chosen period as the pinned title, ‹ › beside it, which every view follows; the title
-   * opens a menu of the period lengths. Under it the views, as tabs.
+   * The chosen period as the pinned title, ‹ › beside it, which the views follow; the title
+   * opens a menu of the period lengths. Under it the views, as tabs. The custom reports have
+   * their own time, so neither the period nor the commodity is there.
    */
   header(c: PageContext, slots: HeaderSlots): void {
-    this.#periodSteps(c, slots);
+    const reports = this.#view === "reports";
+    if (!reports) this.#periodSteps(c, slots);
     const row = createDiv(slots.below, { cls: "hueke-mode-bar" });
     // The commodity at the right of the tabs, pinned with them, as every view follows it.
-    this.#commodityPicker(c, row);
+    if (!reports) this.#commodityPicker(c, row);
     tabStrip(
       row,
       VIEWS.map((v) => [v, t(VIEW_NAMES[v])] as const),
@@ -306,9 +326,31 @@ export class OverviewTab implements PageTab<OverviewState> {
   }
 
   render(c: PageContext, el: HTMLElement): void {
+    if (this.#view === "reports") {
+      this.#reports.render(c, el);
+      return;
+    }
+    this.#leftToReconcile(c, el);
     if (this.#view === "changes") this.#changes(c, el);
     else if (this.#view === "cashFlow") this.#cashFlow(c, el);
     else this.#charts(c, el);
+  }
+
+  /**
+   * That accounts are left to reconcile by the period's end, or by today while it has not ended,
+   * as a line that leads to them; nothing when none is.
+   */
+  #leftToReconcile(c: PageContext, el: HTMLElement): void {
+    const { last } = periodDays(c.ledger, this.#bucket, this.#date);
+    const { at, count } = leftToReconcile(c.ledger, last);
+    if (count === 0) return;
+    const line = createDiv(el, {
+      cls: "hueke-section-desc hueke-left-to-reconcile hueke-link",
+      text: t("overview.left", { date: at, count }),
+    });
+    activatable(line, () => {
+      c.open(reconcileLink("", ...(at === today() ? [] : [at])));
+    });
   }
 
   /**

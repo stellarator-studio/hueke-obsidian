@@ -1,19 +1,17 @@
 // The account tab: one account, chosen on its breadcrumb in the pinned header, which moves up and
 // down the tree. The account is the tab's subject, kept with its state, not a condition; the
-// conditions narrow its postings. The tab switches between the account's postings and its
-// reconciliation.
-//
-// The postings mode shows its change by day, as a calendar heatmap, then its postings on a
-// timeline with a running balance and its Balance assertions. With no account, at the top of the
-// breadcrumb, it shows every account's balance, as a tree.
+// conditions narrow its postings. It shows its change by day, as a calendar heatmap, then its
+// postings on a timeline with a running balance and its Balance assertions; a button opens its
+// reconciliation, a tab of its own. With no account, at the top of the breadcrumb, it shows every
+// account's balance, as a tree.
 
 import { t } from "../../../i18n";
 import type { Condition } from "../../../ledger/filters";
 import { obligationOf } from "../../../ledger/navigation";
+import { isReconciled } from "../../../ledger/reconciliation";
 import { savedObject, savedText } from "../../../ledger/saved";
-import { createDiv } from "../../dom";
-import { iconButton, tabStrip } from "../controls";
-import type { AccountMode, TimelineFocus } from "../../host";
+import { button, iconButton } from "../controls";
+import { reconcileLink, type TimelineFocus } from "../../host";
 import {
   TimelineState,
   type HeaderSlots,
@@ -26,7 +24,6 @@ import {
 import { accountBalancesTree } from "./balances";
 import { AccountBreadcrumb } from "./breadcrumb";
 import { accountPostings } from "./postings";
-import { Reconciliation, type ReconcileState } from "./reconcile";
 
 const CONDITIONS: readonly Condition[] = [
   "commodity",
@@ -37,16 +34,13 @@ const CONDITIONS: readonly Condition[] = [
   "all",
   "names",
 ];
-const MODES: readonly AccountMode[] = ["postings", "reconcile"];
 
-/** With the postings mode's conditions, its order of dates (newest first) and days drawn. */
+/** With the timeline's conditions, its order of dates (newest first) and days drawn. */
 interface AccountState extends TimelineSaved {
   /** The account shown; "" for none yet. */
   readonly account: string;
-  readonly mode: AccountMode;
   /** The commodity of the heatmap, chosen on its tabs; "" for the default. */
   readonly commodity: string;
-  readonly reconcile: ReconcileState;
   /**
    * The record to scroll to, a Balance assertion or a posting, as a link gives it; kept until the
    * view tried to scroll to it once, so the step of navigation carries it.
@@ -56,31 +50,23 @@ interface AccountState extends TimelineSaved {
 
 export class AccountTab implements PageTab<AccountState> {
   #account = "";
-  /** The postings mode's conditions, order and days drawn. */
+  /** The timeline's conditions, order and days drawn. */
   readonly #timeline = new TimelineState(CONDITIONS);
-  #mode: AccountMode = "postings";
   #commodity = "";
   /** The record to scroll to, until the view tried once. */
   #focus: TimelineFocus | undefined;
-  readonly #reconcile = new Reconciliation();
   /** The breadcrumb, with the lists it opens; not saved. */
   readonly #crumbs = new AccountBreadcrumb();
   /** The folds of the balances' tree, with no account; not saved. */
   readonly #toggled = new Set<string>();
 
-  /** The reconcile mode has its own condition, the date as of which; the other conditions wait. */
   get conditions(): TabConditions {
-    return this.#reconciling() ? this.#reconcile.conditions : this.#timeline.conditions;
+    return this.#timeline.conditions;
   }
 
   /** No order at the top, where the balances' tree has no dates. */
   get order(): TabOrder | undefined {
-    if (this.#reconciling()) return this.#reconcile.order;
     return this.#account === "" ? undefined : this.#timeline.order;
-  }
-
-  #reconciling(): boolean {
-    return this.#mode === "reconcile";
   }
 
   /** A new transaction starts with a posting on the account shown, if one is. */
@@ -98,9 +84,7 @@ export class AccountTab implements PageTab<AccountState> {
     return {
       ...this.#timeline.parse(s),
       account: savedText(s, "account", ""),
-      mode: MODES.find((m) => m === s.mode) ?? "postings",
       commodity: savedText(s, "commodity", ""),
-      reconcile: this.#reconcile.parse(s.reconcile),
       focus: focusFrom(s.focus),
     };
   }
@@ -109,9 +93,7 @@ export class AccountTab implements PageTab<AccountState> {
     return {
       ...this.#timeline.save(),
       account: this.#account,
-      mode: this.#mode,
       commodity: this.#commodity,
-      reconcile: this.#reconcile.save(),
       // Always saved: a state without one, such as a link's, scrolls nowhere.
       focus: this.#focus ?? null,
     };
@@ -120,43 +102,34 @@ export class AccountTab implements PageTab<AccountState> {
   restore(state: AccountState): void {
     this.#account = state.account;
     this.#timeline.restore(state);
-    this.#mode = state.mode;
     this.#commodity = state.commodity;
-    this.#reconcile.restore(state.reconcile);
     this.#focus = state.focus ?? undefined;
     this.#crumbs.reset();
   }
 
   /**
-   * The breadcrumb as the pinned title; under it the switch between postings and
-   * reconciliation, with the reconciliation's commodities beside it.
+   * The breadcrumb as the pinned title, with what opens the account's reconciliation and its
+   * settings beside it.
    */
   header(c: PageContext, slots: HeaderSlots): void {
     this.#crumbs.draw(c, slots.title, this.#account, (to) => {
       this.#choose(c, to);
     });
-    // One row under the breadcrumb, so a phone keeps room for the content: the switch, then the
-    // reconciliation's commodities.
-    const row = createDiv(slots.below, { cls: "hueke-mode-bar" });
-    this.#modeSwitch(c, row);
-    if (this.#reconciling()) this.#reconcile.header(c, row, this.#account);
-    // The account's settings, at the row's end; not for the top level, for one obligation, whose
-    // own name is never shown, or for a parent that is only above other accounts, which Core does
-    // not list.
+    // Not for the top level, for one obligation, whose own name is never shown, or for a parent
+    // that is only above other accounts, which Core does not list.
     const account = this.#account;
     if (
-      obligationOf(c.ledger, account) === undefined &&
-      c.ledger.accounts.some((a) => a.id === account)
+      obligationOf(c.ledger, account) !== undefined ||
+      !c.ledger.accounts.some((a) => a.id === account)
     )
-      iconButton(
-        row,
-        "settings",
-        t("accountInfo.open"),
-        () => {
-          c.popup({ kind: "account", id: account });
-        },
-        "hueke-mode-bar-end",
-      );
+      return;
+    if (isReconciled(c.ledger, account))
+      button(slots.right, t("page.tab.reconcile"), () => {
+        c.open(reconcileLink(account));
+      });
+    iconButton(slots.right, "settings", t("accountInfo.open"), () => {
+      c.popup({ kind: "account", id: account });
+    });
   }
 
   /** Moves to another account, "" for none, keeping the conditions; a step back undoes. */
@@ -167,26 +140,8 @@ export class AccountTab implements PageTab<AccountState> {
     });
   }
 
-  /** The postings and the reconciliation, as tabs; switching is a step back undoes. */
-  #modeSwitch(c: PageContext, el: HTMLElement): void {
-    tabStrip(
-      el,
-      MODES.map((m) => [m, t(`account.mode.${m}`)] as const),
-      this.#mode,
-      (value) => {
-        c.navigate(() => {
-          this.#mode = MODES.find((m) => m === value) ?? "postings";
-        });
-      },
-    );
-  }
-
   render(c: PageContext, el: HTMLElement): void {
     const account = this.#account;
-    if (this.#reconciling()) {
-      this.#reconcile.render(c, el, account);
-      return;
-    }
     if (account === "") {
       accountBalancesTree(c, el, {
         filters: this.#timeline.filters,

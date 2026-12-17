@@ -294,3 +294,109 @@ tr.hueke-error td:nth-child(2) {
 .hueke-statement-table td:last-child {
   text-align: end;
 }
+
+/* Reconciling: the fields over the postings, laid out as the transaction form's. They are part of
+   the view, which has its own room for a calendar or a keyboard over them. */
+.hueke-view .hueke-form.hueke-reconcile-fields {
+  padding-bottom: 0;
+  margin-bottom: var(--size-4-2);
+}
+
+/* A figure beside the fields, as high as their chips, in the cards' type of amounts. */
+.hueke-reconcile-figure {
+  display: flex;
+  align-items: center;
+  min-height: var(--hueke-form-line);
+  font-size: var(--font-ui-small);
+}
+
+.hueke-reconcile-figure .hueke-amount {
+  font-weight: var(--font-semibold);
+}
+
+.hueke-reconcile-figure.is-zero {
+  color: var(--hueke-cleared);
+}
+
+.hueke-reconcile-figure.is-off {
+  color: var(--hueke-error);
+}
+
+.hueke-reconcile-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-4);
+}
+
+/* The bank's own text under what a posting is, small and muted, on two lines at most. */
+.hueke-reconcile-meta {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* What a posting is takes the room the figures leave; the day and the figures stay whole. */
+.hueke-reconcile-table tr > :nth-child(3) {
+  width: 100%;
+}
+
+.hueke-reconcile-table tr > :first-child {
+  white-space: nowrap;
+}
+
+.hueke-reconcile-table td.hueke-amount {
+  white-space: nowrap;
+}
+
+.hueke-reconcile-time {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* An account to reconcile: its name over what is left to do, its balance at the end. */
+.hueke-reconcile-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-4);
+  padding: var(--size-4-2);
+  border-radius: var(--radius-s);
+}
+
+.hueke-reconcile-account:hover {
+  background: var(--background-modifier-hover);
+}
+
+.hueke-reconcile-what {
+  min-width: 0;
+}
+
+.hueke-reconcile-name {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  overflow-wrap: anywhere;
+}
+
+.hueke-reconcile-note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.hueke-reconcile-group {
+  margin-top: var(--size-4-4);
+}
+
+.hueke-reconcile-group > summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-weight: var(--font-semibold);
+}
+
+.hueke-left-to-reconcile {
+  width: fit-content;
+}

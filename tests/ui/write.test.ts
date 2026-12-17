@@ -11,12 +11,12 @@ import { t } from "../../srcs/i18n";
 import { today } from "../../srcs/ledger/calendar";
 import { NO_FILTERS } from "../../srcs/ledger/filters";
 import { timeParts } from "../../srcs/ledger/input";
-import { entityLink, postingLink, tagLink } from "../../srcs/ui/host";
+import { entityLink, postingLink, tagLink, type PopupLink } from "../../srcs/ui/host";
 import type { LedgerSettings } from "../../srcs/ui/settings";
 import { AccountForm } from "../../srcs/ui/views/account-form";
 import { BalanceForm } from "../../srcs/ui/views/balance-form";
 import { addText } from "../../srcs/ui/views/chips";
-import { Reconciliation } from "../../srcs/ui/views/account/reconcile";
+import { Reconciliation } from "../../srcs/ui/views/reconcile/account";
 import { TransactionForm } from "../../srcs/ui/views/form";
 import { TransactionDetails } from "../../srcs/ui/views/transaction";
 import type { PageContext } from "../../srcs/ui/views/page";
@@ -3513,30 +3513,83 @@ describe("TransactionDetails laid out as the form", () => {
 });
 
 describe("Reconciliation", () => {
-  it("offers to write the closing balance as a Balance", () => {
-    const ctx = contextOf(
-      ledger(`${DECLARATIONS}
+  /** Draws the cash account's reconciliation as of the end of October, and presses its Balance. */
+  const asserted = (records: string): PopupLink[] => {
+    const ctx = contextOf(ledger(`${DECLARATIONS}${records}`));
+    const { el, html } = surface();
+    new Reconciliation().render(ctx.c, html, "Assets:Cash", {
+      at: "2026-10-31",
+      set: () => undefined,
+    });
+    el.tags("button")
+      .find((b) => b.textContent === t("reconcile.writeBalance"))
+      ?.fire("click");
+    return ctx.popups;
+  };
+  const seeded = (value: string): PopupLink => ({
+    kind: "balanceForm",
+    seed: { account: "Assets:Cash", day: "2026-10-31", amount: { value, commodity: "NTD" } },
+  });
+  const TAXI = `
 2026-10-11 * "Taxi"
     Expenses:Transport    300 NTD
     Assets:Cash          -300 NTD
+`;
 
-2026-10-31 balance Assets:Cash -200 NTD
-`),
-    );
-    const reconcile = new Reconciliation();
-    reconcile.conditions.set({ ...NO_FILTERS, at: "2026-10-31" });
+  it("offers to write the closing balance as a Balance", () => {
+    expect(asserted(TAXI)).toEqual([seeded("-300")]);
+  });
+
+  it("offers what the bank says, filled in from the Balance written on that date", () => {
+    const records = `${TAXI}\n2026-10-31 balance Assets:Cash -200 NTD\n`;
+    expect(asserted(records)).toEqual([seeded("-200")]);
+  });
+
+  /** The cash account's reconciliation as of a date, with the dates it moves to. */
+  const monthly = (records: string, at: string) => {
+    const ctx = contextOf(ledger(`${DECLARATIONS}${records}`));
     const { el, html } = surface();
-    reconcile.render(ctx.c, html, "Assets:Cash");
-    el.all("hueke-reconcile-balance")[0]?.fire("click");
-    expect(ctx.popups).toEqual([
-      {
-        kind: "balanceForm",
-        seed: {
-          account: "Assets:Cash",
-          day: "2026-10-31",
-          amount: { value: "-300", commodity: "NTD" },
-        },
-      },
-    ]);
+    const moved: string[] = [];
+    new Reconciliation().render(ctx.c, html, "Assets:Cash", { at, set: (to) => moved.push(to) });
+    return { ...ctx, el, moved };
+  };
+  const spent = (date: string, name: string): string => `
+${date} "${name}"
+    Expenses:Food    10 NTD
+    Assets:Cash     -10 NTD
+`;
+
+  it("shows one month, and moves the date to the end of another, or to today", () => {
+    const now = today();
+    const records = [
+      spent("2020-08-03", "August"),
+      spent("2020-10-05", "October"),
+      spent("2020-11-06", "November"),
+      spent(now, "Now"),
+    ].join("");
+    const { el, menus, moved } = monthly(records, "2020-10-31");
+    const [month] = el.all("hueke-reconcile-table");
+    expect(month?.textContent).toContain("October");
+    expect(month?.textContent).not.toContain("August");
+    expect(el.one("hueke-statement-days").textContent).toBe("2020-10-01 – 2020-10-31");
+    const [previous, pick, next] = el.one("hueke-statement-steps").tags("button");
+    previous?.fire("click");
+    next?.fire("click");
+    pick?.fire("click");
+    const entries = menus[0] ?? [];
+    expect(entries.map((m) => m.checked)).toEqual([false, false, true, false]);
+    expect(entries[1]?.note).toBe(t("reconcile.uncleared", { count: 1 }));
+    entries[0]?.onClick();
+    expect(moved).toEqual(["2020-08-31", "2020-11-30", ""]);
+  });
+
+  it("draws the earlier postings not cleared a few at a time", () => {
+    const many = Array.from({ length: 60 }, (_, i) => spent("2020-08-03", `Old ${String(i)}`));
+    const { el } = monthly([...many, spent("2020-10-05", "October")].join(""), "2020-10-31");
+    const rows = (): number => (el.all("hueke-reconcile-table")[1]?.tags("tr").length ?? 0) - 1;
+    expect(rows()).toBe(50);
+    el.one("hueke-step-more").fire("click");
+    expect(rows()).toBe(60);
+    expect(el.all("hueke-step-more")).toEqual([]);
   });
 });

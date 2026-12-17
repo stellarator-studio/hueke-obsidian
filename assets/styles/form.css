@@ -885,10 +885,6 @@ textarea.hueke-form-note-text {
   min-height: var(--size-4-8);
 }
 
-.hueke-reconcile-balance {
-  margin-top: var(--size-4-2);
-}
-
 .hueke-undo {
   margin-left: var(--size-4-3);
 }

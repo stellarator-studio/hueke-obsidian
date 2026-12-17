@@ -697,15 +697,13 @@ export function periodName(bucket: PeriodLength, label: string): string {
 }
 
 /**
- * A period's name from its label alone, of whatever length the label is: a year, a quarter, a
- * month or a week as `periodName` writes it; a day, such as a daily cycle's period, as the date.
+ * The name of a cycle's period, from Core's label: its month as `periodName` writes it
+ * (`2026-03`), and from the second period of a month on, its place there too (`2026-03/2`).
  */
 export function labelName(label: string): string {
-  if (/^\d{4}$/.test(label)) return periodName("year", label);
-  if (/^\d{4}-Q\d$/.test(label)) return periodName("quarter", label);
-  if (/^\d{4}-W\d{2}$/.test(label)) return periodName("week", label);
-  if (/^\d{4}-\d{2}$/.test(label)) return periodName("month", label);
-  return label;
+  const [own = "", n] = label.split("/");
+  const month = periodName("month", own);
+  return n === undefined ? month : t("period.inMonth", { month, n });
 }
 
 export interface Slice {

@@ -3,7 +3,7 @@
 // to where it is written in the ledger file: the source, which opens the file there. Accounts open
 // the account tab; plain tags and entities open the query tab on them; an obligation, or a tag of
 // another scope, opens the linked records in a dialog above; a statement's closing transaction and
-// a payment for a statement open the statement in the account tab. An event, with no postings,
+// a payment for a statement open the statement in the reconcile tab. An event, with no postings,
 // says so, with how many records carry the tag it defines, which open the query tab on it. It is
 // laid out as the transaction form (form.ts), to read only.
 

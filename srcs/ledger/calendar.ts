@@ -210,6 +210,17 @@ export function pickedEnds(text: string): readonly [string, string] | undefined 
 }
 
 /**
+ * The last day of a time as a date picker writes it: of a year, a month, or the day itself.
+ * Undefined for any other text.
+ */
+export function lastDayOf(text: string): string | undefined {
+  const [, end] = pickedEnds(text) ?? [];
+  if (end === undefined) return undefined;
+  const month = end.length === 4 ? `${end}-12` : end.slice(0, 7);
+  return end.length === 10 ? end : `${month}-${String(daysIn(month)).padStart(2, "0")}`;
+}
+
+/**
  * The period between two picks of the same precision, written as a date picker writes it: the
  * earlier first, `start..end`, or one time when both are the same.
  */

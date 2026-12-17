@@ -190,7 +190,7 @@ export function padAccountChip(
 }
 
 /** A value as a number is written in the ledger: its decimal mark, a fraction as an expression. */
-function numberText(value: string, ledger: Hueke): string {
+export function numberText(value: string, ledger: Hueke): string {
   if (value.includes("/")) return `(${value})`;
   return value.replace(".", ledger.settings.decimalMark);
 }

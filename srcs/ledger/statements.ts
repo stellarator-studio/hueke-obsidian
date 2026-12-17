@@ -65,9 +65,12 @@ export function statementsOf(views: readonly ReconcileView[]): Statement[] {
   return [...byNumber.values()].sort((a, b) => a.period.n - b.period.n);
 }
 
-/** Whether `chosen`, a period label or `n<number>`, names the period. */
+/**
+ * Whether `chosen`, a period label or `n<number>`, names the period. The first period of a month
+ * may also be written with its place, `2026-03/1`, which Core's label leaves out.
+ */
 export const names = (period: Period, chosen: string): boolean =>
-  period.label === chosen || `n${String(period.n)}` === chosen;
+  [period.label, `${period.label}/1`, `n${String(period.n)}`].includes(chosen);
 
 /**
  * The statement shown: the one chosen, by label or number, when there is one; else the last one
@@ -99,8 +102,8 @@ export interface StatementMark {
   /** The day it falls on, a local date. */
   readonly date: string;
   /**
-   * The statement's closing date, a local date: Core lists a statement only as of a day of its
-   * period, so one to come is opened as of this date.
+   * The statement's closing date, a local date: Core lists a statement only once the one before
+   * has closed, so one to come is opened as of this date.
    */
   readonly closes: string;
   /** On a due date: whether the statement is overdue today. */

@@ -11,10 +11,7 @@ import type { FileEdit } from "../ledger/write";
 
 /** The tabs of the ledger page. */
 export type PageTabName =
-  "calendar" | "account" | "flow" | "obligations" | "reports" | "query" | "diagnostics";
-
-/** What the account tab shows: the account's postings, or its reconciliation. */
-export type AccountMode = "postings" | "reconcile";
+  "calendar" | "reconcile" | "flow" | "account" | "obligations" | "query" | "diagnostics";
 
 /**
  * A place on the ledger page: a tab, with what it shows. Views link to the page with it, and the
@@ -23,11 +20,11 @@ export type AccountMode = "postings" | "reconcile";
 export type PageLink =
   /** A tab as it was left. */
   | { readonly tab: PageTabName }
-  /** The account tab in a mode, as that mode was left. */
-  | { readonly tab: "account"; readonly mode: AccountMode }
+  /** The overview on the custom reports, as they were left. */
+  | { readonly tab: "flow"; readonly view: "reports" }
   /**
-   * The account tab on one account, with these conditions, in the postings mode; with `focus`,
-   * scrolled to that record on its timeline.
+   * The account tab on one account, with these conditions; with `focus`, scrolled to that record
+   * on its timeline.
    */
   | {
       readonly tab: "account";
@@ -36,13 +33,13 @@ export type PageLink =
       readonly focus?: TimelineFocus;
     }
   /**
-   * The account tab on one account with a billing cycle, in the reconcile mode, on one statement:
-   * a period label or `n<number>`.
+   * The reconcile tab on one account, "" for the list of them all; on one with a billing cycle,
+   * on one statement: a period label or `n<number>`.
    */
   | {
-      readonly tab: "account";
+      readonly tab: "reconcile";
       readonly account: string;
-      readonly statement: string;
+      readonly statement?: string;
       /** The date as of which, a local date; today without it. */
       readonly at?: string;
     }
@@ -109,7 +106,12 @@ export function accountLink(account: string, filters: Filters = NO_FILTERS): Pag
  * once its period has started, so a period to come needs a date in it, such as its closing date.
  */
 export function statementLink(account: string, statement: string, at?: string): PageLink {
-  return { tab: "account", account, statement, ...(at !== undefined && { at }) };
+  return { tab: "reconcile", account, statement, ...(at !== undefined && { at }) };
+}
+
+/** The reconciliation of an account, "" for the list of them all, as of `at`, or today. */
+export function reconcileLink(account: string, at?: string): PageLink {
+  return { tab: "reconcile", account, ...(at !== undefined && { at }) };
 }
 
 /** The calendar on the day `day`, a local date, with its month shown. */

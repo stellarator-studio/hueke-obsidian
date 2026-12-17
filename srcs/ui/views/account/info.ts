@@ -13,7 +13,7 @@ import { activatable, createDiv, createEl, createSpan } from "../../dom";
 import { accountLink, statementLink } from "../../host";
 import { amountText, diagnosticLine, factList, linkTo, table } from "../controls";
 import type { PageContext, PopupContent } from "../page";
-import { statementName } from "./reconcile";
+import { statementName } from "../reconcile/account";
 
 const TYPES: Readonly<Record<AccountType, MessageKey>> = {
   asset: "accountInfo.type.asset",

@@ -74,13 +74,6 @@ describe("accountBalances", () => {
   it("counts postings up to the date as of which", () => {
     expect(rows({ at: "2026-09-30" })).toContainEqual(["Bank:Checking", ["50000"]]);
   });
-
-  it("gives every account's change in a period, income and expense too", () => {
-    const changed = rows({ period: "2026-10" });
-    expect(changed).toContainEqual(["Expenses:Food", ["900"]]);
-    expect(changed).toContainEqual(["Assets:Cash", ["-1000"]]);
-    expect(changed.some(([a]) => a === "Income:Salary")).toBe(true);
-  });
 });
 
 describe("accountChanges", () => {

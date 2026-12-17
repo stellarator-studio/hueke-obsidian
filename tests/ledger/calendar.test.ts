@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   dailyCounts,
   datesWithTransactions,
+  lastDayOf,
   monthGrid,
   percentileRank,
   pickedEnds,
@@ -212,6 +213,19 @@ describe("datesWithTransactions", () => {
 2027-01..2027-03 * "Quarter"
 `);
     expect([...datesWithTransactions(hueke)].sort()).toEqual(["2026", "2026-11", "2026-11-02"]);
+  });
+});
+
+describe("lastDayOf", () => {
+  it("is the last day of a year, a month, a day or an interval", () => {
+    expect(lastDayOf("2026")).toBe("2026-12-31");
+    expect(lastDayOf("2028-02")).toBe("2028-02-29");
+    expect(lastDayOf("2026-10-03")).toBe("2026-10-03");
+    expect(lastDayOf("2026-09..2026-10")).toBe("2026-10-31");
+  });
+
+  it("is none for a text that is no time", () => {
+    expect(lastDayOf("someday")).toBeUndefined();
   });
 });
 

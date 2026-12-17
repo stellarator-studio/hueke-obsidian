@@ -8,6 +8,7 @@ import {
   isWritableMeta,
   metaKeys,
   metaValues,
+  readAmount,
   readClock,
   timeParts,
   timeText,
@@ -330,5 +331,20 @@ describe("zoneNow", () => {
 
   it("is none for a zone the platform does not know", () => {
     expect(zoneNow("Mars/Base", "Asia/Tokyo", NOON)).toBe("");
+  });
+});
+
+describe("readAmount", () => {
+  const hueke = ledger(DECLARATIONS);
+
+  it("reads an amount as Core does, an expression among them", () => {
+    expect(readAmount(hueke, "-1,200", "NTD")).toEqual({ value: "-1200", commodity: "NTD" });
+    expect(readAmount(hueke, "(100+20)", "NTD")).toEqual({ value: "120", commodity: "NTD" });
+  });
+
+  it("is none while there is nothing to read", () => {
+    expect(readAmount(hueke, " ", "NTD")).toBeUndefined();
+    expect(readAmount(hueke, "-", "NTD")).toBeUndefined();
+    expect(readAmount(hueke, "abc", "NTD")).toBeUndefined();
   });
 });

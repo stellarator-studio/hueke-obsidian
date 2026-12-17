@@ -53,18 +53,14 @@ export const BALANCE_SHEET: readonly AccountType[] = ["asset", "liability", "equ
 
 /**
  * Every account's balance under a tab's conditions (`filtered`), as the account tab shows them
- * with no account chosen. With a period, each account's change in it; else the balances up to the
- * date as of which, `today` when none, of the asset, liability and equity accounts only, whose
- * balances mean something. An obligation account is one row, its subtotal, which counts its
- * obligations, settled ones too; they are not listed (`withoutObligations`). Throws on time text
- * Core cannot read.
+ * with no account chosen: the balances up to the date as of which, `today` when none, of the asset,
+ * liability and equity accounts only, whose balances mean something. An obligation account is one
+ * row, its subtotal, which counts its obligations, settled ones too; they are not listed
+ * (`withoutObligations`). Throws on time text Core cannot read.
  */
 export function accountBalances(ledger: Hueke, f: Filters, today: string): AccountTreeRow[] {
-  const ranged = f.period.trim() !== "";
-  const asOf = ranged || f.at.trim() !== "" ? f : { ...f, at: today };
-  const rows = withoutObligations(ledger, balance(ledger, filtered(ledger, asOf)));
-  if (ranged) return [...rows];
-  return rows.filter((r) => {
+  const asOf = f.at.trim() !== "" ? f : { ...f, at: today };
+  return withoutObligations(ledger, balance(ledger, filtered(ledger, asOf))).filter((r) => {
     const type = accountType(ledger, r.account);
     return type !== undefined && BALANCE_SHEET.includes(type);
   });

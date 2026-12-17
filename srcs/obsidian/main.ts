@@ -118,15 +118,15 @@ export default class HuekePlugin extends Plugin {
       callback: () => void this.openView(LEDGER_VIEW),
     });
     // A command for each tab of the page, in the menu's order, so each can have a hotkey. The
-    // ids of the tabs that were views of their own once stay as they were; reconciling is now a
-    // mode of the account tab, so the account and reconcile commands each open one mode.
+    // ids of the tabs that were views of their own once stay as they were; the custom reports are
+    // now a view of the overview.
     const tabs: readonly (readonly [string, PageLink, MessageKey])[] = [
       ["calendar", { tab: "calendar" }, "command.calendar"],
-      ["account", { tab: "account", mode: "postings" }, "command.account"],
-      ["reconcile", { tab: "account", mode: "reconcile" }, "command.reconcile"],
+      ["reconcile", { tab: "reconcile" }, "command.reconcile"],
       ["flow", { tab: "flow" }, "command.flow"],
+      ["reports", { tab: "flow", view: "reports" }, "command.reports"],
+      ["account", { tab: "account" }, "command.account"],
       ["obligations", { tab: "obligations" }, "command.obligations"],
-      ["reports", { tab: "reports" }, "command.reports"],
       ["query", { tab: "query" }, "command.query"],
       ["diagnostics", { tab: "diagnostics" }, "command.diagnostics"],
     ];
