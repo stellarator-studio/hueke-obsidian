@@ -97,7 +97,7 @@ export function suggestInput(parent: HTMLElement, o: SuggestOptions): HTMLInputE
     typed = false;
     show();
     // After a tap has put the caret where it was, as no click may follow once the fields moved.
-    setTimeout(whole);
+    window.setTimeout(whole);
   });
   input.addEventListener("click", () => {
     if (drop.hidden) show();

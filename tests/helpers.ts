@@ -423,11 +423,6 @@ class FakeDocument {
   constructor(readonly defaultView: typeof TOUCH | null = null) {
     // A sheet is drawn in the body, beside the view.
     this.body.root = true;
-    // The views ask `instanceof` of an event's target, or of a child.
-    const classes = globalThis as { Node?: unknown; Element?: unknown; HTMLElement?: unknown };
-    classes.Node ??= FakeElement;
-    classes.Element ??= FakeElement;
-    classes.HTMLElement ??= FakeElement;
   }
   createElement(tag: string): FakeElement {
     return new FakeElement(tag, this);

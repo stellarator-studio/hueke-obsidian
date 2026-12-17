@@ -113,11 +113,11 @@ export function bottomSheet(anchor: HTMLElement, o: SheetOptions): BottomSheet {
   view?.addEventListener("resize", place);
   view?.addEventListener("scroll", place);
   win?.addEventListener("resize", place);
-  let moving: ReturnType<typeof setTimeout> | undefined;
+  let moving: number | undefined;
   const moved = (): void => {
     place();
-    clearTimeout(moving);
-    moving = setTimeout(place, KEYBOARD_MOVES);
+    window.clearTimeout(moving);
+    moving = window.setTimeout(place, KEYBOARD_MOVES);
   };
   for (const name of KEYBOARD_EVENTS) win?.addEventListener(name, moved);
   place();
@@ -137,7 +137,7 @@ export function bottomSheet(anchor: HTMLElement, o: SheetOptions): BottomSheet {
       view?.removeEventListener("resize", place);
       view?.removeEventListener("scroll", place);
       win?.removeEventListener("resize", place);
-      clearTimeout(moving);
+      window.clearTimeout(moving);
       for (const name of KEYBOARD_EVENTS) win?.removeEventListener(name, moved);
       // Taken away with the focus in it, a phone may leave its keyboard up.
       const focused = doc.activeElement as HTMLElement | null;

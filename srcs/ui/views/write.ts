@@ -125,7 +125,7 @@ export class WriteFlow {
     this.busy = true;
     c.redraw();
     // The check loads the whole ledger: the busy state is drawn first.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
     try {
       return newProblems(c.ledger, edits, c.diagnostics, c.host.settings().strict);
     } catch (e) {

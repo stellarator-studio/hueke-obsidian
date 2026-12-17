@@ -59,5 +59,5 @@ Ask before adding new top-level directories.
 
 ## Checks
 
-- Before committing, run `pnpm check`: it builds `../hueke` when linked, runs typecheck, lint, format check and tests, and fails while hueke is linked.
+- Before committing, run `pnpm check`: it builds `../hueke` when linked, runs typecheck, lint, the source code lint of Obsidian's review (`lint:obsidian`, errors only), format check and tests, and fails while hueke is linked.
 - After an implementation, before committing, a subagent reviews the diff without asking: against Core's docs for the API used, and against the conventions above. It reports findings; the main session decides on and makes the fixes.
