@@ -17,13 +17,13 @@ import {
   fallbackRows,
   historyQuotes,
   priceHistory,
-  priceFile,
   reportCommodity,
   valueNow,
   withFallback,
 } from "../../ledger/valuation";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { isPositive } from "../settings";
+import { targetFile } from "../../ledger/write";
 import { amountInto, amountText, button, commodityMenu, factList, linkTo, table } from "./controls";
 import type { PageContext } from "./page";
 
@@ -197,7 +197,7 @@ export class CommodityPrices {
   /** Writes today's price record with Core's text patch, then the ledgers reload. */
   async #write(c: PageContext, quote: string, unitPrice: string): Promise<void> {
     if (this.#busy) return;
-    const source = priceFile(c.ledger, c.host.settings().priceFile);
+    const source = targetFile(c.ledger, c.host.settings().priceFile);
     let patch;
     try {
       patch = addPrice(c.ledger, { source, at: today(), commodity: this.id, quote, unitPrice });

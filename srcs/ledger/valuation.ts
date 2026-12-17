@@ -36,12 +36,6 @@ export function reportCommodity(ledger: Hueke, setting: string): string | undefi
   return mostUsed(ledger);
 }
 
-/** The module a price entered by hand is written to: the setting when it is one, else the root. */
-export function priceFile(ledger: Hueke, setting: string): string {
-  const named = setting.trim();
-  return ledger.modules.includes(named) ? named : ledger.root;
-}
-
 /** The fallback table's rows for one commodity, in the order they were added. */
 export function fallbackRows(table: readonly PriceEntry[], commodity: string): PriceEntry[] {
   return table.filter((e) => e.commodity === commodity);

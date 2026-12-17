@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { Hueke, parse, prices } from "@hueke/hueke";
+import { prices } from "@hueke/hueke";
 import {
   fallbackRows,
   historyQuotes,
-  priceFile,
   reportCommodity,
   valueNow,
   withFallback,
@@ -39,18 +38,6 @@ describe("reportCommodity", () => {
 `);
     expect(reportCommodity(tie, "")).toBe("NTD");
     expect(reportCommodity(ledger(DECLARATIONS), "")).toBeUndefined();
-  });
-});
-
-describe("priceFile", () => {
-  it("is the setting when it is a module of the ledger, else the root", () => {
-    const h = new Hueke();
-    h.load("main.hueke", parse("main.hueke", 'option timezone UTC\ninclude "prices.hueke"\n'));
-    h.load("prices.hueke", parse("prices.hueke", "2026-10-15 price USD 32 NTD\n"));
-    h.init("main.hueke");
-    expect(priceFile(h, "prices.hueke")).toBe("prices.hueke");
-    expect(priceFile(h, "other.hueke")).toBe("main.hueke");
-    expect(priceFile(h, "")).toBe("main.hueke");
   });
 });
 

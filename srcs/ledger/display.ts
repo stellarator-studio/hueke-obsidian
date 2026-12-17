@@ -79,6 +79,8 @@ const MAX_DENOMINATOR = 100;
 export const HIDDEN = "****";
 
 export interface Presenter {
+  /** Whether amounts of the account are shown with their sign flipped. */
+  flips(account: Id): boolean;
   /**
    * The amount as shown for an account: flipped when the account is income or expense. Exact,
    * for what is computed or drawn from it.
@@ -239,6 +241,7 @@ export function presenter(ledger: Hueke, options: DisplayOptions): Presenter {
     return signed(`${plain(roundedValue(scaled, places))}${sign}`, minus);
   };
   return {
+    flips,
     shown,
     rounded,
     value,
