@@ -35,17 +35,17 @@ export function onTyping(
   follow: () => void,
   pause = TYPING_PAUSE,
 ): () => void {
-  let typing: ReturnType<typeof setTimeout> | undefined;
+  let typing: number | undefined;
   const wait = (): void => {
-    clearTimeout(typing);
-    typing = setTimeout(() => {
+    window.clearTimeout(typing);
+    typing = window.setTimeout(() => {
       if (input.isConnected) follow();
     }, pause);
   };
   input.addEventListener("input", wait);
   input.addEventListener("compositionend", wait);
   return () => {
-    clearTimeout(typing);
+    window.clearTimeout(typing);
   };
 }
 

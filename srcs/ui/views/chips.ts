@@ -75,7 +75,7 @@ export function inPlace(
   let leaving = false;
   let stays: (() => boolean) | undefined;
   const later = (): void => {
-    setTimeout(() => {
+    window.setTimeout(() => {
       if (leaving && box.isConnected) p.close();
     }, SETTLE);
   };
@@ -136,7 +136,7 @@ export function inPlace(
   });
   // Once for the box, which stays as its fields come and go.
   box.addEventListener("focusout", (e) => {
-    if (e.relatedTarget instanceof Node && box.contains(e.relatedTarget)) return;
+    if (box.contains(e.relatedTarget as Node | null)) return;
     if (stays?.() !== true) p.leave();
   });
   chips(p);
@@ -321,9 +321,9 @@ export function chipField(parent: HTMLElement, o: ChipFieldOptions): Place {
       const chip = createSpan(p.box, { cls: "hueke-chip-card" });
       o.card(chip, id);
       const card = chip.firstElementChild;
-      if (open && card instanceof HTMLElement) {
+      if (open && card) {
         card.classList.add("hueke-chip-edit");
-        activatable(card, edit, "button");
+        activatable(card as HTMLElement, edit, "button");
       }
       if (open) removeMark(chip, remove);
       return;
@@ -662,12 +662,12 @@ export function clockInputs(el: HTMLElement, o: ClockOptions, close: () => void)
   // A press on the wheel keeps the focus in the text, so the field stays.
   keepFocus(drop);
   // While it turns only the text follows, so it turns freely; the form does once it stands.
-  let turning: ReturnType<typeof setTimeout> | undefined;
+  let turning: number | undefined;
   const wheel = clockWheel(drop, clock === "" ? clockNow() : clock, (turned) => {
     input.value = turned;
     clock = turned;
-    clearTimeout(turning);
-    turning = setTimeout(changed, WHEEL_PAUSE);
+    window.clearTimeout(turning);
+    turning = window.setTimeout(changed, WHEEL_PAUSE);
   });
   // In a sheet it gives way only to the zones, which are listed where it is.
   const sheet = el.closest(".hueke-sheet") !== null;

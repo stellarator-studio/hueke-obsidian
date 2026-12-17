@@ -645,6 +645,11 @@
   min-width: 0;
 }
 
+/* While the pointer is on a day that can be chosen. */
+.hueke-heat-body .hueke-chart-svg.is-choosable {
+  cursor: pointer;
+}
+
 .hueke-heat-scale {
   gap: 2px;
 }

@@ -74,7 +74,7 @@ export class LedgerStore {
   readonly #wanted = new Set<string>();
   /** Whether a reload is running; a ledger asked for meanwhile is loaded by it. */
   #running = false;
-  #timer: ReturnType<typeof setTimeout> | undefined;
+  #timer: number | undefined;
   #generation = 0;
   readonly #listeners = new Set<() => void>();
 
@@ -96,8 +96,8 @@ export class LedgerStore {
 
   /** Reloads after changes settle. */
   schedule(): void {
-    clearTimeout(this.#timer);
-    this.#timer = setTimeout(() => void this.reload(), DELAY);
+    window.clearTimeout(this.#timer);
+    this.#timer = window.setTimeout(() => void this.reload(), DELAY);
   }
 
   /**
@@ -130,7 +130,7 @@ export class LedgerStore {
    * as when the user asks to reload.
    */
   async reload(fresh = false): Promise<void> {
-    clearTimeout(this.#timer);
+    window.clearTimeout(this.#timer);
     const generation = ++this.#generation;
     this.#running = true;
     const { scope, strict } = this.settings();
@@ -296,7 +296,7 @@ export class LedgerStore {
   }
 
   dispose(): void {
-    clearTimeout(this.#timer);
+    window.clearTimeout(this.#timer);
     this.#generation++;
     this.#listeners.clear();
   }
@@ -359,12 +359,12 @@ function sameFailures(a: ReadonlyMap<string, string>, b: ReadonlyMap<string, str
 function nextFrame(): Promise<void> {
   return new Promise((resolve) => {
     const done = (): void => {
-      clearTimeout(fallback);
+      window.clearTimeout(fallback);
       resolve();
     };
-    const fallback = setTimeout(done, 50);
-    if (typeof requestAnimationFrame === "function")
-      requestAnimationFrame(() => setTimeout(done, 0));
+    const fallback = window.setTimeout(done, 50);
+    if (typeof window.requestAnimationFrame === "function")
+      window.requestAnimationFrame(() => window.setTimeout(done, 0));
   });
 }
 

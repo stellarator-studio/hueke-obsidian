@@ -339,7 +339,7 @@ export class ModuleReader {
     this.#summary(main, aside, s, d);
     // Clicking the line, not a link in it, shows or hides the text.
     line.addEventListener("click", (e) => {
-      if (e.target instanceof Element && e.target.closest(".hueke-link, [role=link]")) return;
+      if ((e.target as Element).closest(".hueke-link, [role=link]")) return;
       if (this.#open.has(index)) this.#open.delete(index);
       else this.#open.add(index);
       this.refresh();

@@ -341,7 +341,7 @@ export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
     if (e.key === "Escape") {
       e.preventDefault();
       p.close();
-    } else if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+    } else if (e.key === "Enter" && (e.target as Element).matches("input")) {
       e.preventDefault();
       p.apply(draft);
     }
