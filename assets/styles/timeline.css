@@ -248,6 +248,12 @@
   gap: var(--size-4-2);
 }
 
+/* The rule under a headline amount, as wide as the amount, setting it off from the lines' amounts. */
+.hueke-card-head > .hueke-amount.hueke-card-total {
+  padding-bottom: var(--size-2-1);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
 /* The description, at most two lines on a card. */
 .hueke-card-title {
   min-width: 0;

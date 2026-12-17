@@ -180,6 +180,7 @@ export const en = {
   "picker.none": "Nothing matches.",
   "date.pickEnd": "From {start}: pick the end",
   "date.marked": "Has transactions",
+  "date.unmarked": "No transactions",
   "date.today": "Today",
   "date.thisWeek": "This week",
   "date.thisMonth": "This month",

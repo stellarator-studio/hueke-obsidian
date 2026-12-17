@@ -11,7 +11,7 @@ import { createDiv, errorBox } from "../../dom";
 import type { PageContext } from "../page";
 import { balanceTree, OPEN_DEPTH } from "../tree";
 
-export interface BalancesOptions {
+interface BalancesOptions {
   readonly filters: Filters;
   /** The accounts whose fold differs from the default; kept by the tab, not a step back undoes. */
   readonly toggled: Set<string>;

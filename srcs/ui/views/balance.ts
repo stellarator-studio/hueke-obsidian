@@ -63,8 +63,11 @@ export class BalanceDetails implements PopupContent {
     const { entity } = b;
     if (entity !== undefined)
       fact(t("transaction.entities"), undefined, (dd) => {
-        entityChip(dd, `@${entity}`, () => {
-          c.open(entityLink(entity));
+        entityChip(dd, {
+          text: `@${entity}`,
+          onOpen: () => {
+            c.open(entityLink(entity));
+          },
         });
       });
     for (const [key, value] of Object.entries(b.meta)) fact(key, value);

@@ -64,7 +64,7 @@ export const referenceText = (r: Reference): string =>
   r.role === "person" ? `@${r.entity}` : `@${r.role}:${r.entity}`;
 
 /** A reference as a chip shows it: a mark, and the entity's display name beside it. */
-export interface ReferenceLabel {
+interface ReferenceLabel {
   readonly text: string;
   readonly name?: string;
 }

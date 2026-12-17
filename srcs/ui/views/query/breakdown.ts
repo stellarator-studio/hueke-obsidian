@@ -16,13 +16,13 @@ import {
   type BreakdownName,
 } from "../../../ledger/breakdowns";
 import { filtered, list, type Filters } from "../../../ledger/filters";
-import { postingReferences, referenceLabel, referenceText } from "../../../ledger/notes";
+import { postingReferences } from "../../../ledger/notes";
 import { byDate, newestFirst, timeOf } from "../../../ledger/timeline";
 import { shownAccount } from "../../../ledger/navigation";
 import { createDiv, createEl } from "../../dom";
-import { accountLink, entityLink } from "../../host";
+import { accountLink } from "../../host";
 import { countedItems, type PickerItem } from "../pickers/items";
-import { accountOpener, transactionTitle } from "../feed";
+import { accountOpener, entityChips, transactionTitle } from "../feed";
 import { card, dayMarker, lazyDays, timeline, type LazyDays } from "../timeline";
 import type { Order, PageContext } from "../page";
 
@@ -112,13 +112,7 @@ function lineCard(c: PageContext, el: HTMLElement, x: Dated, filters: Filters): 
   card(el, {
     ...(time !== undefined && { time }),
     title: transactionTitle(c.ledger, transaction),
-    entities: postingReferences(transaction, posting).map((r) => ({
-      ...referenceLabel(c.ledger, r),
-      title: referenceText(r),
-      onOpen: () => {
-        c.open(entityLink(r.entity));
-      },
-    })),
+    entities: entityChips(c, postingReferences(transaction, posting)),
     ...(total && {
       figure: {
         text: figureText(total, c.show, posting.account),

@@ -15,6 +15,7 @@ import type { StatusKind } from "../../ledger/status";
 import { drawInSteps, type Steps } from "./steps";
 import { activatable, createDiv, createSpan } from "../dom";
 import { statusIcon } from "./status";
+import { entityChip, type ChipEntity } from "./controls";
 
 export function timeline(el: HTMLElement): HTMLElement {
   return createDiv(el, { cls: "hueke-timeline" });
@@ -187,14 +188,7 @@ export function linkMark(el: HTMLElement, m: LinkMark, inline = false): void {
   });
 }
 
-export interface CardEntity {
-  readonly text: string; // as shown: "@" with a display name, else "@NAT"
-  /** A display name, as the chip's second part, after `text`. */
-  readonly name?: string;
-  /** The full text, as a tooltip, such as the reference as written. */
-  readonly title?: string;
-  readonly onOpen?: () => void;
-}
+export type CardEntity = ChipEntity;
 
 /**
  * A chip in place of a card's state, naming a record that is not an ordinary transaction, such as
@@ -282,7 +276,9 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
     cls: c.title === "" ? "hueke-card-title is-untitled" : "hueke-card-title",
     text: c.title || t("transaction.untitled"),
   });
-  if (c.figure) figure(head, c.figure, "");
+  // Over amounts on the lines, the headline amount has a rule under it, as a total does.
+  const ruled = c.lines.some((l) => l.figure && !l.pair?.exchange);
+  if (c.figure) figure(head, c.figure, ruled ? "hueke-card-total" : "");
   if (c.fields !== undefined && c.fields.length > 0) {
     // A value written on several lines is one line here.
     const text = c.fields.map((f) => `${f.key}: ${f.value.replace(/\s*\n\s*/g, " ")}`).join(" · ");
@@ -397,26 +393,6 @@ function linkChip(el: HTMLElement, a: CardEntity, kind: string): void {
     attr: { title: a.title ?? a.text },
   });
   const open = a.onOpen;
-  if (!open) return;
-  chip.classList.add("hueke-link");
-  chip.addEventListener("click", (ev) => {
-    ev.stopPropagation();
-    open();
-  });
-}
-
-/** An entity chip; one with `onOpen` opens the entity, not the card. */
-function entityChip(el: HTMLElement, e: CardEntity): void {
-  const chip = createSpan(el, {
-    cls: `hueke-chip hueke-entity${e.name !== undefined ? " is-named" : ""}`,
-    ...(e.title !== undefined && { attr: { title: e.title } }),
-  });
-  if (e.name === undefined) chip.textContent = e.text;
-  else {
-    createSpan(chip, { cls: "hueke-chip-mark", text: e.text });
-    createSpan(chip, { cls: "hueke-chip-name", text: e.name });
-  }
-  const open = e.onOpen;
   if (!open) return;
   chip.classList.add("hueke-link");
   chip.addEventListener("click", (ev) => {

@@ -11,7 +11,7 @@ import { nan } from "./nan";
 import { inScript } from "./script";
 
 /** An interface language, by its language code; Taigi with `Latn` is in romanization. */
-export type Locale = "en" | "es" | "nan" | "nan-Latn" | "hak";
+type Locale = "en" | "es" | "nan" | "nan-Latn" | "hak";
 export type MessageKey = keyof Messages;
 
 interface LocaleInfo {

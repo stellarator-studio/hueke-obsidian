@@ -11,12 +11,12 @@ import {
   type Posting,
 } from "@hueke/hueke";
 import { sumByCommodity } from "./amounts";
-import { perLedger } from "./memo";
+import { perLedger, postingIndex } from "./memo";
 import { compareText } from "./order";
-import { postingIndex, postingRows, type PostingRow } from "./rows";
+import { postingRows, type PostingRow } from "./rows";
 import { dateOf } from "./timeline";
 
-export interface ObligationConditions {
+interface ObligationConditions {
   /** Empty for every obligation account. */
   readonly accounts: readonly Id[];
   /** Empty for everyone's. */
@@ -44,7 +44,7 @@ export function obligationRows(ledger: Hueke, c: ObligationConditions): Obligati
 }
 
 /** One entity's obligations: their postings, and their total. */
-export interface EntityObligations {
+interface EntityObligations {
   /** null for obligations with no entity. */
   readonly entity: Id | null;
   /**

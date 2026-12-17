@@ -2,7 +2,7 @@
 // subtotal row and its own row become one node: the subtotal is the node's total.
 
 import type { AccountTreeRow, AccountType, Amount, Hueke, Id } from "@hueke/hueke";
-import { perLedger } from "./memo";
+import { accountIndex, perLedger } from "./memo";
 import { obligationAccounts, shownAccount } from "./navigation";
 
 export interface TreeNode {
@@ -99,16 +99,11 @@ export function onlyCommodity(
  * only its sub-accounts make, takes the type of its root.
  */
 export function accountType(ledger: Hueke, account: Id): AccountType | undefined {
-  const types = accountTypes(ledger);
-  return types.has(account)
-    ? types.get(account)
+  const accounts = accountIndex(ledger);
+  return accounts.has(account)
+    ? accounts.get(account)?.type
     : rootTypes(ledger).get(account.split(":")[0] ?? "");
 }
-
-const accountTypes = perLedger(
-  (ledger): ReadonlyMap<Id, AccountType | undefined> =>
-    new Map(ledger.accounts.map((a) => [a.id, a.type])),
-);
 
 const rootTypes = perLedger(
   (ledger): ReadonlyMap<string, AccountType> => new Map(ledger.roots.map((r) => [r.name, r.type])),

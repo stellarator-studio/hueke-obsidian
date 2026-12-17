@@ -5,10 +5,10 @@
 import type { AccountType } from "@hueke/hueke";
 import { t, type MessageKey } from "../../../i18n";
 import { accountDetails } from "../../../ledger/account";
-import { diagnosticPlace, placeText } from "../../../ledger/place";
+import { placeText } from "../../../ledger/place";
 import { activatable, createDiv, createEl, createSpan } from "../../dom";
 import { accountLink } from "../../host";
-import { factList, linkTo } from "../controls";
+import { diagnosticLine, factList, linkTo } from "../controls";
 import type { PageContext, PopupContent } from "../page";
 
 const TYPES: Readonly<Record<AccountType, MessageKey>> = {
@@ -77,10 +77,6 @@ export class AccountInfo implements PopupContent {
         for (const [key, value] of meta) createDiv(dd, { text: `${key}: ${value}` });
       });
 
-    for (const d of details.diagnostics) {
-      const line = createDiv(el, { cls: `hueke-option-diagnostic hueke-${d.severity}` });
-      line.textContent = `${d.code}: ${d.message}`;
-      linkTo(line, c.host, diagnosticPlace(c.ledger, d));
-    }
+    for (const d of details.diagnostics) diagnosticLine(el, c.host, c.ledger, d);
   }
 }

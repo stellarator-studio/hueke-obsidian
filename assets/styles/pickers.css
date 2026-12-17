@@ -218,7 +218,14 @@
   box-shadow: none;
 }
 
+/* Days of the months around: half as strong, with or without transactions. */
 .hueke-date-days button.hueke-outside {
+  opacity: 0.5;
+}
+
+/* A year, month or day without transactions: faint text. */
+.hueke-picker-months button.hueke-date-empty:not(.mod-cta),
+.hueke-date-days button.hueke-date-empty:not(.mod-cta) {
   color: var(--text-faint);
 }
 
@@ -227,31 +234,10 @@
   font-weight: var(--font-semibold);
 }
 
-.hueke-picker-months button,
-.hueke-date-days button {
-  position: relative;
-}
-
 /* Inside a period being picked or written, between its ends. */
 .hueke-picker-months button.hueke-in-range,
 .hueke-date-days button.hueke-in-range {
   background: hsla(var(--interactive-accent-hsl), 0.2);
-}
-
-/* A year, month or day with transactions: a dot under its text. */
-.hueke-date-mark {
-  position: absolute;
-  bottom: 3px;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  margin-left: -2px;
-  border-radius: 50%;
-  background: var(--text-faint);
-}
-
-.mod-cta > .hueke-date-mark {
-  background: var(--text-on-accent);
 }
 
 /* Times in one press above the cells, such as this month, as small chips. */
@@ -348,7 +334,7 @@
   padding-block: var(--size-4-2);
 }
 
-/* Under the cells, what the dot means. */
+/* Under the cells, what the faint cells mean. */
 .hueke-date-legend {
   display: flex;
   align-items: center;
@@ -358,10 +344,9 @@
   color: var(--text-muted);
 }
 
-.hueke-date-legend .hueke-date-mark {
-  position: static;
-  flex: none;
-  margin: 0;
+.hueke-date-legend-empty {
+  margin-inline-start: var(--size-4-2);
+  color: var(--text-faint);
 }
 
 .hueke-picker-note,

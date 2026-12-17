@@ -128,12 +128,14 @@ export function periodTime(bucket: Bucket, label: string): string {
 
 export type { Bucket };
 
-/** The period lengths the charts offer; a day is too short to compare by. */
-export const PERIOD_LENGTHS: readonly Bucket[] = ["week", "month", "quarter", "year"];
+/** The period lengths the overview offers; a day is too short to compare by. */
+export type PeriodLength = Exclude<Bucket, "day">;
+
+export const PERIOD_LENGTHS: readonly PeriodLength[] = ["week", "month", "quarter", "year"];
 
 /** A local date moved by `n` periods; months, quarters and years move from the 1st. */
-export function shiftDate(date: string, bucket: Bucket, n: number): string {
-  if (bucket === "day" || bucket === "week") return addDays(date, bucket === "week" ? 7 * n : n);
+export function shiftDate(date: string, bucket: PeriodLength, n: number): string {
+  if (bucket === "week") return addDays(date, 7 * n);
   const months = bucket === "year" ? 12 : bucket === "quarter" ? 3 : 1;
   return `${shiftMonth(monthOf(date), months * n)}-01`;
 }
@@ -144,10 +146,9 @@ export function shiftDate(date: string, bucket: Bucket, n: number): string {
  */
 export function periodDays(
   ledger: Hueke,
-  bucket: Bucket,
+  bucket: PeriodLength,
   date: string,
 ): { readonly first: string; readonly last: string } {
-  if (bucket === "day") return { first: date, last: date };
   if (bucket === "week") {
     const label = periodLabel(ledger, date, bucket);
     const edge = (step: number): string => {
@@ -174,13 +175,13 @@ export function periodOf(ledger: Hueke, bucket: Bucket, date: string): Period {
   return { label: periodLabel(ledger, date, bucket), date };
 }
 
-/** The most periods a range gives, so a day chart over many years stays drawable. */
+/** The most periods a range gives, so a mistyped date far away cannot make the chart endless. */
 const MAX_PERIODS = 5000;
 
 /** Every period from the one `first` falls in to the one `last` falls in, oldest first. */
 export function periodsBetween(
   ledger: Hueke,
-  bucket: Bucket,
+  bucket: PeriodLength,
   first: string,
   last: string,
 ): Period[] {
@@ -461,21 +462,18 @@ export function mainCommodity(totals: readonly PeriodTotals[]): string | undefin
   return mostFrequent(totals.flatMap((t) => [...t.income, ...t.expense].map((a) => a.commodity)));
 }
 
-/** A period's place on a chart's axis: a short label, and a marker where a new year (or month) starts. */
-export interface AxisTick {
-  readonly short: string; // "11", "Q4", "W45", "3", "2026"
-  /**
-   * Set on the first period and where the year changes, naming the year; for days also where the
-   * month changes, naming the month, and the year only when it changes too.
-   */
-  readonly marker?: { readonly year?: string; readonly month?: string };
+/** A period's place on a chart's axis: a short label, and a marker where a new year starts. */
+interface AxisTick {
+  readonly short: string; // "11", "Q4", "W45", "2026"
+  /** Set on the first period and where the year changes, naming the year. */
+  readonly marker?: string;
 }
 
 /**
  * Short labels and year markers for consecutive period labels. Weeks belong to the year of their
  * label, which may differ from the calendar year of their days (2026-12-29 is in 2027-W01).
  */
-export function axisTicks(bucket: Bucket, labels: readonly string[]): AxisTick[] {
+export function axisTicks(bucket: PeriodLength, labels: readonly string[]): AxisTick[] {
   return labels.map((label, i) => {
     const year = label.slice(0, 4);
     const before = labels[i - 1];
@@ -485,17 +483,9 @@ export function axisTicks(bucket: Bucket, labels: readonly string[]): AxisTick[]
         return { short: label };
       case "quarter":
       case "week":
-        return { short: label.slice(5), ...(newYear && { marker: { year } }) };
+        return { short: label.slice(5), ...(newYear && { marker: year }) };
       case "month":
-        return { short: String(Number(label.slice(5, 7))), ...(newYear && { marker: { year } }) };
-      case "day": {
-        const month = label.slice(5, 7);
-        const newMonth = newYear || before.slice(5, 7) !== month;
-        return {
-          short: String(Number(label.slice(8, 10))),
-          ...(newMonth && { marker: { month, ...(newYear && { year }) } }),
-        };
-      }
+        return { short: String(Number(label.slice(5, 7))), ...(newYear && { marker: year }) };
     }
   });
 }

@@ -164,17 +164,10 @@ const sheetSums = perLedgerKey(
   },
 );
 
-export interface NetWorth {
-  /** One value per period, with the ledger's signs: liabilities are negative. */
-  readonly assets: readonly string[];
-  readonly liabilities: readonly string[];
-  /** Assets and liabilities together. */
-  readonly net: readonly string[];
-}
-
 /**
- * The balances of the assets and the liabilities, receivables and payables included, and their
- * net, at the end of each period on `axis`, in one commodity. Equity is left out.
+ * The net worth at the end of each period on `axis`, in one commodity: the balances of the assets
+ * and the liabilities added up, receivables and payables included, with the ledger's signs
+ * (liabilities are negative). Equity is left out.
  */
 export function netWorth(
   ledger: Hueke,
@@ -182,9 +175,9 @@ export function netWorth(
   periods: readonly Period[],
   commodity: string,
   axis: Axis = "effective",
-): NetWorth {
+): string[] {
   const sums = sheetSums(ledger, JSON.stringify([axis, bucket, commodity]));
   const a = cumulative(sums.assets, periods);
   const l = cumulative(sums.liabilities, periods);
-  return { assets: a, liabilities: l, net: a.map((v, i) => sumValues([v, l[i] ?? "0"])) };
+  return a.map((v, i) => sumValues([v, l[i] ?? "0"]));
 }

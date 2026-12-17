@@ -271,6 +271,7 @@ export const nan: Bilingual = {
     latn: "Uì {start} khí: kíng kiat-sok ê sî-kan",
   },
   "date.marked": { hani: "有交易", latn: "Ū kau-i̍k" },
+  "date.unmarked": { hani: "無交易", latn: "Bô kau-i̍k" },
   "date.today": { hani: "今仔日", latn: "Kin-á-ji̍t" },
   "date.thisWeek": { hani: "這禮拜", latn: "Tsit lé-pài" },
   "date.thisMonth": { hani: "這個月", latn: "Tsit kò gue̍h" },

@@ -3,30 +3,22 @@
 // text patches, the platform applies them to the root file and reloads. Until the ledger is
 // loaded again the controls are disabled, so no change is made from the old text.
 
-import { setOption, type Diagnostic } from "@hueke/hueke";
+import { setOption } from "@hueke/hueke";
 import { t, type MessageKey } from "../../i18n";
+import { WEEKDAYS } from "../../ledger/calendar";
 import {
   numberExample,
   optionStates,
   type OptionName,
   type OptionState,
 } from "../../ledger/options";
-import { diagnosticPlace, placeOf, placeText } from "../../ledger/place";
+import { placeOf, placeText } from "../../ledger/place";
 import { createDiv, createEl, createSpan } from "../dom";
 import { accountItems } from "./conditions";
-import { iconButton, linkTo } from "./controls";
+import { diagnosticLine, iconButton, linkTo } from "./controls";
 import type { PageContext, PopupContent } from "./page";
 import { choicePicker } from "./pickers/choice";
 
-const WEEKDAYS = [
-  "monday",
-  "tuesday",
-  "wednesday",
-  "thursday",
-  "friday",
-  "saturday",
-  "sunday",
-] as const;
 const STRICT_KINDS = ["account", "commodity", "entity"] as const;
 const DEFAULT_MERGED_ROOT = "IncomeExpenses";
 
@@ -54,7 +46,7 @@ const ROWS: readonly (readonly [readonly OptionName[], MessageKey, MessageKey])[
 ];
 
 /** The time zones the platform knows, or none where it cannot list them. */
-function timeZones(): readonly string[] {
+function knownTimeZones(): readonly string[] {
   const intl = Intl as { supportedValuesOf?: (key: string) => string[] };
   try {
     return intl.supportedValuesOf?.("timeZone") ?? [];
@@ -121,7 +113,7 @@ export class LedgerOptions implements PopupContent {
     for (const state of states) {
       const error = this.#errors.get(state.name);
       if (error !== undefined) createDiv(row, { cls: "hueke-error", text: error });
-      for (const d of state.diagnostics) this.#diagnostic(c, row, d);
+      for (const d of state.diagnostics) diagnosticLine(row, c.host, c.ledger, d);
     }
   }
 
@@ -157,12 +149,6 @@ export class LedgerOptions implements PopupContent {
     return t(key, { example: numberExample(decimalMark, groupMark) });
   }
 
-  #diagnostic(c: PageContext, parent: HTMLElement, d: Diagnostic): void {
-    const line = createDiv(parent, { cls: `hueke-option-diagnostic hueke-${d.severity}` });
-    line.textContent = `${d.code}: ${d.message}`;
-    linkTo(line, c.host, diagnosticPlace(c.ledger, d));
-  }
-
   #control(c: PageContext, el: HTMLElement, state: OptionState): void {
     const settings = c.ledger.settings;
     const set = (value: string | undefined): void => {
@@ -186,7 +172,7 @@ export class LedgerOptions implements PopupContent {
     };
     switch (state.name) {
       case "timezone": {
-        const zones = timeZones();
+        const zones = knownTimeZones();
         const all = zones.includes(settings.timezone) ? zones : [settings.timezone, ...zones];
         single(
           all.map((z) => ({ id: z, label: z })),

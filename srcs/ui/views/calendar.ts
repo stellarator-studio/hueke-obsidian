@@ -20,6 +20,7 @@ import {
   rankSize,
   shiftMonth,
   barsBetween,
+  datesWithTransactions,
   transactionsBetween,
   type Bar,
   weekdays,
@@ -166,6 +167,7 @@ export class CalendarTab implements PageTab<CalendarState> {
       year: this.#pickerYear,
       current: this.#month,
       focus: this.#focusPicker,
+      marked: datesWithTransactions(c.ledger),
       onYear: (year) => {
         this.#pickerYear = year;
       },

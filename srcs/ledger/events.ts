@@ -32,7 +32,7 @@ export function daysCovered(first: string, last: string): number {
 }
 
 /** The members' amounts on accounts of one type, added up by commodity, by commodity name. */
-export interface TypeTotal {
+interface TypeTotal {
   readonly type: "expense" | "income";
   /** One of the accounts added up, for how the presenter shows amounts of that type. */
   readonly account: Id;
@@ -40,13 +40,13 @@ export interface TypeTotal {
 }
 
 /** Members of one kind: how many transactions, and their postings' totals. */
-export interface MemberGroup {
+interface MemberGroup {
   readonly count: number;
   /** Expense first, then income; a type with no postings is left out. */
   readonly totals: readonly TypeTotal[];
 }
 
-export interface Members {
+interface Members {
   /** How many `occurred` transactions are members, of either kind, each once. */
   readonly count: number;
   /** The transactions whose primary tag it is (`^trip`), with all their postings. */

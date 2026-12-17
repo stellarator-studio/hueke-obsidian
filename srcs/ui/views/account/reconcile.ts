@@ -18,7 +18,8 @@ import {
 import { t } from "../../../i18n";
 import { today } from "../../../ledger/calendar";
 import { filtersFrom, onlyConditions, type Condition, type Filters } from "../../../ledger/filters";
-import { postingIndex, postingRows, type PostingRow } from "../../../ledger/rows";
+import { postingIndex } from "../../../ledger/memo";
+import { postingRows, type PostingRow } from "../../../ledger/rows";
 import { savedObject } from "../../../ledger/saved";
 import { statusOf } from "../../../ledger/status";
 import { createDiv, createEl } from "../../dom";

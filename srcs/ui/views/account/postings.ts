@@ -41,7 +41,7 @@ import {
 import { createDiv, createEl } from "../../dom";
 
 /** One account with the account tab's conditions, and how its timeline is drawn. */
-export interface AccountView {
+interface AccountView {
   readonly account: string;
   /** The record to scroll to: a Balance assertion or a posting. */
   readonly focus?: TimelineFocus;

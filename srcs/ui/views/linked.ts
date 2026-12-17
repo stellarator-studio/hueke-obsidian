@@ -91,8 +91,11 @@ function obligationSection(c: PageContext, el: HTMLElement, obligation: string):
     if (r.entities.length > 0)
       fact(t("transaction.entities"), undefined, (dd) => {
         for (const entity of r.entities)
-          entityChip(dd, `@${entity}`, () => {
-            c.open(entityLink(entity));
+          entityChip(dd, {
+            text: `@${entity}`,
+            onOpen: () => {
+              c.open(entityLink(entity));
+            },
           });
       });
   }

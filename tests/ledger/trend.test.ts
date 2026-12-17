@@ -79,11 +79,7 @@ describe("dailySums", () => {
 describe("netWorth", () => {
   it("adds up assets and liabilities, receivables included, without equity", () => {
     const periods = periodsBetween(hueke, "month", "2026-09-01", "2026-11-30");
-    expect(netWorth(hueke, "month", periods, "NTD")).toEqual({
-      assets: ["10000", "10000", "12000"],
-      liabilities: ["0", "-300", "-300"],
-      net: ["10000", "9700", "11700"],
-    });
+    expect(netWorth(hueke, "month", periods, "NTD")).toEqual(["10000", "9700", "11700"]);
   });
 });
 

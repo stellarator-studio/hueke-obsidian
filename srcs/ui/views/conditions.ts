@@ -34,7 +34,7 @@ import { dateField, type DateNote } from "./pickers/date";
 import { countedItems, type PickerItem } from "./pickers/items";
 import type { TabConditions } from "./page";
 
-export interface ConditionPanel {
+interface ConditionPanel {
   readonly ledger: Hueke;
   readonly filters: Filters;
   /** The conditions offered, in this order. */
@@ -204,7 +204,7 @@ export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
             draft = { ...draft, accounts: v };
           },
           // An obligation, such as from its repayment history, is not in the list.
-          { nested: true, inline: true, label: (id) => accountName(p.ledger, id) },
+          { nested: true, inline: true, label: (id) => accountLabel(p.ledger, id) },
         );
         break;
       case "commodity":
@@ -373,7 +373,7 @@ function chipText(ledger: Hueke, f: Filters, c: Condition): string {
   switch (c) {
     case "accounts":
       return `${t("filter.accounts")}: ${list(f.accounts)
-        .map((a) => accountName(ledger, a))
+        .map((a) => accountLabel(ledger, a))
         .join(", ")}`;
     case "commodity":
       return `${t("page.commodity")}: ${commoditiesText(f)}`;
@@ -404,7 +404,7 @@ export function commoditiesText(f: Filters): string {
 }
 
 /** An account as the interface writes it: an obligation as its repayment history (`accountText`). */
-function accountName(ledger: Hueke, account: string): string {
+function accountLabel(ledger: Hueke, account: string): string {
   return accountText(ledger, account, t("obligation.history"));
 }
 

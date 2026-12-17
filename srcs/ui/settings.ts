@@ -67,14 +67,14 @@ interface FieldBase {
 }
 
 /** A setting shown as a switch. */
-export interface ToggleSetting extends FieldBase {
+interface ToggleSetting extends FieldBase {
   readonly kind: "toggle";
   get(settings: LedgerSettings): boolean;
   set(value: boolean): Partial<LedgerSettings>;
 }
 
 /** A setting chosen from a list. */
-export interface ChoiceSetting extends FieldBase {
+interface ChoiceSetting extends FieldBase {
   readonly kind: "choice";
   /** The choices as [value, text], in the current language. */
   options(): readonly (readonly [string, string])[];
@@ -84,7 +84,7 @@ export interface ChoiceSetting extends FieldBase {
 
 export type SettingField = ToggleSetting | ChoiceSetting;
 
-export interface SettingGroup {
+interface SettingGroup {
   readonly title: MessageKey;
   readonly fields: readonly SettingField[];
 }

@@ -11,7 +11,7 @@ import { matches, type PickerItem, rowText, onTyping } from "./items";
 import { closeOnOutside, fitBelow } from "./floating";
 import { drawInSteps } from "../steps";
 
-export interface ChoiceOptions {
+interface ChoiceOptions {
   readonly items: readonly PickerItem[];
   readonly selected: readonly string[];
   /** The text shown while nothing is chosen. */

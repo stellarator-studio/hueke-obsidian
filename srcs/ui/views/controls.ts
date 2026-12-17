@@ -1,10 +1,10 @@
 // Small form controls and table cells the views share.
 
-import type { Amount, Hueke } from "@hueke/hueke";
+import type { Amount, Diagnostic, Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
 import type { Presenter } from "../../ledger/display";
 import { commodityTitle } from "../../ledger/format";
-import { placeText, type Place } from "../../ledger/place";
+import { diagnosticPlace, placeText, type Place } from "../../ledger/place";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import type { Host } from "../host";
 import { icon } from "../icons";
@@ -166,10 +166,35 @@ export function factList(
   };
 }
 
-/** An entity as a chip, such as `@alice`, that runs `open` on click. */
-export function entityChip(parent: HTMLElement, text: string, open: () => void): HTMLElement {
-  const chip = createSpan(parent, { cls: "hueke-chip hueke-entity hueke-link", text });
-  chip.addEventListener("click", open);
+/** An entity as a chip shows it. */
+export interface ChipEntity {
+  readonly text: string; // as shown: "@" with a display name, else "@NAT"
+  /** A display name, as the chip's second part, after `text`. */
+  readonly name?: string;
+  /** The full text, as a tooltip, such as the reference as written. */
+  readonly title?: string;
+  readonly onOpen?: () => void;
+}
+
+/** An entity as a chip, such as `@alice`; one with `onOpen` opens the entity on click. */
+export function entityChip(parent: HTMLElement, e: ChipEntity): HTMLElement {
+  const chip = createSpan(parent, {
+    cls: `hueke-chip hueke-entity${e.name !== undefined ? " is-named" : ""}`,
+    ...(e.title !== undefined && { attr: { title: e.title } }),
+  });
+  if (e.name === undefined) chip.textContent = e.text;
+  else {
+    createSpan(chip, { cls: "hueke-chip-mark", text: e.text });
+    createSpan(chip, { cls: "hueke-chip-name", text: e.name });
+  }
+  const open = e.onOpen;
+  if (!open) return chip;
+  chip.classList.add("hueke-link");
+  // A chip on a card or a row opens the entity, not what it is on.
+  chip.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    open();
+  });
   return chip;
 }
 
@@ -181,6 +206,18 @@ export function linkTo(e: HTMLElement, host: Host, place: Place | undefined): vo
   e.addEventListener("click", () => {
     host.reveal(place);
   });
+}
+
+/** A diagnostic on a line of its own, `code: message`, leading to where it is in the files. */
+export function diagnosticLine(
+  parent: HTMLElement,
+  host: Host,
+  ledger: Hueke,
+  d: Diagnostic,
+): void {
+  const line = createDiv(parent, { cls: `hueke-option-diagnostic hueke-${d.severity}` });
+  line.textContent = `${d.code}: ${d.message}`;
+  linkTo(line, host, diagnosticPlace(ledger, d));
 }
 
 /** A table with a header row; returns its body. */

@@ -3,6 +3,7 @@
 // the API computed.
 
 import type { Amount, Commodity, Hueke, Id } from "@hueke/hueke";
+import { accountIndex, commodityIndex, entityIndex } from "./memo";
 
 /**
  * Writes a value without its commodity: in the ledger's marks, padded with zeros up to the
@@ -28,8 +29,8 @@ export function valueText(ledger: Hueke): (a: Amount) => string {
 
 /** Each commodity's precision, the places its amounts are padded to; 0 for one not listed. */
 export function precisionOf(ledger: Hueke): (commodity: string) => number {
-  const precisions = new Map(ledger.commodities.map((c) => [c.id, c.precision]));
-  return (commodity) => precisions.get(commodity) ?? 0;
+  const commodities = commodityIndex(ledger);
+  return (commodity) => commodities.get(commodity)?.precision ?? 0;
 }
 
 /**
@@ -67,11 +68,11 @@ export function shownName(
   names: boolean,
 ): { readonly account: (id: Id) => string; readonly entity: (id: Id) => string } {
   if (!names) return { account: (id) => id, entity: (id) => id };
-  const accounts = new Map(ledger.accounts.map((a) => [a.id, a.displayName ?? a.id]));
-  const entities = new Map(ledger.entities.map((e) => [e.id, e.displayName ?? e.id]));
+  const accounts = accountIndex(ledger);
+  const entities = entityIndex(ledger);
   return {
-    account: (id) => accounts.get(id) ?? id,
-    entity: (id) => entities.get(id) ?? id,
+    account: (id) => accounts.get(id)?.displayName ?? id,
+    entity: (id) => entities.get(id)?.displayName ?? id,
   };
 }
 
@@ -80,7 +81,7 @@ export function shownName(
  * one, as `TWSE:0050 · Yuanta Taiwan 50`.
  */
 export function commodityTitle(ledger: Hueke, id: string): string {
-  const name = ledger.commodities.find((c) => c.id === id)?.displayName;
+  const name = commodityIndex(ledger).get(id)?.displayName;
   return name === undefined ? id : `${id} · ${name}`;
 }
 

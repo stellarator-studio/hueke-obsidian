@@ -8,7 +8,7 @@
 
 import type { Amount, Hueke, Id, Posting, Transaction } from "@hueke/hueke";
 import { filtered, NO_FILTERS, queryFeed } from "./filters";
-import { perLedger } from "./memo";
+import { perLedger, recordOf } from "./memo";
 import { obligationOf } from "./navigation";
 import { compareText } from "./order";
 import { flatPostings, runningBalances } from "./register";
@@ -72,9 +72,7 @@ export const linkedRecords = perLedger((ledger: Hueke): ReadonlyMap<string, Link
 function definingTransaction(ledger: Hueke, tags: readonly TagEntry[]): Transaction | undefined {
   const target = tags.map((x) => tagTarget(ledger, x.key)).find((x) => x !== undefined);
   if (target === undefined) return undefined;
-  return ledger.transactions.find(
-    (tx) => tx.id === target || tx.postings.some((p) => p.id === target),
-  );
+  return recordOf(ledger, target)?.transaction;
 }
 
 /**
@@ -130,7 +128,7 @@ export function linkedSubject(
 }
 
 /** A subject's records, as one timeline shows them. */
-export interface SubjectRecords {
+interface SubjectRecords {
   /**
    * Oldest first: the postings on the obligations, and the records the anchors link, each record
    * once; a transaction shown whole leaves out its postings shown alone. The records the anchors

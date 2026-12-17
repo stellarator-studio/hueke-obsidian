@@ -296,14 +296,14 @@ export function ledgerOption(found: LedgerRoot): LedgerOption {
 }
 
 /** An option of the choice of ledger: its root, "" following the active file. */
-export interface LedgerOption {
+interface LedgerOption {
   readonly root: string;
   readonly text: string;
   readonly note?: string;
 }
 
 /** A choice of ledger: its options, and the one chosen. */
-export interface LedgerChoice {
+interface LedgerChoice {
   readonly value: string;
   readonly options: readonly LedgerOption[];
   readonly choose: (root: string) => void;

@@ -29,9 +29,3 @@ export function postingRows(ledger: Hueke, postings: readonly Posting[], axis: A
     return [{ date: timeOnAxis(t, p, axis).literal, transaction: t, posting: p }];
   });
 }
-
-/** Every posting of the ledger by ID. */
-export const postingIndex = perLedger(
-  (ledger): ReadonlyMap<Id, Posting> =>
-    new Map(ledger.transactions.flatMap((t) => t.postings.map((p) => [p.id, p] as const))),
-);

@@ -41,7 +41,7 @@ export interface DateNote {
   readonly title?: string;
 }
 
-export interface DateFieldOptions {
+interface DateFieldOptions {
   readonly value: string;
   readonly placeholder: string;
   readonly weekStart: Weekday;
@@ -64,7 +64,7 @@ export interface DateFieldOptions {
 }
 
 /** The precision a picked time is written in: `2026`, `2026-10` or `2026-10-12`. */
-const precisionOf = (value: string): Precision =>
+const precisionOfInput = (value: string): Precision =>
   value.length === 4 ? "year" : value.length === 7 ? "month" : "day";
 
 /**
@@ -141,7 +141,7 @@ export function dateField(parent: HTMLElement, o: DateFieldOptions): HTMLInputEl
     const ends = pickedEnds(input.value);
     const start = ends?.[0] ?? (fallback ? today() : undefined);
     if (start === undefined) return;
-    precision = ends === undefined ? "day" : precisionOf(start);
+    precision = ends === undefined ? "day" : precisionOfInput(start);
     year = Number(start.slice(0, 4));
     month = start.length >= 7 ? start.slice(0, 7) : `${start.slice(0, 4)}-01`;
     pickingMonth = false;
@@ -359,7 +359,8 @@ export function dateField(parent: HTMLElement, o: DateFieldOptions): HTMLInputEl
     b.dataset.value = value;
     const ends = pending === undefined ? pickedEnds(input.value) : ([pending, pending] as const);
     mark(b, value, ends);
-    if (o.marked?.has(value) === true) createSpan(b, { cls: "hueke-date-mark" });
+    // Without transactions, the cell is faint, so the data is easy to find.
+    if (o.marked !== undefined && !o.marked.has(value)) b.classList.add("hueke-date-empty");
     if (pending === undefined) return;
     const from = pending;
     const preview = (ends: readonly [string, string] | undefined): void => {
@@ -464,6 +465,7 @@ export function dateField(parent: HTMLElement, o: DateFieldOptions): HTMLInputEl
             onYear: (y) => {
               year = y;
             },
+            ...(o.marked && { marked: o.marked }),
             onChoose: (value) => {
               month = value;
               pickingMonth = false;
@@ -516,11 +518,11 @@ export function dateField(parent: HTMLElement, o: DateFieldOptions): HTMLInputEl
         break;
       }
     }
-    // What the dots mean, when there are any.
+    // What the faint cells mean, when the ledger tells.
     if (o.marked !== undefined) {
       const legend = createDiv(drop, { cls: "hueke-date-legend" });
-      createSpan(legend, { cls: "hueke-date-mark" });
-      legend.append(t("date.marked"));
+      createSpan(legend, { text: t("date.marked") });
+      createSpan(legend, { cls: "hueke-date-legend-empty", text: t("date.unmarked") });
     }
     // The hint and the precision change its height.
     if (!touch) fitBelow(drop);
@@ -537,7 +539,7 @@ function mark(b: HTMLElement, value: string, ends: readonly [string, string] | u
   b.classList.toggle("hueke-in-range", same && !isEnd && start < value && value < end);
 }
 
-export interface MonthChooserOptions {
+interface MonthChooserOptions {
   /** The year shown first. */
   readonly year: number;
   /** The month marked as chosen, such as "2026-11". */
@@ -551,6 +553,8 @@ export interface MonthChooserOptions {
   readonly keepFocus?: boolean;
   /** After ‹ or › moved to another year, for the caller to start there next time. */
   onYear?(year: number): void;
+  /** The months with transactions, `2026-10`; the others are faint. Absent: none is faint. */
+  readonly marked?: ReadonlySet<string>;
   /** Marks a month's button further, such as a date picker's period. */
   cell?(button: HTMLButtonElement, month: string): void;
   onChoose(month: string): void;
@@ -584,6 +588,7 @@ export function monthChooser(el: HTMLElement, o: MonthChooserOptions): void {
         cls: value === o.current ? "mod-cta" : "",
         text: monthName(m),
       });
+      if (o.marked !== undefined && !o.marked.has(value)) b.classList.add("hueke-date-empty");
       o.cell?.(b, value);
       b.addEventListener("click", (e) => {
         e.preventDefault();

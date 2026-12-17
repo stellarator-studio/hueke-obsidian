@@ -182,6 +182,7 @@ export const es: Messages = {
   "picker.none": "Nada coincide.",
   "date.pickEnd": "Desde {start}: elige el final",
   "date.marked": "Con transacciones",
+  "date.unmarked": "Sin transacciones",
   "date.today": "Hoy",
   "date.thisWeek": "Esta semana",
   "date.thisMonth": "Este mes",

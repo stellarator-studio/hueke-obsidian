@@ -16,6 +16,7 @@ import {
 import { t } from "../../i18n";
 import { entityLink, postingLink, tagLink } from "../host";
 import { NO_FILTERS } from "../../ledger/filters";
+import { transactionIndex } from "../../ledger/memo";
 import { figureText, lineTotal, quantityText } from "../../ledger/breakdowns";
 import type { Presenter } from "../../ledger/display";
 import {
@@ -52,7 +53,7 @@ export class TransactionDetails implements PopupContent {
    * them; else "Transaction" alone.
    */
   heading(c: PageContext, el: HTMLElement): void {
-    const tx = c.ledger.transactions.find((x) => x.id === this.id);
+    const tx = transactionIndex(c.ledger).get(this.id);
     if (!tx || !hasHeading(tx)) return;
     el.textContent = "";
     createSpan(el, { cls: "hueke-dialog-context", text: `${this.title()} |` });
@@ -63,7 +64,7 @@ export class TransactionDetails implements PopupContent {
   }
 
   render(c: PageContext, el: HTMLElement): void {
-    const tx = c.ledger.transactions.find((x) => x.id === this.id);
+    const tx = transactionIndex(c.ledger).get(this.id);
     if (!tx) {
       // Such as after the ledger changed while the dialog was open.
       createDiv(el, { cls: "hueke-empty", text: t("transaction.none") });
@@ -315,7 +316,10 @@ function tagChips(c: PageContext, el: HTMLElement, tags: readonly Tag[]): void {
 /** Entity chips that open the entity. */
 function entityChips(c: PageContext, el: HTMLElement, refs: readonly Reference[]): void {
   for (const r of refs)
-    entityChip(el, referenceText(r), () => {
-      c.open(entityLink(r.entity));
+    entityChip(el, {
+      text: referenceText(r),
+      onOpen: () => {
+        c.open(entityLink(r.entity));
+      },
     });
 }

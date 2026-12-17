@@ -89,7 +89,7 @@ export function spansDays(t: Transaction): boolean {
 }
 
 /** Whether the calendar draws a transaction as a bar: it covers several days, or is an event. */
-export const onBar = (t: Transaction): boolean => spansDays(t) || isEvent(t);
+const onBar = (t: Transaction): boolean => spansDays(t) || isEvent(t);
 
 /**
  * The transactions of one day each from `first` to `last`, by local date. Those drawn as bars
@@ -197,7 +197,7 @@ export function pickedRange(a: string, b: string): string {
 }
 
 /** A time a date picker offers in one press, such as this month. */
-export interface QuickTime {
+interface QuickTime {
   readonly key: "today" | "thisWeek" | "thisMonth" | "lastMonth" | "thisYear";
   readonly value: string;
 }

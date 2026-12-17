@@ -5,7 +5,7 @@
 
 import type { Commodity, Diagnostic, Hueke } from "@hueke/hueke";
 import { NO_FILTERS, queryFeed } from "./filters";
-import { perLedgerKey } from "./memo";
+import { commodityIndex, perLedgerKey } from "./memo";
 import { formatted, valueText } from "./format";
 import { compareText } from "./order";
 import { commodityPlace, type Place } from "./place";
@@ -40,7 +40,7 @@ export function commodityDetails(
   diagnostics: readonly Diagnostic[],
   id: string,
 ): CommodityDetails | undefined {
-  const commodity = ledger.commodities.find((c) => c.id === id);
+  const commodity = commodityIndex(ledger).get(id);
   if (!commodity) return undefined;
   const place = commodityPlace(ledger, commodity);
   const parent = commodity.parent;

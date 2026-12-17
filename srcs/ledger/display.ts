@@ -8,11 +8,12 @@
 
 import { compareValues, negateValue, type Amount, type Hueke, type Id } from "@hueke/hueke";
 import { formatted, precisionOf, roundedValue, valueText } from "./format";
+import { commodityIndex } from "./memo";
 import { accountType } from "./tree";
 
 export type NegativeStyle = "minus" | "parentheses";
 
-export interface DisplayOptions {
+interface DisplayOptions {
   readonly flipIncomeExpense: boolean;
   readonly negative: NegativeStyle;
   /** Write every amount as asterisks, such as when others can see the screen. */
@@ -67,7 +68,7 @@ export function presenter(ledger: Hueke, options: DisplayOptions): Presenter {
   };
   const text = valueText(ledger);
   const precision = precisionOf(ledger);
-  const commodities = new Map(ledger.commodities.map((c) => [c.id, c]));
+  const commodities = commodityIndex(ledger);
   /** The value rounded for display: `ROUGH_PLACES` past its commodity's precision. */
   const rounded = (a: Amount): Amount => ({
     ...a,

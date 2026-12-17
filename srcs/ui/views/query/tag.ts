@@ -8,6 +8,7 @@ import type { Transaction } from "@hueke/hueke";
 import { t } from "../../../i18n";
 import { flowRoots, primaryTagCommodities, primaryTagShares } from "../../../ledger/dashboard";
 import { isEvent, membersOf } from "../../../ledger/events";
+import { recordOf } from "../../../ledger/memo";
 import { list, type Filters } from "../../../ledger/filters";
 import { anchorOfKey, tagList, tagTarget } from "../../../ledger/tags";
 import { createDiv, createEl, createSpan } from "../../dom";
@@ -26,9 +27,7 @@ import { timeline } from "../timeline";
 export function tagAnchor(c: PageContext, el: HTMLElement, key: string): Period | undefined {
   const target = key.startsWith("tag:") ? tagTarget(c.ledger, key) : undefined;
   if (target === undefined) return undefined;
-  const defining = c.ledger.transactions.find(
-    (tx) => tx.id === target || tx.postings.some((p) => p.id === target),
-  );
+  const defining = recordOf(c.ledger, target)?.transaction;
   if (!defining) return undefined;
   const top = createDiv(el, { cls: "hueke-section hueke-tag-anchor" });
   if (!isEvent(defining)) {

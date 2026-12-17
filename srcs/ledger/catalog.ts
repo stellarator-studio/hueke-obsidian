@@ -6,7 +6,7 @@
 
 import { query, type AccountType, type Hueke, type Id } from "@hueke/hueke";
 import { entityList } from "./entities";
-import { perLedger } from "./memo";
+import { accountIndex, perLedger } from "./memo";
 import { obligationAccounts } from "./navigation";
 import { compareText } from "./order";
 import { accountType } from "./tree";
@@ -21,12 +21,12 @@ export interface AccountNode {
   readonly children: readonly AccountNode[];
 }
 
-export interface TagScope {
+interface TagScope {
   readonly scope: string;
   readonly anchors: readonly string[];
 }
 
-export interface CommodityEntry {
+interface CommodityEntry {
   readonly id: Id;
   readonly item: boolean;
   readonly displayName?: string;
@@ -45,7 +45,7 @@ export interface CommodityNode {
 }
 
 /** A metadata key, with how many times it is written. */
-export interface MetadataKey {
+interface MetadataKey {
   readonly key: string;
   readonly count: number;
 }
@@ -101,7 +101,7 @@ function metadataKeys(ledger: Hueke): MetadataKey[] {
  * children. Roots follow the ledger's roots; the rest are sorted by code point.
  */
 function accountNodes(ledger: Hueke): AccountNode[] {
-  const accounts = new Map(ledger.accounts.map((a) => [a.id, a]));
+  const accounts = accountIndex(ledger);
   const ids = new Set<Id>();
   for (const a of ledger.accounts) {
     const parts = a.id.split(":");

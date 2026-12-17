@@ -29,8 +29,8 @@ import {
   PERIOD_LENGTHS,
   rootTotals,
   shiftDate,
-  type Bucket,
   type Period,
+  type PeriodLength,
   type PeriodTotals,
 } from "../../ledger/dashboard";
 import {
@@ -70,7 +70,7 @@ type View = (typeof VIEWS)[number];
 
 interface OverviewState {
   readonly filters: Filters;
-  readonly bucket: Bucket;
+  readonly bucket: PeriodLength;
   readonly date: string; // a local date in the chosen period
   readonly view: View;
   /** The commodity switched to over the chart; left out until one is. */
@@ -80,7 +80,7 @@ interface OverviewState {
 }
 
 export class OverviewTab implements PageTab<OverviewState> {
-  #bucket: Bucket = "month";
+  #bucket: PeriodLength = "month";
   /** A local date in the chosen period. */
   #date = today();
   #view: View = "chart";
@@ -259,7 +259,7 @@ export class OverviewTab implements PageTab<OverviewState> {
         rows,
         chosen.label,
         commodity,
-        netWorth(ledger, this.#bucket, periods, commodity, "accounting").net[at] ?? "0",
+        netWorth(ledger, this.#bucket, periods, commodity, "accounting")[at] ?? "0",
         open,
         (anchor) => {
           c.open(
@@ -393,7 +393,7 @@ export class OverviewTab implements PageTab<OverviewState> {
           );
         }
         if (worth && sheetCommodity !== undefined) {
-          const net = worth.net[i] ?? "0";
+          const net = worth[i] ?? "0";
           values.push(net);
           titles.push(
             `${t("overview.net")} ${show.amount({ value: net, commodity: sheetCommodity })}`,

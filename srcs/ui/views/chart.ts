@@ -11,17 +11,17 @@
 import type { Weekday } from "@hueke/hueke";
 import { monthName, t } from "../../i18n";
 import { addDays, weekdayOf, weekdays } from "../../ledger/calendar";
-import { axisTicks, type Bucket } from "../../ledger/dashboard";
+import { axisTicks, type PeriodLength } from "../../ledger/dashboard";
 import { activatable, createDiv, createSpan } from "../dom";
 
 const SVG = "http://www.w3.org/2000/svg";
 
-export interface BarSeries {
+interface BarSeries {
   readonly name: string;
   readonly cls: string; // sets the bar or line color in styles.css
 }
 
-export interface BarGroup {
+interface BarGroup {
   readonly label: string;
   /** The group's name in full, heading its tooltip, such as a period's; the label when left out. */
   readonly name?: string;
@@ -31,7 +31,7 @@ export interface BarGroup {
   readonly marker?: string;
 }
 
-export interface ChartOptions {
+interface ChartOptions {
   /** The group shown as chosen, and scrolled into view. */
   readonly chosen?: number;
   /** The group scrolled to the right edge at first, such as the current period. */
@@ -50,7 +50,7 @@ export interface ChartOptions {
  * at the height of the bar of series `low` farthest from zero, their highest at that of series
  * `high`, the lower of the two heights taking the lowest value. Indices are among the bars.
  */
-export interface LineBand {
+interface LineBand {
   readonly low: number;
   readonly high: number;
 }
@@ -77,6 +77,7 @@ interface Plot {
   y(n: number, j: number): number;
   /** The width of a group's bars or point, without the gap after it. */
   readonly inner: number;
+  /** Adds an element; its `title` is dropped where the groups are clickable. */
   add(tag: string, attrs: Readonly<Record<string, string | number>>, title?: string): SVGElement;
 }
 
@@ -255,27 +256,7 @@ function scrollingChart(
     item.append(s.name);
   }
   const scroll = createDiv(wrap, { cls: "hueke-chart-scroll" });
-  const doc = el.ownerDocument;
-  const svg = doc.createElementNS(SVG, "svg");
-  svg.setAttribute("viewBox", `0 0 ${String(width)} ${String(height)}`);
-  svg.setAttribute("width", String(width));
-  svg.setAttribute("height", String(height));
-  svg.setAttribute("class", "hueke-chart-svg");
-  const add = (
-    tag: string,
-    attrs: Readonly<Record<string, string | number>>,
-    tooltip?: string,
-  ): SVGElement => {
-    const e = doc.createElementNS(SVG, tag);
-    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
-    if (tooltip !== undefined) {
-      const title = doc.createElementNS(SVG, "title");
-      title.textContent = tooltip;
-      e.appendChild(title);
-    }
-    svg.appendChild(e);
-    return e;
-  };
+  const { svg, add } = canvas(el.ownerDocument, width, height);
 
   const x0 = (i: number): number => GAP + i * step;
   const onScale = (n: number, j: number): number => {
@@ -303,7 +284,12 @@ function scrollingChart(
     add("line", { x1: x, x2: x, y1: TOP - 2, y2: TOP + HEIGHT, class: "hueke-chart-marker" });
     add("text", { x: x + 3, y: TOP - 5, class: "hueke-chart-marker-label" }).textContent = g.marker;
   });
-  draw({ numbers, x0, y, inner, add });
+  // Clickable groups have a target over them with the group's tooltip; the bars and points under
+  // it would never show their own.
+  const mark = options.onChoose
+    ? (tag: string, attrs: Parameters<typeof add>[1]) => add(tag, attrs)
+    : add;
+  draw({ numbers, x0, y, inner, add: mark });
   groups.forEach((g, i) => {
     add("text", {
       x: x0(i) + inner / 2,
@@ -381,6 +367,45 @@ function bandOf(
 }
 
 /**
+ * An empty chart of the given size, and how to add an element to it, with a plain title as its
+ * tooltip when given one.
+ */
+function canvas(
+  doc: Document,
+  width: number,
+  height: number,
+): {
+  readonly svg: SVGSVGElement;
+  readonly add: (
+    tag: string,
+    attrs: Readonly<Record<string, string | number>>,
+    title?: string,
+  ) => SVGElement;
+} {
+  const svg = doc.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", `0 0 ${String(width)} ${String(height)}`);
+  svg.setAttribute("width", String(width));
+  svg.setAttribute("height", String(height));
+  svg.setAttribute("class", "hueke-chart-svg");
+  const add = (
+    tag: string,
+    attrs: Readonly<Record<string, string | number>>,
+    title?: string,
+  ): SVGElement => {
+    const e = doc.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+    if (title !== undefined) {
+      const tip = doc.createElementNS(SVG, "title");
+      tip.textContent = title;
+      e.appendChild(tip);
+    }
+    svg.appendChild(e);
+    return e;
+  };
+  return { svg, add };
+}
+
+/**
  * Makes dragging with the mouse scroll `scroll` sideways; touch screens scroll natively. Returns
  * whether the last press was a drag, so a click that ends one does not choose.
  */
@@ -431,7 +456,7 @@ export interface HeatDay {
   readonly title: string;
 }
 
-export interface HeatmapOptions {
+interface HeatmapOptions {
   /** Blue and orange, which every kind of color vision tells apart, instead of green and red. */
   readonly colorBlind: boolean;
   /** The first and last local dates covered. */
@@ -498,19 +523,9 @@ export function heatmap(el: HTMLElement, o: HeatmapOptions): void {
   });
   const scroll = createDiv(body, { cls: "hueke-chart-scroll" });
   const doc = el.ownerDocument;
-  const svg = doc.createElementNS(SVG, "svg");
-  svg.setAttribute("viewBox", `0 0 ${String(width)} ${String(height)}`);
-  svg.setAttribute("width", String(width));
-  svg.setAttribute("height", String(height));
-  svg.setAttribute("class", "hueke-chart-svg");
+  const { svg, add } = canvas(doc, width, height);
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", o.name);
-  const add = (tag: string, attrs: Readonly<Record<string, string | number>>): SVGElement => {
-    const e = doc.createElementNS(SVG, tag);
-    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
-    svg.appendChild(e);
-    return e;
-  };
   const dragged = dragToScroll(scroll);
 
   // The day of each week and weekday, when it is in range.
@@ -652,20 +667,20 @@ function dayCount(first: string, last: string): number {
 
 /** The label and marker of each period on a chart's axis, from Core's period labels. */
 export function periodAxis(
-  bucket: Bucket,
+  bucket: PeriodLength,
   labels: readonly string[],
 ): { readonly label: string; readonly marker?: string }[] {
-  return axisTicks(bucket, labels).map((tick, i) => {
-    const marker = tick.marker && markerText(tick.marker);
-    return { label: tick.short || (labels[i] ?? ""), ...(marker !== undefined && { marker }) };
-  });
+  return axisTicks(bucket, labels).map((tick, i) => ({
+    label: tick.short || (labels[i] ?? ""),
+    ...(tick.marker !== undefined && { marker: tick.marker }),
+  }));
 }
 
 /**
  * A period's name, from Core's label: "2026 年", "2026 年第 3 季", "2026 年 11 月", "2026 年第 46
  * 禮拜" in the interface language. A month is written as the calendar's title writes it.
  */
-export function periodName(bucket: Bucket, label: string): string {
+export function periodName(bucket: PeriodLength, label: string): string {
   const year = label.slice(0, 4);
   switch (bucket) {
     case "year":
@@ -676,17 +691,7 @@ export function periodName(bucket: Bucket, label: string): string {
       return t("calendar.month", { year, month: String(Number(label.slice(5, 7))) });
     case "week":
       return t("period.week", { year, week: String(Number(label.slice(6))) });
-    case "day":
-      return label;
   }
-}
-
-/** The text of a chart marker: a year, a month, or both where a year starts on a day chart. */
-function markerText(marker: { readonly year?: string; readonly month?: string }): string {
-  const { year, month } = marker;
-  if (month === undefined) return year ?? "";
-  const name = monthName(Number(month));
-  return year === undefined ? name : `${year} ${name}`;
 }
 
 export interface Slice {

@@ -9,7 +9,7 @@ import type { Messages } from "./en";
 type MessageKey = keyof Messages;
 
 /** A message in Han characters and in romanization. */
-export interface Written {
+interface Written {
   readonly hani: string;
   readonly latn: string;
 }
@@ -17,7 +17,7 @@ export interface Written {
 /** Every message written both ways. */
 export type Bilingual = Readonly<Record<MessageKey, Written>>;
 
-export type Script = keyof Written;
+type Script = keyof Written;
 
 /** The messages in one script. */
 export function inScript(messages: Bilingual, script: Script): Messages {

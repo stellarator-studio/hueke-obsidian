@@ -12,7 +12,7 @@ export interface Steps {
   readonly onShown: (count: number) => void;
 }
 
-export interface StepOptions extends Steps {
+interface StepOptions extends Steps {
   /** How many items a step draws. */
   readonly step: number;
   /** The button's text, with how many items are left to draw. */

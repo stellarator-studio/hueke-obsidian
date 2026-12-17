@@ -4,10 +4,10 @@
 
 import { t } from "../../i18n";
 import { commodityDetails, type CommodityDetails } from "../../ledger/commodity";
-import { diagnosticPlace, placeText } from "../../ledger/place";
+import { placeText } from "../../ledger/place";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { commodityLink } from "../host";
-import { factList, linkTo } from "./controls";
+import { diagnosticLine, factList, linkTo } from "./controls";
 import type { PageContext, PopupContent } from "./page";
 
 export class CommodityInfo implements PopupContent {
@@ -86,11 +86,7 @@ export class CommodityInfo implements PopupContent {
       });
     });
 
-    for (const d of details.diagnostics) {
-      const line = createDiv(el, { cls: `hueke-option-diagnostic hueke-${d.severity}` });
-      line.textContent = `${d.code}: ${d.message}`;
-      linkTo(line, c.host, diagnosticPlace(c.ledger, d));
-    }
+    for (const d of details.diagnostics) diagnosticLine(el, c.host, c.ledger, d);
   }
 
   /** The format as written, and below it an example amount written through it. */

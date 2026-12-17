@@ -144,12 +144,12 @@ describe("cashFlow", () => {
 describe("netWorth by accounting time", () => {
   it("counts a transaction in the period of its accounting time", () => {
     const periods = periodsBetween(hueke, "month", "2026-09-01", "2026-11-30");
-    expect(netWorth(hueke, "month", periods, "NTD", "accounting")).toEqual({
-      assets: ["50000", "49400", "50400"],
-      liabilities: ["0", "-300", "-300"],
-      net: ["50000", "49100", "50100"],
-    });
-    expect(netWorth(hueke, "month", periods, "NTD").assets).toEqual(["50000", "50400", "50400"]);
+    expect(netWorth(hueke, "month", periods, "NTD", "accounting")).toEqual([
+      "50000",
+      "49100",
+      "50100",
+    ]);
+    expect(netWorth(hueke, "month", periods, "NTD")).toEqual(["50000", "50100", "50100"]);
   });
 });
 
@@ -193,14 +193,12 @@ describe("periods", () => {
       "2026-Q1",
     ]);
     expect(labels("week", "2026-12-26", "2027-01-02")).toEqual(["2026-W52", "2027-W01"]);
-    expect(labels("day", "2026-02-28", "2026-03-01")).toEqual(["2026-02-28", "2026-03-01"]);
     expect(labels("year", "2025-05-05", "2026-05-05")).toEqual(["2025", "2026"]);
   });
 });
 
 describe("shiftDate", () => {
-  it("moves days and weeks from the date, longer periods from the 1st", () => {
-    expect(shiftDate("2026-03-01", "day", -1)).toBe("2026-02-28");
+  it("moves weeks from the date, longer periods from the 1st", () => {
     expect(shiftDate("2026-12-28", "week", 1)).toBe("2027-01-04");
     expect(shiftDate("2026-01-31", "month", 1)).toBe("2026-02-01");
     expect(shiftDate("2026-01-15", "month", -1)).toBe("2025-12-01");
@@ -247,28 +245,19 @@ describe("periodTime", () => {
 describe("axisTicks", () => {
   it("marks where a year starts", () => {
     expect(axisTicks("month", ["2025-12", "2026-01", "2026-02"])).toEqual([
-      { short: "12", marker: { year: "2025" } },
-      { short: "1", marker: { year: "2026" } },
+      { short: "12", marker: "2025" },
+      { short: "1", marker: "2026" },
       { short: "2" },
     ]);
-    expect(axisTicks("quarter", ["2026-Q4", "2027-Q1"]).map((x) => x.marker?.year)).toEqual([
+    expect(axisTicks("quarter", ["2026-Q4", "2027-Q1"]).map((x) => x.marker)).toEqual([
       "2026",
       "2027",
     ]);
     expect(axisTicks("week", ["2026-W52", "2027-W01"])).toEqual([
-      { short: "W52", marker: { year: "2026" } },
-      { short: "W01", marker: { year: "2027" } },
+      { short: "W52", marker: "2026" },
+      { short: "W01", marker: "2027" },
     ]);
     expect(axisTicks("year", ["2025", "2026"])).toEqual([{ short: "2025" }, { short: "2026" }]);
-  });
-
-  it("marks months and years for days", () => {
-    expect(axisTicks("day", ["2026-12-31", "2027-01-01", "2027-01-02", "2027-02-01"])).toEqual([
-      { short: "31", marker: { year: "2026", month: "12" } },
-      { short: "1", marker: { year: "2027", month: "01" } },
-      { short: "2" },
-      { short: "1", marker: { month: "02" } },
-    ]);
   });
 });
 

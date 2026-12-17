@@ -178,6 +178,7 @@ export const hak: Messages = {
   "picker.none": "無符合个項目。",
   "date.pickEnd": "從 {start} 開始：揀結束个時間",
   "date.marked": "有交易",
+  "date.unmarked": "無交易",
   "date.today": "今晡日",
   "date.thisWeek": "這禮拜",
   "date.thisMonth": "這隻月",

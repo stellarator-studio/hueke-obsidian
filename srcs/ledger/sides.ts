@@ -31,7 +31,7 @@ export function postingOrder(postings: readonly Posting[]): Posting[] {
 }
 
 /** A transaction's headline: its amounts, and the account whose signs show them, if any. */
-export interface Headline {
+interface Headline {
   readonly amounts: readonly Amount[];
   readonly account?: string;
 }

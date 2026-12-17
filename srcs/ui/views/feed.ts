@@ -3,7 +3,7 @@
 // feed of transactions and postings on one timeline, newest days first, the older ones drawn as
 // it scrolls.
 
-import type { Amount, Hueke, Posting, Transaction } from "@hueke/hueke";
+import type { Amount, Hueke, Posting, Reference, Transaction } from "@hueke/hueke";
 import { t } from "../../i18n";
 import { balanceLink, entityLink, postingLink, tagLink } from "../host";
 import {
@@ -91,13 +91,7 @@ export function transactionCard(
     title: transactionTitle(ledger, tx),
     cls: occurrenceClass(tx),
     note: transactionNotes(tx).join(" · "),
-    entities: tx.refs.map((r) => ({
-      ...referenceLabel(ledger, r),
-      title: referenceText(r),
-      onOpen: () => {
-        c.open(entityLink(r.entity));
-      },
-    })),
+    entities: entityChips(c, tx.refs),
     ...(first && {
       figure: {
         text: top.amounts.map((x) => c.show.amount(x, top.account)).join(", "),
@@ -131,16 +125,10 @@ function postingLines(
     text: shownAccount(ledger, p.account),
     chips: p.breakdown.map((x) => x.name),
     // The transaction's own entities are on the card already.
-    entities: p.refs.map((r) => ({
-      ...referenceLabel(ledger, r),
-      title: referenceText(r),
-      onOpen: () => {
-        c.open(entityLink(r.entity));
-      },
-    })),
+    entities: entityChips(c, p.refs),
     marker: accountType(ledger, p.account) ?? "none",
     // On an obligation, its linked records, as a posting's account chip opens.
-    ...linkTo(
+    ...openOption(
       accountOpener(
         c,
         p.account,
@@ -169,7 +157,7 @@ function postingLines(
 }
 
 /** A line's `onOpen`, when there is one. */
-function linkTo(open: (() => void) | undefined): { onOpen?: () => void } {
+function openOption(open: (() => void) | undefined): { onOpen?: () => void } {
   return open ? { onOpen: open } : {};
 }
 
@@ -177,7 +165,7 @@ function linkTo(open: (() => void) | undefined): { onOpen?: () => void } {
  * The days a transaction covers, as its card's top line: `first – last · N days`; on one day, its
  * time of day, if any.
  */
-export function spanText(tx: Transaction): string | undefined {
+function spanText(tx: Transaction): string | undefined {
   const { localDate: first, localEnd: last } = tx.effective;
   if (first === last) return timeOf(tx.effective.literal);
   return `${t("timeline.span", { first, last })} · ${t("event.days", { count: daysCovered(first, last) })}`;
@@ -218,13 +206,7 @@ export function eventCard(
     title: transactionTitle(ledger, tx),
     cls: `hueke-event ${occurrenceClass(tx)}`,
     note: transactionNotes(tx).join(" · "),
-    entities: tx.refs.map((r) => ({
-      ...referenceLabel(ledger, r),
-      title: referenceText(r),
-      onOpen: () => {
-        c.open(entityLink(r.entity));
-      },
-    })),
+    entities: entityChips(c, tx.refs),
     chips: tx.tags.map(tagText),
     ...(spent &&
       first && {
@@ -366,6 +348,17 @@ export function accountOpener(
   };
 }
 
+/** The chips of the entities a record names; each opens the query tab on its entity. */
+export function entityChips(c: PageContext, refs: readonly Reference[]): CardEntity[] {
+  return refs.map((r) => ({
+    ...referenceLabel(c.ledger, r),
+    title: referenceText(r),
+    onOpen: () => {
+      c.open(entityLink(r.entity));
+    },
+  }));
+}
+
 /**
  * A card's primary tag chip, `^travel`, when the transaction has one: always on a transaction's
  * card, on a posting's only when the view marks the tag.
@@ -386,7 +379,7 @@ export function transactionTitle(ledger: Hueke, tx: Transaction): string {
   return referenceLabel(ledger, r).name ?? `@${r.entity}`;
 }
 
-export interface AssertionCardOptions {
+interface AssertionCardOptions {
   /** The conditions the asserted account's tab opens with. */
   readonly filters?: Filters;
 }
@@ -491,7 +484,7 @@ function borrowedNames(c: PageContext, r: PostingRow): { text: string; title: st
     });
 }
 
-export interface PostingCardOptions {
+interface PostingCardOptions {
   /** The posting's account as a chip, such as one that opens it; none leaves the chip out. */
   readonly account?: CardEntity;
   /** The running balance after the posting. */
@@ -528,13 +521,7 @@ export function postingCard(
     fields: metaFields(r.transaction, r.posting, o.metaKeys ?? []),
     note: postingCardNotes(r.transaction, r.posting).join(" · "),
     ...withPrice(r.posting, c.show),
-    entities: postingReferences(r.transaction, r.posting).map((x) => ({
-      ...referenceLabel(c.ledger, x),
-      title: referenceText(x),
-      onOpen: () => {
-        c.open(entityLink(x.entity));
-      },
-    })),
+    entities: entityChips(c, postingReferences(r.transaction, r.posting)),
     accounts: o.account ? [o.account] : [],
     // On an obligation, the account chip opens the linked records, as the mark does.
     ...(o.account?.onOpen &&
