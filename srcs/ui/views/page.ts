@@ -688,7 +688,8 @@ export class LedgerPage extends LedgerPanel {
 
 /**
  * The page's state for a link, as `applyState` reads it: the tab, and what the link sets. An
- * account, or a query with conditions, starts its timeline again; an account in the postings mode.
+ * account, or a query with conditions, starts its timeline again; an account in the postings mode;
+ * a day of the calendar shows its month.
  */
 function linkState(link: PageLink): Record<string, unknown> {
   const state: Record<string, unknown> = { tab: link.tab };
@@ -702,6 +703,7 @@ function linkState(link: PageLink): Record<string, unknown> {
     };
   else if ("mode" in link) state.account = { mode: link.mode };
   else if ("filters" in link) state.query = { filters: link.filters, shown: 0 };
+  else if ("day" in link) state.calendar = { month: link.day.slice(0, 7), day: link.day };
   return state;
 }
 

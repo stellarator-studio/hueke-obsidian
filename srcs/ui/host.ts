@@ -35,7 +35,9 @@ export type PageLink =
       readonly focus?: TimelineFocus;
     }
   /** The query tab with these conditions. */
-  | { readonly tab: "query"; readonly filters: Filters };
+  | { readonly tab: "query"; readonly filters: Filters }
+  /** The calendar on one day, a local date, in its month. */
+  | { readonly tab: "calendar"; readonly day: string };
 
 /**
  * A record on the account tab's timeline to scroll to: a Balance assertion, by its place in the
@@ -62,6 +64,11 @@ export type PopupLink =
  */
 export function accountLink(account: string, filters: Filters = NO_FILTERS): PageLink {
   return { tab: "account", account, filters };
+}
+
+/** The calendar on the day `day`, a local date, with its month shown. */
+export function calendarLink(day: string): PageLink {
+  return { tab: "calendar", day };
 }
 
 /**

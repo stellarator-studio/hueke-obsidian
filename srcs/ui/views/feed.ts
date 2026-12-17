@@ -5,7 +5,7 @@
 
 import type { Amount, Hueke, Posting, Reference, Transaction } from "@hueke/hueke";
 import { t } from "../../i18n";
-import { balanceLink, entityLink, postingLink, tagLink } from "../host";
+import { balanceLink, calendarLink, entityLink, postingLink, tagLink } from "../host";
 import {
   assertionDifference,
   balanceIndex,
@@ -608,7 +608,9 @@ export function feedTimeline(
     line,
     order === "desc" ? newestFirst(byDate(items)) : byDate(items),
     (day) => {
-      dayMarker(line, day.date, note(day.date));
+      dayMarker(line, day.date, note(day.date), (d) => {
+        c.open(calendarLink(d));
+      });
       for (const x of day.items)
         if (x.kind === "transaction") transactionCard(c, line, x.transaction, current);
         else {

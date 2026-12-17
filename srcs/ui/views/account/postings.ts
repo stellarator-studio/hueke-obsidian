@@ -26,13 +26,14 @@ import { flatPostings, runningBalances } from "../../../ledger/register";
 import { postingRows, type PostingRow } from "../../../ledger/rows";
 import { atEndOfDay, byDate, newestFirst } from "../../../ledger/timeline";
 import { dailySums, mostUsedCommodity } from "../../../ledger/trend";
-import { accountLink, type TimelineFocus } from "../../host";
+import { accountLink, calendarLink, type TimelineFocus } from "../../host";
 import type { Order, PageContext } from "../page";
 import { heatmap, type HeatDay } from "../chart";
 import { tabStrip } from "../controls";
 import { accountOpener, assertionCard, postingCard } from "../feed";
 import {
   cardOnTimeline,
+  DAY,
   dayMarker,
   dayOnTimeline,
   lazyDays,
@@ -55,9 +56,6 @@ interface AccountView {
   readonly commodity: string;
   setCommodity(commodity: string): void;
 }
-
-/** A local date; a time written as a period, such as a month, is not one. */
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * The account's change by day, then its postings and Balance assertions on a timeline; says
@@ -111,7 +109,9 @@ export function accountPostings(c: PageContext, el: HTMLElement, v: AccountView)
     line,
     days,
     (day) => {
-      dayMarker(line, day.date);
+      dayMarker(line, day.date, undefined, (d) => {
+        c.open(calendarLink(d));
+      });
       for (const item of day.items) {
         if ("balance" in item) {
           assertionCard(c, line, item, { filters });

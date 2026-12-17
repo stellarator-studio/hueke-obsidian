@@ -139,7 +139,7 @@ export default class HuekePlugin extends Plugin {
       callback: () => void this.openCatalog(),
     });
     // The page keeps the ledger chosen in it; a new one follows the active file.
-    this.addRibbonIcon(ICON, t("command.page"), () => {
+    this.addRibbonIcon(ICON, t("open.page"), () => {
       void this.openView(LEDGER_VIEW);
     });
     this.addCommand({
@@ -184,7 +184,7 @@ export default class HuekePlugin extends Plugin {
         const root = file.path;
         menu.addItem((item) =>
           item
-            .setTitle(t("command.page"))
+            .setTitle(t("open.page"))
             .setIcon(ICON)
             .onClick(() => void this.openView(LEDGER_VIEW, pageState(root))),
         );
@@ -434,7 +434,7 @@ export default class HuekePlugin extends Plugin {
       if (isRoot && !action)
         this.#actions.set(
           view,
-          view.addAction(ICON, t("command.page"), () => {
+          view.addAction(ICON, t("open.page"), () => {
             const root = view.file?.path;
             if (root !== undefined) void this.openView(LEDGER_VIEW, pageState(root));
           }),

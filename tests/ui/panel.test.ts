@@ -5,7 +5,7 @@ import { DEFAULT_LEDGER_SETTINGS } from "../../srcs/ui/settings";
 import { LedgerStore, type LedgerEntry } from "../../srcs/ledger/store";
 import { CatalogView, searchEntries, type Entry } from "../../srcs/ui/views/catalog";
 import { LedgerPage, pageState } from "../../srcs/ui/views/page";
-import { accountLink, commodityLink, entityLink } from "../../srcs/ui/host";
+import { accountLink, calendarLink, commodityLink, entityLink } from "../../srcs/ui/host";
 import { NO_FILTERS } from "../../srcs/ledger/filters";
 import { DECLARATIONS, memory } from "../helpers";
 
@@ -272,6 +272,15 @@ describe("LedgerPage menus", () => {
     page.setState({ ...pageState("a.hueke"), tab: "balances" });
     expect(page.getState()).toMatchObject({ tab: "account", account: { account: "" } });
     expect(page.actions().map((a) => a.title)).toEqual(["Filter"]);
+  });
+
+  it("opens the calendar on a day, in its month, keeping its order", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState(pageState("a.hueke", calendarLink("2025-03-30")));
+    expect(page.getState()).toMatchObject({
+      tab: "calendar",
+      calendar: { month: "2025-03", day: "2025-03-30", order: "asc" },
+    });
   });
 
   it("has a sort button, before the filter, on the tabs with a timeline", () => {

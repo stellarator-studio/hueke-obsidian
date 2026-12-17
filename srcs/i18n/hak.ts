@@ -9,7 +9,8 @@ export const hak: Messages = {
   "store.failed": "載入失敗：{message}",
 
   "view.page": "Hueke 數簿",
-  "command.page": "打開 Hueke 數簿",
+  "command.page": "打開數簿",
+  "open.page": "打開 Hueke 數簿",
   "page.tab.calendar": "月曆",
   "page.tab.flow": "總覽",
   "page.tab.account": "帳戶",
@@ -140,7 +141,7 @@ export const hak: Messages = {
   "command.obligations": "打開應收應付",
   "command.reports": "打開自家个統計",
   "command.diagnostics": "打開診斷",
-  "command.catalog": "打開 Hueke 目錄",
+  "command.catalog": "打開目錄",
   "command.reload": "重新載入數簿",
 
   "settings.scope": "數簿範圍",

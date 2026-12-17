@@ -48,13 +48,29 @@ export function lazyDays<T>(
   });
 }
 
+/** A local date; a time written as a period, such as a month, is not one. */
+export const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
 /**
  * The marker of one day, with its weekday and a faint note, such as that the day is before an
- * event; `dayOnTimeline` finds it by its date.
+ * event; `dayOnTimeline` finds it by its date. With `open`, the date opens the day there, such as
+ * on the calendar; a date that is not a day, such as a month, does not.
  */
-export function dayMarker(el: HTMLElement, date: string, note?: string): void {
+export function dayMarker(
+  el: HTMLElement,
+  date: string,
+  note?: string,
+  open?: (day: string) => void,
+): void {
   const marker = createDiv(el, { cls: "hueke-timeline-day", attr: { "data-date": date } });
-  createSpan(marker, { cls: "hueke-timeline-date", text: date });
+  // A day, not a period such as a month, opens with `open`, such as on the calendar.
+  const day = createSpan(marker, { cls: "hueke-timeline-date", text: date });
+  if (open !== undefined && DAY.test(date)) {
+    day.classList.add("hueke-link");
+    activatable(day, () => {
+      open(date);
+    });
+  }
   createSpan(marker, { cls: "hueke-timeline-weekday", text: t(`weekday.${weekdayOf(date)}`) });
   if (note !== undefined) createSpan(marker, { cls: "hueke-timeline-note", text: note });
 }

@@ -13,7 +13,8 @@ export const nan: Bilingual = {
   "store.failed": { hani: "載入失敗：{message}", latn: "Tsài-ji̍p sit-pāi: {message}" },
 
   "view.page": { hani: "Hueke 數簿", latn: "Hueke siàu-phōo" },
-  "command.page": { hani: "拍開 Hueke 數簿", latn: "Phah-khui Hueke siàu-phōo" },
+  "command.page": { hani: "拍開數簿", latn: "Phah-khui siàu-phōo" },
+  "open.page": { hani: "拍開 Hueke 數簿", latn: "Phah-khui Hueke siàu-phōo" },
   "page.tab.calendar": { hani: "月曆", latn: "Gue̍h-li̍k" },
   "page.tab.flow": { hani: "總覽", latn: "Tsóng-lám" },
   "page.tab.account": { hani: "口座", latn: "Kháu-tsō" },
@@ -201,7 +202,7 @@ export const nan: Bilingual = {
   "command.obligations": { hani: "拍開應收應付", latn: "Phah-khui ìng-siu ìng-hù" },
   "command.reports": { hani: "拍開家己的統計", latn: "Phah-khui ka-tī ê thóng-kè" },
   "command.diagnostics": { hani: "拍開診斷", latn: "Phah-khui tsín-tuān" },
-  "command.catalog": { hani: "拍開 Hueke 目錄", latn: "Phah-khui Hueke bo̍k-lo̍k" },
+  "command.catalog": { hani: "拍開目錄", latn: "Phah-khui bo̍k-lo̍k" },
   "command.reload": { hani: "重新載入數簿", latn: "Tîng-sin tsài-ji̍p siàu-phōo" },
 
   "settings.scope": { hani: "數簿範圍", latn: "Siàu-phōo huān-uî" },

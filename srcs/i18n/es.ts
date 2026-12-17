@@ -8,7 +8,8 @@ export const es: Messages = {
   "store.failed": "Error al cargar: {message}",
 
   "view.page": "Libro de Hueke",
-  "command.page": "Abrir el libro de Hueke",
+  "command.page": "Abrir el libro",
+  "open.page": "Abrir el libro de Hueke",
   "page.tab.calendar": "Calendario",
   "page.tab.flow": "Resumen",
   "page.tab.account": "Cuenta",
@@ -143,7 +144,7 @@ export const es: Messages = {
   "command.obligations": "Abrir obligaciones",
   "command.reports": "Abrir informes personalizados",
   "command.diagnostics": "Abrir diagnósticos",
-  "command.catalog": "Abrir el catálogo de Hueke",
+  "command.catalog": "Abrir el catálogo",
   "command.reload": "Recargar los libros",
 
   "settings.scope": "Alcance de libros",

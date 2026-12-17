@@ -6,7 +6,8 @@ export const en = {
   "store.failed": "Loading failed: {message}",
 
   "view.page": "Hueke ledger",
-  "command.page": "Open Hueke ledger",
+  "command.page": "Open ledger",
+  "open.page": "Open Hueke ledger",
   "page.tab.calendar": "Calendar",
   "page.tab.flow": "Overview",
   "page.tab.account": "Account",
@@ -141,7 +142,7 @@ export const en = {
   "command.obligations": "Open obligations",
   "command.reports": "Open custom reports",
   "command.diagnostics": "Open diagnostics",
-  "command.catalog": "Open Hueke catalog",
+  "command.catalog": "Open catalog",
   "command.reload": "Reload ledgers",
 
   "settings.scope": "Ledger scope",

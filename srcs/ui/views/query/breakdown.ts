@@ -20,7 +20,7 @@ import { postingReferences } from "../../../ledger/notes";
 import { byDate, newestFirst, timeOf, zonesOf } from "../../../ledger/timeline";
 import { shownAccount } from "../../../ledger/navigation";
 import { createDiv, createEl } from "../../dom";
-import { accountLink } from "../../host";
+import { accountLink, calendarLink } from "../../host";
 import { countedItems, type PickerItem } from "../pickers/items";
 import { accountOpener, entityChips, transactionTitle } from "../feed";
 import { card, dayMarker, lazyDays, timeline, type LazyDays } from "../timeline";
@@ -86,7 +86,9 @@ export function breakdownLines(
     line,
     order === "desc" ? newestFirst(days) : days,
     (day) => {
-      dayMarker(line, day.date);
+      dayMarker(line, day.date, undefined, (d) => {
+        c.open(calendarLink(d));
+      });
       for (const x of day.items) lineCard(c, line, x, filters);
     },
     lazy,
