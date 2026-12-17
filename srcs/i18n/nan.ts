@@ -71,8 +71,7 @@ export const nan: Bilingual = {
   },
   "filter.breakdown": { hani: "明細", latn: "Bîng-sè" },
 
-  "overview.incomeExpense": { hani: "收入佮支出", latn: "Siu-ji̍p kah tsi-tshut" },
-  "overview.incomeExpense.desc": {
+  "overview.chart.desc": {
     hani: "照會計時間（記入去的期間）算。長條是逐期的收入佮支出；線是逐期結束的時的淨資產，有算應收應付，用家己的比例尺。揤一期就揀彼期。",
     latn: "Tsiàu huē-kè sî-kan (kì-ji̍p-khì ê kî-kan) sǹg. Tn̂g-tiâu sī ta̍k kî ê siu-ji̍p kah tsi-tshut; suànn sī ta̍k kî kiat-sok ê sî ê tsīng tsu-sán, ū sǹg ìng-siu ìng-hù, iōng ka-tī ê pí-lē-tshioh. Ti̍h tsi̍t kî tō kíng hit kî.",
   },
@@ -87,7 +86,27 @@ export const nan: Bilingual = {
   "overview.assets": { hani: "資產", latn: "Tsu-sán" },
   "overview.liabilities": { hani: "負債", latn: "Hū-tsè" },
   "overview.net": { hani: "淨資產", latn: "Tsīng tsu-sán" },
-  "overview.netWorthTotal": { hani: "淨資產總額", latn: "Tsīng tsu-sán tsóng-gia̍h" },
+  "overview.netIncome": { hani: "淨收入", latn: "Tsīng siu-ji̍p" },
+  "overview.composition": { hani: "收入佮支出的分類", latn: "Siu-ji̍p kah tsi-tshut ê hun-luī" },
+  "overview.own": { hani: "{name}（本身）", latn: "{name} (pún-sin)" },
+  "overview.versus": { hani: "比頂期 {amount}", latn: "Pí tíng-kî {amount}" },
+  "overview.about": { hani: "圖表算啥", latn: "Tôo-pió sǹg siánn" },
+  "overview.openAccount": { hani: "開口座", latn: "Khui khàu-tsō" },
+  "overview.sheet": { hani: "資產佮負債", latn: "Tsu-sán kah hū-tsè" },
+  "overview.byCommodity.hint": {
+    hani: "指一逝，抑是揤一下，就看會著有偌濟佮換算的金額；閣揤一下就拍開商品。",
+    latn: "Kí tsi̍t tsuā, iah-sī ti̍h tsi̍t-ē, tō khuànn ē tio̍h ū guā-tsē kah uānn-sǹg ê kim-gia̍h; koh ti̍h tsi̍t-ē tō phah-khui siong-phín.",
+  },
+  "overview.byCommodity.none": { hani: "無換算的根據", latn: "Bô uānn-sǹg ê kin-kù" },
+  "overview.byCommodity.versus": {
+    hani: "比頂期 {amount}：數量 {quantity}，價數 {price}",
+    latn: "Pí tíng kî {amount}: sòo-liōng {quantity}, kè-siàu {price}",
+  },
+  "overview.noEntity": { hani: "無對象", latn: "Bô tuì-siōng" },
+  "chart.treemap.hint": {
+    hani: "指一格，抑是揤一下，就看會著伊的數字；閣揤一下就拍開。",
+    latn: "Kí tsi̍t keh, ia̍h-sī ti̍h tsi̍t-ē, tō khuànn ē tio̍h i ê sòo-jī; koh ti̍h tsi̍t-ē tō phah-khui.",
+  },
   "overview.equity": { hani: "權益", latn: "Khuân-ik" },
   "overview.note": {
     hani: "無算應收應付（義務口座）。無仝款的商品無換算。",
@@ -96,6 +115,15 @@ export const nan: Bilingual = {
   "overview.noConversion": {
     hani: "無仝款的商品無換算。",
     latn: "Bô kāng-khuán ê siong-phín bô uānn-sǹg.",
+  },
+  "overview.all": { hani: "全部", latn: "Tsuân-pōo" },
+  "overview.converted": {
+    hani: "逐款商品攏換做 {commodity}，用每一期上尾一工的價數：數簿的，無就用備用價數，閣無就用內建的參考匯率。",
+    latn: "Ta̍k khuán siong-phín lóng uānn-tsò {commodity}, iōng muí tsi̍t kî siōng-bué tsi̍t kang ê kè-siàu: siàu-phōo--ê, bô tō iōng pī-iōng kè-siàu, koh bô tō iōng lāi-kiàn ê tsham-khó huē-lu̍t.",
+  },
+  "overview.leftOut": {
+    hani: "無換算的根據，無算入去：{commodities}",
+    latn: "Bô huān-sǹg ê kin-kì, bô sǹg ji̍p-khì: {commodities}",
   },
 
   "entity.displayName": { hani: "顯示名稱", latn: "Hián-sī bîng-tshing" },
@@ -172,11 +200,14 @@ export const nan: Bilingual = {
   "status.pending": { hani: "猶未核對", latn: "Iáu-buē ha̍k-tuì" },
   "status.planned": { hani: "預計", latn: "Ī-kè" },
   "status.cancelled": { hani: "取消矣", latn: "Tshú-siau--ah" },
+
   "settings.fractions": { hani: "四捨五入的金額", latn: "Sù-siá-ngóo-ji̍p ê kim-gia̍h" },
+
   "settings.fractions.desc": {
     hani: "揀分數就寫精確的值。",
     latn: "Kíng hun-sòo tō siá tsing-khak ê ta̍t.",
   },
+
   "settings.hideAmounts.desc": {
     hani: "金額攏寫做星號。",
     latn: "Kim-gia̍h lóng siá-tsò tshenn-hō.",

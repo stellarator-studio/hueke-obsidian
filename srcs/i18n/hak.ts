@@ -50,8 +50,7 @@ export const hak: Messages = {
   "query.empty": "請用「揀」个鈕仔設條件。目錄有列出數簿肚項有麼个。",
   "filter.breakdown": "明細",
 
-  "overview.incomeExpense": "收入摎支出",
-  "overview.incomeExpense.desc":
+  "overview.chart.desc":
     "照會計時間（記入个期間）算。長條係每期个收入摎支出；線係每期結束个時節个淨資產，有算應收應付，用自家个比例尺。撳一期就揀該期。",
   "overview.bucket": "期間个長短",
   "overview.other": "其他",
@@ -61,10 +60,26 @@ export const hak: Messages = {
   "overview.assets": "資產",
   "overview.liabilities": "負債",
   "overview.net": "淨資產",
-  "overview.netWorthTotal": "淨資產總額",
+  "overview.netIncome": "淨收入",
+  "overview.composition": "收入摎支出个分類",
+  "overview.own": "{name}（本身）",
+  "overview.versus": "比上一期 {amount}",
+  "overview.about": "圖表算麼个",
+  "overview.openAccount": "打開帳戶",
+  "overview.sheet": "資產摎負債",
+  "overview.byCommodity.hint":
+    "指等一行，抑係撳一下，就看得著有幾多摎換算个金額；再撳一下就打開商品。",
+  "overview.byCommodity.none": "無換算个根據",
+  "overview.byCommodity.versus": "比頂期 {amount}：數量 {quantity}，價格 {price}",
+  "overview.noEntity": "無對象",
+  "chart.treemap.hint": "指等一格，抑係撳一下，就看得著佢个數目；再撳一下就打開。",
   "overview.equity": "權益",
   "overview.note": "無算應收應付（義務帳戶）。無共樣个商品無換算。",
   "overview.noConversion": "無共樣个商品無換算。",
+  "overview.all": "全部",
+  "overview.converted":
+    "逐種商品都換做 {commodity}，用每一期最尾一日个價格：數簿个，無就用備用價格，再無就用內建个參考匯率。",
+  "overview.leftOut": "無換算个根據，無算入去：{commodities}",
 
   "entity.displayName": "顯示名稱",
   "entity.undeclared": "無宣告就用",
@@ -122,8 +137,11 @@ export const hak: Messages = {
   "status.pending": "還吂核對",
   "status.planned": "預計",
   "status.cancelled": "取消咧",
+
   "settings.fractions": "四捨五入个金額",
+
   "settings.fractions.desc": "揀分數就寫精確个值。",
+
   "settings.hideAmounts.desc": "金額全部寫做星號。",
 
   "settings.display": "顯示",

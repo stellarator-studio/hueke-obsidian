@@ -48,8 +48,7 @@ export const en = {
   "query.empty": "Set conditions with the filter button. The catalog lists what the ledger has.",
   "filter.breakdown": "Breakdown",
 
-  "overview.incomeExpense": "Income and expense",
-  "overview.incomeExpense.desc":
+  "overview.chart.desc":
     "By accounting time, the period each entry is booked in. Bars: income and expense of each period. Line: net worth at its end, receivables and payables included, on a scale of its own. Click a period to choose it.",
   "overview.bucket": "Period length",
   "overview.other": "Other",
@@ -59,11 +58,28 @@ export const en = {
   "overview.assets": "Assets",
   "overview.liabilities": "Liabilities",
   "overview.net": "Net worth",
-  "overview.netWorthTotal": "Total net worth",
+  "overview.netIncome": "Net income",
+  "overview.composition": "Income and expense by category",
+  "overview.own": "{name} (itself)",
+  "overview.versus": "{amount} vs. the period before",
+  "overview.about": "What the chart counts",
+  "overview.openAccount": "Open the account",
+  "overview.sheet": "Assets and liabilities",
+  "overview.byCommodity.hint":
+    "Point at a row, or tap it, to see what is held and its value; tap it again to open the commodity.",
+  "overview.byCommodity.none": "nothing to convert by",
+  "overview.byCommodity.versus":
+    "{amount} vs. the period before: {quantity} from what is held, {price} from the price",
+  "overview.noEntity": "No entity",
+  "chart.treemap.hint": "Point at a tile, or tap it, to see its figures; tap it again to open it.",
   "overview.equity": "Equity",
   "overview.note":
     "Receivables and payables (obligation accounts) are left out. Commodities are not converted.",
   "overview.noConversion": "Commodities are not converted.",
+  "overview.all": "All",
+  "overview.converted":
+    "Every commodity is converted to {commodity} at the prices of each period's last day: the ledger's, else the fallback prices, else the built-in reference rates.",
+  "overview.leftOut": "Not counted, with nothing to convert by: {commodities}",
 
   "entity.displayName": "Display name",
   "entity.undeclared": "Used without a declaration",
@@ -121,9 +137,12 @@ export const en = {
   "status.pending": "Not cleared",
   "status.planned": "Planned",
   "status.cancelled": "Cancelled",
+
   "settings.fractions": "Rounded amounts",
+
   "settings.fractions.desc":
     "Amounts are rounded for display; with fractions, they are written exactly.",
+
   "settings.hideAmounts.desc":
     "Write every amount as asterisks, such as when others can see the screen.",
 

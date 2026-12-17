@@ -50,8 +50,7 @@ export const es: Messages = {
     "Define condiciones con el botón de filtro. El catálogo muestra lo que tiene el libro.",
   "filter.breakdown": "Desglose",
 
-  "overview.incomeExpense": "Ingresos y gastos",
-  "overview.incomeExpense.desc":
+  "overview.chart.desc":
     "Por fecha contable, el periodo en que se registra cada apunte. Barras: ingresos y gastos de cada periodo. Línea: patrimonio neto a su cierre, con cuentas por cobrar y por pagar, en una escala propia. Haz clic en un periodo para elegirlo.",
   "overview.bucket": "Duración del periodo",
   "overview.other": "Otros",
@@ -61,11 +60,29 @@ export const es: Messages = {
   "overview.assets": "Activos",
   "overview.liabilities": "Pasivos",
   "overview.net": "Patrimonio neto",
-  "overview.netWorthTotal": "Patrimonio neto total",
+  "overview.netIncome": "Ingreso neto",
+  "overview.composition": "Ingresos y gastos por categoría",
+  "overview.own": "{name} (propia)",
+  "overview.versus": "{amount} frente al periodo anterior",
+  "overview.about": "Qué cuenta el gráfico",
+  "overview.openAccount": "Abrir la cuenta",
+  "overview.sheet": "Activos y pasivos",
+  "overview.byCommodity.hint":
+    "Señala una fila, o tócala, para ver lo que se tiene y su valor; tócala otra vez para abrir la mercancía.",
+  "overview.byCommodity.none": "sin con qué convertir",
+  "overview.byCommodity.versus":
+    "{amount} frente al periodo anterior: {quantity} por lo que se tiene, {price} por el precio",
+  "overview.noEntity": "Sin entidad",
+  "chart.treemap.hint":
+    "Señala un bloque, o tócalo, para ver sus cifras; tócalo otra vez para abrirlo.",
   "overview.equity": "Patrimonio",
   "overview.note":
     "No incluye cuentas por cobrar ni por pagar (cuentas de obligación). Las mercancías no se convierten.",
   "overview.noConversion": "Las mercancías no se convierten.",
+  "overview.all": "Todas",
+  "overview.converted":
+    "Todas las mercancías se convierten a {commodity} a los precios del último día de cada periodo: los del libro; si no, los de respaldo; si no, las tasas de referencia incluidas.",
+  "overview.leftOut": "Sin contar, por no tener con qué convertir: {commodities}",
 
   "entity.displayName": "Nombre visible",
   "entity.undeclared": "Usada sin declaración",
@@ -123,9 +140,12 @@ export const es: Messages = {
   "status.pending": "Sin conciliar",
   "status.planned": "Previsto",
   "status.cancelled": "Cancelado",
+
   "settings.fractions": "Importes redondeados",
+
   "settings.fractions.desc":
     "Los importes se redondean al mostrarse; con fracciones, se escriben exactos.",
+
   "settings.hideAmounts.desc":
     "Escribe cada importe con asteriscos, por ejemplo cuando otros ven la pantalla.",
 

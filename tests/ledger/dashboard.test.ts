@@ -7,6 +7,7 @@ import {
   BALANCE_SHEET,
   categoryShares,
   primaryShares,
+  sheetShares,
   cashFlow,
   flowRoots,
   incomeExpense,
@@ -20,6 +21,7 @@ import {
   rootTotals,
   shiftDate,
 } from "../../srcs/ledger/dashboard";
+import { asWritten } from "../../srcs/ledger/convert";
 import { NO_FILTERS, type Filters } from "../../srcs/ledger/filters";
 import { netWorth } from "../../srcs/ledger/trend";
 import { DECLARATIONS, ledger } from "../helpers";
@@ -314,7 +316,10 @@ describe("categoryShares", () => {
     Income:Salary         -1000 NTD
 `);
   const shares = (type: "income" | "expense", commodity: string, of = spending): unknown[] =>
-    categoryShares(of, "month", "2026-10", type, commodity).map((s) => [s.account, s.amount.value]);
+    categoryShares(of, "month", "2026-10", type, asWritten(commodity), "").map((s) => [
+      s.account,
+      s.amount.value,
+    ]);
 
   it("gives each top-level category with its sub-accounts, and a root's own postings", () => {
     expect(shares("expense", "NTD")).toEqual([
@@ -327,9 +332,11 @@ describe("categoryShares", () => {
 
   it("takes a quarter as the months it covers", () => {
     expect(
-      categoryShares(hueke, "quarter", "2026-Q4", "expense", "NTD").map((x) => x.amount.value),
+      categoryShares(hueke, "quarter", "2026-Q4", "expense", asWritten("NTD"), "").map(
+        (x) => x.amount.value,
+      ),
     ).toEqual(["900"]);
-    expect(categoryShares(hueke, "month", "2026-11", "expense", "NTD")).toEqual([]);
+    expect(categoryShares(hueke, "month", "2026-11", "expense", asWritten("NTD"), "")).toEqual([]);
   });
 
   it("keeps only the categories with the commodity", () => {
@@ -350,6 +357,97 @@ ${DECLARATIONS}
       ["IncomeExpenses:Food", "-100"],
       ["IncomeExpenses:Salary", "-1000"],
     ]);
+  });
+});
+
+describe("sheetShares", () => {
+  const sheet = ledger(`${DECLARATIONS}
+2026-09-01 * "Opening"
+    Assets:Bank:Checking     1000 NTD
+    Assets:Bank:Saving       2000 NTD
+    Assets:Cash               300 NTD
+    Equity:Opening          -3300 NTD
+
+2026-09-02 * "Old wallet"
+    Assets:Wallet             100 NTD
+    Equity:Opening           -100 NTD
+
+2026-09-03 * "Emptied"
+    Assets:Cash               100 NTD
+    Assets:Wallet            -100 NTD
+
+2026-10-05 * "Card"
+    Expenses:Food             200 NTD
+    Liabilities:Card         -200 NTD
+
+2026-10-10 * "Move"
+    Assets:Bank:Saving        500 NTD
+    Assets:Bank:Checking     -500 NTD
+`);
+  const rows = (type: "asset" | "liability", account?: string): unknown[] =>
+    sheetShares(sheet, "month", "2026-10-15", type, asWritten("NTD"), account).map((s) => [
+      s.account,
+      s.balance.value,
+      s.change.value,
+      s.parts !== undefined,
+    ]);
+
+  it("gives each account's balance at the period's end and its change in the period", () => {
+    expect(rows("asset")).toEqual([
+      ["Assets:Bank", "3000", "0", true],
+      ["Assets:Cash", "400", "0", false],
+    ]);
+    expect(rows("liability")).toEqual([["Liabilities:Card", "-200", "-200", false]]);
+  });
+
+  it("goes one level down under an account, with what each part is made of", () => {
+    expect(rows("asset", "Assets:Bank")).toEqual([
+      ["Assets:Bank:Checking", "500", "-500", false],
+      ["Assets:Bank:Saving", "2500", "500", false],
+    ]);
+    const [bank] = sheetShares(sheet, "month", "2026-10-15", "asset", asWritten("NTD"));
+    expect(bank?.parts?.map((p) => [p.name, p.amount.value])).toEqual([
+      ["Checking", "500"],
+      ["Saving", "2500"],
+    ]);
+  });
+
+  it("splits an obligation account into its obligations by entity", () => {
+    const lent = ledger(`${DECLARATIONS}
+entity NAT
+entity KEN
+
+2026-10-01 * "Lunch"
+    Assets:Receivable:lunch    400 NTD @NAT
+    Assets:Cash               -400 NTD
+
+2026-10-02 * "Taxi"
+    Assets:Receivable:taxi     100 NTD @NAT
+    Assets:Cash               -100 NTD
+
+2026-10-03 * "Book"
+    Assets:Receivable:book     300 NTD @KEN
+    Assets:Cash               -300 NTD
+`);
+    const [receivable] = sheetShares(lent, "month", "2026-10-15", "asset", asWritten("NTD")).filter(
+      (s) => s.account === "Assets:Receivable",
+    );
+    expect(receivable?.parts?.map((p) => [p.name, p.amount.value]).sort()).toEqual([
+      ["KEN", "300"],
+      ["NAT", "500"],
+    ]);
+    expect(
+      sheetShares(lent, "month", "2026-10-15", "asset", asWritten("NTD"), "Assets:Receivable")
+        .map((s) => [s.entities, s.balance.value, s.change.value])
+        .sort(),
+    ).toEqual([
+      [["KEN"], "300", "300"],
+      [["NAT"], "500", "500"],
+    ]);
+  });
+
+  it("leaves out an account with neither a balance nor a change", () => {
+    expect(rows("asset").map((r) => (r as unknown[])[0])).not.toContain("Assets:Wallet");
   });
 });
 
@@ -376,7 +474,7 @@ describe("primaryShares", () => {
     Assets:Cash             -500 NTD
 `);
   const shares = (of: ReturnType<typeof trip>): unknown[] =>
-    primaryShares(of, "month", "2026-10", "expense", "NTD").map((s) => [
+    primaryShares(of, "month", "2026-10", "expense", asWritten("NTD"), "").map((s) => [
       s.primaryTag ?? s.account,
       s.name,
       s.amount.value,
@@ -401,12 +499,12 @@ account-root Spending expense
     Assets:Cash            -147 NTD
 `);
     expect(
-      primaryShares(two, "month", "2026-10", "expense", "NTD").map((x) => [
+      primaryShares(two, "month", "2026-10", "expense", asWritten("NTD"), "").map((x) => [
         x.account,
         x.amount.value,
       ]),
     ).toEqual(
-      categoryShares(two, "month", "2026-10", "expense", "NTD").map((x) => [
+      categoryShares(two, "month", "2026-10", "expense", asWritten("NTD"), "").map((x) => [
         x.account,
         x.amount.value,
       ]),

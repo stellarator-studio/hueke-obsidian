@@ -184,6 +184,16 @@ describe("LedgerPage query views", () => {
     expect(page.getState()).toMatchObject({ query: { view: "summary", side: "" } });
   });
 
+  it("goes back to the commodity the overview chose by itself", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState({ tab: "flow" });
+    const before = page.getState();
+    expect(before).toMatchObject({ flow: { commodity: "" } });
+    page.setState({ ...before, flow: { commodity: "USD" } });
+    page.setState(before);
+    expect(page.getState()).toMatchObject({ flow: { commodity: "" } });
+  });
+
   it("scrolls nowhere on a link to an account without a record", () => {
     const page = new Page(hostOf(emptyStore()));
     page.setState(pageState(undefined, postingLink("Assets", NO_FILTERS, "t_lunch.1")));
@@ -348,8 +358,9 @@ describe("LedgerPage menus", () => {
       pageState("a.hueke", { tab: "query", filters: { ...NO_FILTERS, commodity: "USD" } }),
     );
     expect(page.actions()).toMatchObject([{ title: "Filter", checked: true }]);
+    // The overview has no conditions: its commodity is a menu of its own.
     page.setState(pageState("a.hueke", { tab: "flow" }));
-    expect(page.actions()).toMatchObject([{ checked: false }]);
+    expect(page.actions()).toEqual([]);
     // A state saved on the balances overview, now gone, opens the balances at the account tab's
     // top, which has no dates to sort.
     page.setState(pageState("a.hueke", accountLink("Assets")));
