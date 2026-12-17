@@ -284,9 +284,14 @@
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 0;
+  /* Above the keyboard: what the window says it covers, or what Obsidian's phone app does. */
+  --hueke-sheet-bottom: max(var(--hueke-sheet-below, 0px), var(--keyboard-height, 0px));
+  bottom: var(--hueke-sheet-bottom);
   z-index: var(--layer-modal);
-  max-height: 85vh;
+  max-height: min(
+    85vh,
+    100vh - var(--hueke-sheet-bottom) - env(safe-area-inset-top, 0px) - var(--size-4-2)
+  );
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--size-4-2) max(var(--size-4-4), env(safe-area-inset-right))
@@ -332,6 +337,50 @@
 
 .hueke-sheet .hueke-picker-months button {
   padding-block: var(--size-4-2);
+}
+
+/*
+ * A choice picker in a sheet: the search stays at the bottom, above the keyboard, and the list
+ * grows up from it, then scrolls.
+ */
+.hueke-sheet-picker {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.hueke-sheet-picker .hueke-picker {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column-reverse;
+  gap: var(--size-4-2);
+  min-height: 0;
+}
+
+.hueke-sheet-picker .hueke-picker-drop {
+  position: static;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  box-shadow: none;
+}
+
+.hueke-sheet-picker .hueke-picker-list {
+  max-height: none;
+}
+
+.hueke-sheet-picker .hueke-picker-field {
+  flex: 0 0 auto;
+}
+
+/* 16px, or an iPhone zooms in on the field. */
+.hueke-sheet-picker .hueke-picker-field input.hueke-picker-input {
+  font-size: 16px;
+}
+
+.hueke-sheet-picker .hueke-picker-chevron {
+  display: none;
 }
 
 /* Under the cells, what the faint cells mean. */

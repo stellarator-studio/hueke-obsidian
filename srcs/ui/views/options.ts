@@ -47,7 +47,7 @@ const ROWS: readonly (readonly [readonly OptionName[], MessageKey, MessageKey])[
 ];
 
 /** The time zones the platform knows, or none where it cannot list them. */
-function knownTimeZones(): readonly string[] {
+export function knownTimeZones(): readonly string[] {
   const intl = Intl as { supportedValuesOf?: (key: string) => string[] };
   try {
     return intl.supportedValuesOf?.("timeZone") ?? [];

@@ -21,6 +21,7 @@ import { clear, createDiv, createEl, createSpan } from "../../dom";
 import { iconButton, tabStrip } from "../controls";
 import { closeOnOutside, fitBelow } from "./floating";
 import { onTyping } from "./items";
+import { bottomSheet, isTouch } from "./sheet";
 
 export type Precision = "year" | "month" | "day";
 const PRECISIONS: readonly Precision[] = ["year", "month", "day"];
@@ -28,10 +29,6 @@ const PRECISIONS: readonly Precision[] = ["year", "month", "day"];
 const YEARS = 12;
 /** How long typing stops before what the time finds is shown again, in milliseconds. */
 const TYPING = 150;
-/** How much of the window a keyboard takes at least, in pixels. */
-const KEYBOARD = 80;
-/** How often an open sheet checks that its field is still there, in milliseconds. */
-const GONE_CHECK = 500;
 
 /** A line under a date field: what the time finds, or why it cannot be read. */
 export interface DateNote {
@@ -47,6 +44,8 @@ interface DateFieldOptions {
   readonly weekStart: Weekday;
   /** What the time is, such as "As of": the title of the sheet a touch screen opens. */
   readonly label?: string;
+  /** The time the picker opens at while the text is empty; today by default. */
+  near?(): string;
   /** A period: the first pick is its start, the second its end. */
   readonly range?: boolean;
   /** Times offered in one press above the cells, such as this month: `[text, value]` each. */
@@ -61,6 +60,8 @@ interface DateFieldOptions {
   onInput(value: string): void;
   /** Runs when a date is picked, or the text is committed (Enter or leaving it). */
   onCommit?(value: string): void;
+  /** Runs when the picker closes, with a date picked or not. */
+  onClose?(): void;
 }
 
 /** The precision a picked time is written in: `2026`, `2026-10` or `2026-10-12`. */
@@ -80,10 +81,8 @@ export function dateField(parent: HTMLElement, o: DateFieldOptions): HTMLInputEl
     placeholder: o.placeholder,
     attr: { "aria-haspopup": "dialog", "aria-expanded": "false" },
   });
-  const doc = input.ownerDocument;
-  const win = doc.defaultView;
   // On a touch screen the field only opens the sheet: no keyboard, caret or text menu over it.
-  const touch = win?.matchMedia("(pointer: coarse)").matches === true;
+  const touch = isTouch(input);
   if (touch) {
     input.readOnly = true;
     input.setAttribute("inputmode", "none");
@@ -139,7 +138,8 @@ export function dateField(parent: HTMLElement, o: DateFieldOptions): HTMLInputEl
   /** Moves the picker to where the text is, when it is a time the picker writes. */
   const follow = (fallback: boolean): void => {
     const ends = pickedEnds(input.value);
-    const start = ends?.[0] ?? (fallback ? today() : undefined);
+    const near = fallback ? pickedEnds(o.near?.() ?? "")?.[0] : undefined;
+    const start = ends?.[0] ?? (fallback ? (near ?? today()) : undefined);
     if (start === undefined) return;
     precision = ends === undefined ? "day" : precisionOfInput(start);
     year = Number(start.slice(0, 4));
@@ -186,7 +186,10 @@ export function dateField(parent: HTMLElement, o: DateFieldOptions): HTMLInputEl
     input.setAttribute("aria-expanded", String(value));
     undo?.();
     undo = undefined;
-    if (!value) return;
+    if (!value) {
+      o.onClose?.();
+      return;
+    }
     follow(true);
     if (touch) undo = openSheet();
     else {
@@ -209,16 +212,18 @@ export function dateField(parent: HTMLElement, o: DateFieldOptions): HTMLInputEl
    * follows. Returns what closes it.
    */
   const openSheet = (): (() => void) => {
-    const cover = createDiv(doc.body, { cls: "hueke-sheet-cover" });
-    const sheet = createDiv(doc.body, {
-      cls: "hueke-sheet",
-      attr: { role: "dialog", "aria-modal": "true", "aria-label": label },
+    const bottom = bottomSheet(wrap, {
+      label,
+      onClose: () => {
+        setOpen(false);
+      },
+      onGone: () => {
+        // Committing nothing.
+        committed = input.value;
+        setOpen(false);
+      },
     });
-    const head = createDiv(sheet, { cls: "hueke-sheet-head" });
-    createSpan(head, { cls: "hueke-sheet-title", text: label });
-    iconButton(head, "x", t("date.close"), () => {
-      close();
-    });
+    const sheet = bottom.el;
     const text = createEl(sheet, "input", {
       type: "text",
       value: input.value,
@@ -231,18 +236,6 @@ export function dateField(parent: HTMLElement, o: DateFieldOptions): HTMLInputEl
     drop = createDiv(sheet, { cls: "hueke-sheet-body" });
     showNote();
 
-    const close = (): void => {
-      setOpen(false);
-    };
-    cover.addEventListener("click", close);
-    // Escape closes it wherever the focus is, as after a redraw dropped the focused cell.
-    const escape = (e: KeyboardEvent): void => {
-      if (e.key !== "Escape" || e.isComposing) return;
-      e.preventDefault();
-      e.stopPropagation();
-      close();
-    };
-    doc.addEventListener("keydown", escape, true);
     // The focus goes into the sheet, not left on the field behind it.
     sheet.tabIndex = -1;
     sheet.focus({ preventScroll: true });
@@ -265,43 +258,12 @@ export function dateField(parent: HTMLElement, o: DateFieldOptions): HTMLInputEl
       e.preventDefault();
       choose(text.value);
     });
-    // Kept above the keyboard, where the window's visible part ends. While the keyboard is up
-    // for the text, only the text and its line show; once it goes down, as by a phone's back
-    // button, which leaves the focus in the text, the cells come back.
-    const view = win?.visualViewport ?? undefined;
-    const fullHeight = win?.innerHeight ?? 0;
-    const place = (): void => {
-      const height = win?.innerHeight ?? 0;
-      const below = view ? Math.max(0, height - view.height - view.offsetTop) : 0;
-      sheet.style.bottom = `${String(below)}px`;
-      sheet.classList.toggle("is-raised", below > 0);
-      const keyboard = below > KEYBOARD || height < fullHeight - KEYBOARD;
-      const typing = keyboard && doc.activeElement === text;
-      sheet.classList.toggle("is-typing", typing);
-    };
-    view?.addEventListener("resize", place);
-    view?.addEventListener("scroll", place);
-    win?.addEventListener("resize", place);
-    text.addEventListener("focus", place);
-    text.addEventListener("blur", place);
-    place();
-    // The field can go while the sheet is open, as when the page is drawn again after a file
-    // changed or the view closed: the sheet goes with it, committing nothing.
-    const watch = win?.setInterval(() => {
-      if (wrap.isConnected) return;
-      committed = input.value;
-      setOpen(false);
-    }, GONE_CHECK);
+    // Only the text and its line show while typing; the cells come back with the keyboard down.
+    bottom.typing(text);
 
     return () => {
       stopSheetTyping();
-      win?.clearInterval(watch);
-      doc.removeEventListener("keydown", escape, true);
-      view?.removeEventListener("resize", place);
-      view?.removeEventListener("scroll", place);
-      win?.removeEventListener("resize", place);
-      cover.remove();
-      sheet.remove();
+      bottom.remove();
       notes.splice(notes.indexOf(sheetNote), 1);
       typed = undefined;
       drop = under;

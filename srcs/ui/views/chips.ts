@@ -1,0 +1,1298 @@
+// The chips of a form: each value is a chip, and what has none yet a dashed one, such as
+// "+ Tag". Pressing a chip puts its field in its place, with the focus: a search list, a text, a
+// date, an amount; leaving it, or Enter, brings the chip back, and its × takes the value away.
+// So a form shows what it holds in a few lines, and a field only while it is used.
+
+import { t } from "../../i18n";
+import { activatable, clear, createDiv, createEl, createSpan } from "../dom";
+import type { Host } from "../host";
+import type { LineParts } from "../../ledger/breakdown-lines";
+import { clockNow, halfWidth, readClock, typedAmount } from "../../ledger/input";
+import { zoneName } from "../../ledger/timeline";
+import { amountInto, button } from "./controls";
+import { choicePicker, type ChoiceOptions } from "./pickers/choice";
+import { clockWheel } from "./pickers/clock";
+import { onTyping, type PickerItem } from "./pickers/items";
+import { bottomSheet, isTouch, keepFocus, sheetPicker } from "./pickers/sheet";
+import { suggestInput } from "./pickers/suggest";
+
+/** How long after a press, or after the focus left, the chips come back, in milliseconds. */
+const SETTLE = 50;
+
+/** A chip and its field, one in place of the other. */
+export interface Place {
+  readonly box: HTMLElement;
+  /** Shows the field. */
+  open(): void;
+}
+
+export interface InnerPlace extends Place {
+  /** Where the dashed chip goes: in the box, unless it was given another place. */
+  readonly adds: HTMLElement;
+  /** Shows the chips, as the values are now. */
+  close(): void;
+  /**
+   * Shows the chips once the press that left the field is over: the form may move as the chips
+   * come back, and what was pressed, such as a button under it, must not before its click.
+   */
+  leave(): void;
+}
+
+/** The dashed chip's text for a field, such as "+ Description". */
+export function addText(field: string): string {
+  return t("form.add", { field });
+}
+
+/** What the chips of an optional value take. */
+export interface AddPlace {
+  /**
+   * A place of its own for the dashed chip, such as in a row with those of other fields; with the
+   * values by default. It holds nothing else.
+   */
+  readonly adds?: HTMLElement;
+}
+
+/**
+ * Draws the chips, or the field once opened, in a box of their own, and the dashed chip in `adds`
+ * where that is given. The field may return whether it stays though the focus left it, such as
+ * while a sheet over the page is open for it.
+ */
+export function inPlace(
+  parent: HTMLElement,
+  cls: string | undefined,
+  chips: (p: InnerPlace) => void,
+  field: (p: InnerPlace) => (() => boolean) | undefined,
+  adds?: HTMLElement,
+): InnerPlace {
+  const box = createDiv(parent, { cls: `hueke-chip-field ${cls ?? ""}` });
+  const empty = (): void => {
+    clear(box);
+    if (adds) clear(adds);
+  };
+  const doc = box.ownerDocument;
+  let editing = false;
+  let pressed = false;
+  let leaving = false;
+  let stays: (() => boolean) | undefined;
+  const later = (): void => {
+    setTimeout(() => {
+      if (leaving && box.isConnected) p.close();
+    }, SETTLE);
+  };
+  const down = (): void => {
+    if (box.isConnected) pressed = true;
+    else stop();
+  };
+  const up = (): void => {
+    pressed = false;
+    if (leaving) later();
+  };
+  const stop = (): void => {
+    doc.removeEventListener("pointerdown", down, true);
+    doc.removeEventListener("pointerup", up, true);
+    doc.removeEventListener("pointercancel", up, true);
+  };
+  const p: InnerPlace = {
+    box,
+    adds: adds ?? box,
+    open() {
+      if (editing) return;
+      // First, as clearing the box takes the focus from the chip, which leaves no field.
+      empty();
+      editing = true;
+      pressed = false;
+      leaving = false;
+      // Before the field's own listeners, so a press is known by the time it closes a list.
+      doc.addEventListener("pointerdown", down, true);
+      doc.addEventListener("pointerup", up, true);
+      doc.addEventListener("pointercancel", up, true);
+      box.classList.add("is-editing");
+      // While it is set up the focus may move on, as to the sheet a date opens at once.
+      stays = () => true;
+      stays = field(p);
+    },
+    close() {
+      const focused = box.contains(doc.activeElement);
+      // First, as clearing the box takes the focus out of it, which leaves the field.
+      editing = false;
+      leaving = false;
+      stop();
+      empty();
+      box.classList.remove("is-editing");
+      chips(p);
+      if (!focused) return;
+      const chip = [box, p.adds].map((x) => x.querySelector<HTMLElement>(".hueke-chip-edit"));
+      chip.find((x) => x !== null)?.focus();
+    },
+    leave() {
+      if (!editing || leaving) return;
+      leaving = true;
+      if (!pressed) later();
+    },
+  };
+  // Back in the field before its chip came back: it stays.
+  box.addEventListener("focusin", () => {
+    leaving = false;
+  });
+  // Once for the box, which stays as its fields come and go.
+  box.addEventListener("focusout", (e) => {
+    if (e.relatedTarget instanceof Node && box.contains(e.relatedTarget)) return;
+    if (stays?.() !== true) p.leave();
+  });
+  chips(p);
+  return p;
+}
+
+/** Enter and Escape in a text bring its chip back; Escape does not close the dialog. */
+function onDone(
+  field: HTMLElement,
+  close: () => void,
+  keys: readonly string[] = ["Enter", "Escape"],
+): void {
+  field.addEventListener("keydown", (e) => {
+    if (!keys.includes(e.key) || e.isComposing) return;
+    e.preventDefault();
+    e.stopPropagation();
+    close();
+  });
+}
+
+/**
+ * Gives a text the focus, with what is in it selected. In a sheet nothing scrolls for it: the
+ * sheet is where it is seen, and what is behind it stays still.
+ */
+function take(field: HTMLInputElement | HTMLTextAreaElement): void {
+  field.focus({ preventScroll: field.closest(".hueke-sheet") !== null });
+  field.select();
+}
+
+/** A dashed chip, which asks for a value. */
+export function addChip(parent: HTMLElement, text: string, run: () => void): HTMLElement {
+  const chip = createSpan(parent, { cls: "hueke-chip hueke-chip-add hueke-chip-edit", text });
+  activatable(chip, run, "button");
+  return chip;
+}
+
+interface ValueChipOptions {
+  /** Classes of its own, such as a primary tag's, as on a card. */
+  readonly cls?: string;
+  /** Draws the value, in place of its text alone, such as an amount with its commodity small. */
+  readonly draw?: (value: HTMLElement) => void;
+  /** The account type whose colored dot goes before it, as before an account anywhere. */
+  readonly marker?: string;
+  readonly title?: string;
+  /** Pressing the value; without it the chip only shows it. */
+  readonly edit?: () => void;
+  /** Its ×; without it the value stays. */
+  readonly remove?: () => void;
+}
+
+/** A chip of a value. */
+export function valueChip(parent: HTMLElement, text: string, o: ValueChipOptions): HTMLElement {
+  const chip = createSpan(parent, {
+    cls: `hueke-chip hueke-chip-value ${o.cls ?? ""}`,
+    attr: { title: o.title ?? text },
+  });
+  if (o.marker !== undefined) createSpan(chip, { cls: `hueke-tree-marker hueke-type-${o.marker}` });
+  const value = createSpan(chip, { cls: "hueke-chip-text" });
+  if (o.draw) o.draw(value);
+  else value.textContent = text;
+  const { edit } = o;
+  if (edit) {
+    value.classList.add("hueke-chip-edit");
+    activatable(value, edit, "button");
+    // Beside the text as well, such as on its dot: only the × does something else.
+    chip.classList.add("is-edited");
+    chip.addEventListener("click", (e) => {
+      const target = e.target as Element;
+      if (!value.contains(target) && !target.closest(".hueke-chip-remove")) edit();
+    });
+  }
+  if (o.remove) removeMark(chip, o.remove);
+  return chip;
+}
+
+/** The × after a value, which takes it away. */
+function removeMark(parent: HTMLElement, run: () => void): void {
+  const remove = createSpan(parent, {
+    cls: "hueke-chip-remove",
+    text: "×",
+    attr: { "aria-label": t("filter.remove") },
+  });
+  activatable(remove, run, "button");
+}
+
+export interface ChipFieldOptions extends AddPlace {
+  readonly items: readonly PickerItem[];
+  readonly selected: readonly string[];
+  /** The dashed chip's text, such as "+ Entity". */
+  readonly add: string;
+  /** One value at most: the dashed chip is there only while none is chosen. */
+  readonly single?: boolean;
+  /** Several values, but chosen one at a time: the list closes with each, as for entities. */
+  readonly oneByOne?: boolean;
+  /** The value has no ×, such as a posting's account: choosing again replaces it. */
+  readonly fixed?: boolean;
+  /** Whether a text no item has can be a new value; it can by default. */
+  readonly create?: boolean;
+  readonly cls?: string;
+  /** Classes of a value's chip, such as a primary tag's. */
+  readonly chip?: string;
+  /** Draws a value's chip as a card does, such as an entity's; its × then goes beside it. */
+  readonly card?: (parent: HTMLElement, id: string) => void;
+  /** The account type of a value, for the dot before it. */
+  readonly marker?: (id: string) => string;
+  /** The value a new text stands for, such as `trip` for `#trip`; the text by default. */
+  readonly read?: (text: string) => string;
+  /** Why a text cannot be a new value; none when it can. */
+  readonly problem?: (value: string) => string | undefined;
+  /**
+   * On a touch screen the list opens in a sheet with this title, at the bottom of the window, in
+   * place of the chip.
+   */
+  readonly sheet?: string;
+  /** How a value is written on its chip, such as `@NAT`; the value itself by default. */
+  readonly label?: (id: string) => string;
+  onChange(selected: readonly string[]): void;
+  /** For one value: runs once it is chosen and its chip is back, such as to ask for the next. */
+  onChosen?(): void;
+}
+
+/**
+ * Values chosen from a list, such as a transaction's entities or tags, or an account from the
+ * tree of accounts: a chip opens the same search list as the panel of conditions, which also
+ * takes a new value typed.
+ */
+export function chipField(parent: HTMLElement, o: ChipFieldOptions): Place {
+  let selected = [...o.selected];
+  /** The value whose chip was pressed, which the next chosen replaces; none to add one. */
+  let replaced: string | undefined;
+  const label = (id: string): string => o.label?.(id) ?? id;
+  const change = (next: readonly string[]): void => {
+    selected = [...next];
+    o.onChange(selected);
+  };
+  /** The search list, which ends by bringing the chips back: at once when chosen, or by `leave`. */
+  const list = (p: InnerPlace, leave: () => void): Omit<ChoiceOptions, "inline" | "open"> => {
+    let chosen = false;
+    const now = replaced;
+    const one = o.single === true || o.oneByOne === true || now !== undefined;
+    /** One of several: the others are not offered again. */
+    const alone = o.oneByOne === true || now !== undefined;
+    return {
+      items: alone ? o.items.filter((i) => i.id === now || !selected.includes(i.id)) : o.items,
+      selected: now !== undefined ? [now] : o.fixed || o.oneByOne ? [] : selected,
+      placeholder: t("picker.search"),
+      create: o.create !== false,
+      label,
+      ...(o.read && { read: o.read }),
+      ...(o.problem && { problem: o.problem }),
+      ...(one && { single: true }),
+      onChange: (next) => {
+        const all =
+          now !== undefined
+            ? selected.flatMap((s) => (s === now ? next : [s]))
+            : o.oneByOne
+              ? [...selected, ...next]
+              : next;
+        change([...new Set(all)]);
+        chosen = next.length > 0;
+      },
+      onClose: () => {
+        if (!one || !chosen) {
+          leave();
+          return;
+        }
+        p.close();
+        o.onChosen?.();
+      },
+    };
+  };
+  /** A value's chip; pressed, it asks for another in its place. While one is chosen it only shows. */
+  const drawValue = (p: InnerPlace, id: string, open?: (id: string) => void): void => {
+    const edit = (): void => {
+      open?.(id);
+    };
+    const remove = (): void => {
+      change(selected.filter((s) => s !== id));
+      p.close();
+    };
+    if (o.card) {
+      const chip = createSpan(p.box, { cls: "hueke-chip-card" });
+      o.card(chip, id);
+      const card = chip.firstElementChild;
+      if (open && card instanceof HTMLElement) {
+        card.classList.add("hueke-chip-edit");
+        activatable(card, edit, "button");
+      }
+      if (open) removeMark(chip, remove);
+      return;
+    }
+    valueChip(p.box, label(id), {
+      title: id,
+      ...(o.chip !== undefined && { cls: o.chip }),
+      ...(o.marker && { marker: o.marker(id) }),
+      ...(open && { edit }),
+      ...(open && !o.fixed && { remove }),
+    });
+  };
+  const chips = (p: InnerPlace): void => {
+    const open = (id?: string): void => {
+      replaced = o.single ? undefined : id;
+      if (o.sheet === undefined || !isTouch(p.box)) {
+        p.open();
+        return;
+      }
+      sheetPicker(
+        p.box,
+        o.sheet,
+        list(p, () => {
+          p.close();
+        }),
+      );
+    };
+    for (const id of selected) drawValue(p, id, open);
+    if (!o.single || selected.length === 0)
+      addChip(p.adds, o.add, () => {
+        open();
+      });
+  };
+  const field = (p: InnerPlace): undefined => {
+    // The others stay where they are; chosen together, they are in the list's own field.
+    const alone = o.oneByOne === true || replaced !== undefined;
+    const at = replaced === undefined ? selected.length : selected.indexOf(replaced);
+    if (alone) for (const id of selected.slice(0, at)) drawValue(p, id);
+    choicePicker(p.box, {
+      ...list(p, () => {
+        p.leave();
+      }),
+      inline: true,
+      open: true,
+    });
+    if (alone) for (const id of selected.slice(at + 1)) drawValue(p, id);
+    return undefined;
+  };
+  return inPlace(parent, o.cls, chips, field, o.adds);
+}
+
+interface TextChipOptions extends AddPlace {
+  readonly value: string;
+  /** What the text is, such as "Description": on the dashed chip, and in the empty field. */
+  readonly field: string;
+  /** Values to list while it is typed, best first. */
+  readonly items?: () => readonly PickerItem[];
+  readonly cls?: string;
+  /** How the text is written on its chip, such as `%trip`; as it is by default. */
+  readonly label?: (value: string) => string;
+  /** The value a text stands for, such as `trip` for `%trip`; the text, trimmed, by default. */
+  readonly read?: (text: string) => string;
+  /** On a touch screen it is typed in a sheet, above the keyboard. */
+  readonly sheet?: boolean;
+  /** Runs as the text is typed, with the value it stands for so far. */
+  onChange(value: string): void;
+}
+
+/** A short text, such as a description. */
+export function textChip(parent: HTMLElement, o: TextChipOptions): Place {
+  let value = o.value;
+  const set = (next: string): void => {
+    value = next;
+    o.onChange(next);
+  };
+  const chips = (p: InnerPlace): void => {
+    const open = (): void => {
+      if (o.sheet && isTouch(p.box)) inSheet(p, o.field, fields);
+      else p.open();
+    };
+    if (value === "") {
+      addChip(p.adds, addText(o.field), open);
+      return;
+    }
+    valueChip(p.box, o.label?.(value) ?? value, {
+      title: `${o.field}: ${value}`,
+      edit: open,
+      remove: () => {
+        set("");
+        p.close();
+      },
+    });
+  };
+  const fields = (el: HTMLElement, close: () => void): void => {
+    const typed = (text: string): void => {
+      set(o.read?.(text) ?? text.trim());
+    };
+    const { items } = o;
+    const input = items
+      ? suggestInput(el, { value, label: o.field, items, onInput: typed, onChoose: close })
+      : createEl(el, "input", {
+          type: "text",
+          value,
+          placeholder: o.field,
+          attr: { "aria-label": o.field },
+        });
+    if (!items)
+      input.addEventListener("input", () => {
+        typed(input.value);
+      });
+    onDone(input, close);
+    take(input);
+  };
+  return inPlace(
+    parent,
+    o.cls,
+    chips,
+    (p): undefined => {
+      fields(p.box, () => {
+        p.close();
+      });
+      return undefined;
+    },
+    o.adds,
+  );
+}
+
+interface NoteFieldOptions extends AddPlace {
+  /** The text, a comment a line. */
+  readonly value: string;
+  readonly field: string;
+  onChange(value: string): void;
+}
+
+/** The most lines a note's field shows before it scrolls. */
+const NOTE_LINES = 10;
+
+/**
+ * A field to type comments in, a line each, which grows with them from `least` lines. Enter starts
+ * a line; Escape, or Enter with Ctrl or ⌘, ends it.
+ */
+export function noteInput(
+  parent: HTMLElement,
+  o: NoteFieldOptions,
+  least: number,
+  close: () => void,
+): HTMLTextAreaElement {
+  const text = createEl(parent, "textarea", {
+    cls: "hueke-form-note-text",
+    placeholder: o.field,
+    attr: { "aria-label": o.field },
+  });
+  text.value = o.value;
+  const win = text.ownerDocument.defaultView;
+  // The styles make it as high as its text, the lines that wrap too (`field-sizing`); an iPhone
+  // and older browsers do not know that: there its height is set.
+  const measured = win && "CSS" in win ? !win.CSS.supports("field-sizing", "content") : false;
+  const grow = (): void => {
+    text.rows = Math.min(NOTE_LINES, Math.max(least, text.value.split("\n").length));
+    if (!measured) return;
+    text.style.height = "auto";
+    // Not drawn yet, it has no height.
+    if (text.scrollHeight > 0) {
+      const frame = text.offsetHeight - text.clientHeight;
+      text.style.height = `${String(text.scrollHeight + frame)}px`;
+    }
+  };
+  grow();
+  if (win && measured) {
+    // Where its lines wrap depends on its width, known once it is drawn, and as a phone turns.
+    let width = text.clientWidth;
+    new win.ResizeObserver(() => {
+      if (text.clientWidth === width) return;
+      width = text.clientWidth;
+      grow();
+    }).observe(text);
+  }
+  /** As the ledger writes them, with their `;`, or without. */
+  const comments = (): string =>
+    text.value
+      .split("\n")
+      .map((line) => line.replace(/^\s*[;；]\s?/, ""))
+      .join("\n")
+      .trimEnd();
+  text.addEventListener("input", () => {
+    grow();
+    o.onChange(comments());
+  });
+  text.addEventListener("change", () => {
+    text.value = comments();
+    grow();
+  });
+  text.addEventListener("keydown", (e) => {
+    const ends = e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey));
+    if (!ends || e.isComposing) return;
+    e.preventDefault();
+    e.stopPropagation();
+    close();
+  });
+  return text;
+}
+
+/**
+ * Comments, over as many lines as they take: shown as a card shows them, set off by a bar, and
+ * typed in a field that grows with them.
+ */
+export function noteField(parent: HTMLElement, o: NoteFieldOptions): Place {
+  let { value } = o;
+  const set = (next: string): void => {
+    value = next;
+    o.onChange(next);
+  };
+  const fields = (el: HTMLElement, close: () => void): void => {
+    const text = noteInput(el, { value, field: o.field, onChange: set }, 2, close);
+    text.focus({ preventScroll: el.closest(".hueke-sheet") !== null });
+    text.setSelectionRange(value.length, value.length);
+  };
+  const chips = (p: InnerPlace): void => {
+    const open = (): void => {
+      if (isTouch(p.box)) inSheet(p, o.field, fields);
+      else p.open();
+    };
+    if (value === "") {
+      addChip(p.adds, addText(o.field), open);
+      return;
+    }
+    const note = createDiv(p.box, { cls: "hueke-form-note" });
+    const shown = createDiv(note, { cls: "hueke-note-block hueke-chip-edit", text: value });
+    activatable(shown, open, "button");
+    removeMark(note, () => {
+      set("");
+      p.close();
+    });
+  };
+  return inPlace(
+    parent,
+    "hueke-form-notes",
+    chips,
+    (p): undefined => {
+      fields(p.box, () => {
+        p.close();
+      });
+      return undefined;
+    },
+    o.adds,
+  );
+}
+
+/**
+ * A chip's field in a sheet, as a touch screen has it: above the keyboard, which covers where the
+ * chip is. `fill` draws it, given what closes the sheet and brings the chip back.
+ */
+export function inSheet(
+  p: InnerPlace,
+  label: string,
+  fill: (el: HTMLElement, close: () => void) => void,
+): void {
+  let closed = false;
+  const close = (): void => {
+    if (closed) return;
+    closed = true;
+    sheet.remove();
+    p.close();
+  };
+  const sheet = bottomSheet(p.box, { label, onClose: close, onGone: close });
+  sheet.el.classList.add("hueke-sheet-field");
+  // The focus goes into the sheet, not left on the chip behind it.
+  sheet.el.tabIndex = -1;
+  sheet.el.focus({ preventScroll: true });
+  fill(createDiv(sheet.el, { cls: "hueke-sheet-fields" }), close);
+  const done = button(sheet.el, t("form.done"), close);
+  done.classList.add("mod-cta");
+  keepFocus(done);
+}
+
+interface ClockOptions {
+  readonly clock: string;
+  /** The zone written; empty for the ledger's. */
+  readonly zone: string;
+  /** The ledger's zone, shown while none is written. */
+  readonly usual: string;
+  readonly field: string;
+  /** The zone to write with the time now, where it is not the ledger's. */
+  zoneNow(): string;
+  zones(): readonly PickerItem[];
+  /** The zone a text stands for, such as `Asia/Tokyo` for `Tokyo`; the text itself if none. */
+  readZone(text: string): string;
+  /** Gets the time as the ledger writes it, `09:30`, as it is typed, and the zone. */
+  onChange(clock: string, zone: string): void;
+}
+
+/** How long the wheel stands still before the form follows it, in milliseconds. */
+const WHEEL_PAUSE = 150;
+
+/** A zone by its short name, small and faint after a time; fainter while it is only the ledger's. */
+export function zoneInto(el: HTMLElement, zone: string, usual: string): void {
+  const shown = zone === "" ? usual : zone;
+  createSpan(el, {
+    cls: `hueke-unit hueke-form-zone-name${zone === "" ? " is-usual" : ""}`,
+    text: zoneName(shown),
+    attr: { title: shown },
+  });
+}
+
+/**
+ * The fields of a time of day and its zone, side by side, and the wheel that turns the time: in a
+ * sheet under the fields, else under the time while it has the focus. Returns the time's.
+ */
+export function clockInputs(el: HTMLElement, o: ClockOptions, close: () => void): HTMLInputElement {
+  let { clock, zone } = o;
+  const changed = (): void => {
+    o.onChange(clock, zone);
+  };
+  const input = createEl(el, "input", {
+    type: "text",
+    cls: "hueke-form-clock-text",
+    value: clock,
+    placeholder: "09:30",
+    attr: { "aria-label": o.field },
+  });
+  const zoned = suggestInput(el, {
+    value: zone === "" ? o.usual : zone,
+    label: t("options.timezone"),
+    cls: "hueke-form-zone",
+    listed: true,
+    items: () => o.zones(),
+    onInput: (text) => {
+      const read = o.readZone(text.trim());
+      zone = read === o.usual ? "" : read;
+      changed();
+    },
+    onChoose: close,
+  });
+  const drop = createDiv(el, { cls: "hueke-clock-drop" });
+  // A press on the wheel keeps the focus in the text, so the field stays.
+  keepFocus(drop);
+  // While it turns only the text follows, so it turns freely; the form does once it stands.
+  let turning: ReturnType<typeof setTimeout> | undefined;
+  const wheel = clockWheel(drop, clock === "" ? clockNow() : clock, (turned) => {
+    input.value = turned;
+    clock = turned;
+    clearTimeout(turning);
+    turning = setTimeout(changed, WHEEL_PAUSE);
+  });
+  // In a sheet it gives way only to the zones, which are listed where it is.
+  const sheet = el.closest(".hueke-sheet") !== null;
+  drop.hidden = !sheet;
+  const show = (shown: boolean) => () => {
+    drop.hidden = !shown;
+    // Not drawn, it could not be turned to the time.
+    if (shown) wheel.set(clock === "" ? clockNow() : clock);
+  };
+  (sheet ? zoned : input).addEventListener("focus", show(!sheet));
+  (sheet ? zoned : input).addEventListener("blur", show(sheet));
+  input.addEventListener("input", () => {
+    clock = readClock(input.value);
+    changed();
+  });
+  onTyping(input, () => {
+    wheel.set(clock);
+  });
+  onDone(input, close);
+  onDone(zoned, close);
+  return input;
+}
+
+/**
+ * A time of day and its zone as one chip, `09:30 Tokyo`, side by side while typed; on a touch
+ * screen in a sheet, whose keyboard comes only to type. Asked for, it starts from now.
+ */
+export function clockChip(parent: HTMLElement, o: ClockOptions): Place {
+  let { clock, zone } = o;
+  const set = (nextClock: string, nextZone: string): void => {
+    clock = nextClock;
+    zone = nextZone;
+    o.onChange(clock, zone);
+  };
+  const fields = (el: HTMLElement, close: () => void): HTMLInputElement => {
+    if (clock === "" && zone === "") set(clockNow(), o.zoneNow());
+    return clockInputs(el, { ...o, clock, zone, onChange: set }, close);
+  };
+  const chips = (p: InnerPlace): void => {
+    const open = (): void => {
+      if (isTouch(p.box)) inSheet(p, o.field, fields);
+      else p.open();
+    };
+    if (clock === "" && zone === "") {
+      zoneInto(addChip(p.box, addText(o.field), open), zone, o.usual);
+      return;
+    }
+    valueChip(p.box, clock, {
+      title: `${o.field}: ${clock} ${zone === "" ? o.usual : zone}`,
+      draw: (el) => {
+        if (clock !== "") el.append(`${clock} `);
+        zoneInto(el, zone, o.usual);
+      },
+      edit: open,
+      remove: () => {
+        set("", "");
+        p.close();
+      },
+    });
+  };
+  const field = (p: InnerPlace): undefined => {
+    take(
+      fields(createDiv(p.box, { cls: "hueke-form-clock-field" }), () => {
+        p.close();
+      }),
+    );
+    return undefined;
+  };
+  return inPlace(parent, "hueke-form-clock", chips, field);
+}
+
+interface MetaChipOptions {
+  readonly key: string;
+  readonly value: string;
+  /** The keys the ledger uses, and the values it gives one. */
+  keys(): readonly PickerItem[];
+  values(key: string): readonly PickerItem[];
+  onChange(key: string, value: string): void;
+}
+
+/**
+ * Metadata: its key and its value as one chip, `key: value`, and side by side while typed. Without
+ * either there is no chip: what adds one opens its field at once.
+ */
+export function metaChip(parent: HTMLElement, o: MetaChipOptions): Place {
+  let { key, value } = o;
+  const set = (nextKey: string, nextValue: string): void => {
+    key = nextKey;
+    value = nextValue;
+    o.onChange(key, value);
+  };
+  const fields = (el: HTMLElement, close: () => void): void => {
+    const typed = (): void => {
+      set(halfWidth(name.value), text.value.trim());
+    };
+    const name = suggestInput(el, {
+      value: key,
+      label: t("form.meta.key"),
+      cls: "hueke-form-meta-key",
+      items: () => o.keys(),
+      onInput: typed,
+      onChoose: () => {
+        take(text);
+      },
+    });
+    const label = t("form.meta.value");
+    const cls = "hueke-form-meta-value";
+    // Written over several lines, it is typed over several.
+    const lines = value.includes("\n");
+    const text = lines
+      ? createEl(el, "textarea", { cls, placeholder: label, attr: { "aria-label": label } })
+      : suggestInput(el, {
+          value,
+          label,
+          cls,
+          items: () => o.values(key),
+          onInput: typed,
+          onChoose: close,
+        });
+    if (lines) {
+      text.value = value;
+      text.addEventListener("input", typed);
+    }
+    name.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault();
+      // Before what closes the field.
+      e.stopImmediatePropagation();
+      take(text);
+    });
+    onDone(name, close);
+    // Over several lines, Enter starts another.
+    onDone(text, close, lines ? ["Escape"] : undefined);
+    take(key === "" ? name : text);
+  };
+  const chips = (p: InnerPlace): void => {
+    if (key === "" && value === "") return;
+    valueChip(p.box, `${key}: ${value}`, {
+      edit: () => {
+        place.open();
+      },
+      remove: () => {
+        set("", "");
+        p.close();
+      },
+    });
+  };
+  const inner = inPlace(parent, "hueke-form-meta", chips, (p): undefined => {
+    fields(p.box, () => {
+      p.close();
+    });
+    return undefined;
+  });
+  const place: Place = {
+    box: inner.box,
+    open() {
+      if (isTouch(inner.box)) inSheet(inner, t("form.meta"), fields);
+      else inner.open();
+    },
+  };
+  return place;
+}
+
+interface AmountInputsOptions {
+  readonly number: string;
+  readonly commodity: string;
+  /** The commodity of a number typed without one. */
+  readonly usual: string;
+  /** What the number is. */
+  readonly label: string;
+  /** Shown while there is no number; what it is by default. */
+  readonly placeholder?: string;
+  commodities(): readonly PickerItem[];
+  onChange(number: string, commodity: string): void;
+}
+
+/** The fields of an amount, its number and its commodity side by side, with the focus. */
+function amountInputs(el: HTMLElement, o: AmountInputsOptions, close: () => void): void {
+  let { number, commodity } = o;
+  /** The commodity of a number typed without one: its own field's, as it was last. */
+  let own = commodity === "" ? o.usual : commodity;
+  const changed = (): void => {
+    o.onChange(number, commodity);
+  };
+  // No decimal keypad: an iPhone's has no minus.
+  const amount = createEl(el, "input", {
+    type: "text",
+    cls: "hueke-form-number",
+    value: number,
+    placeholder: o.placeholder ?? o.label,
+    attr: { "aria-label": o.label },
+  });
+  const colored = (): void => {
+    amount.classList.toggle("hueke-negative", amount.value.trim().startsWith("-"));
+  };
+  colored();
+  const unit = suggestInput(el, {
+    value: commodity,
+    label: t("commodity.title"),
+    cls: "hueke-form-commodity",
+    items: () => o.commodities(),
+    onInput: (text) => {
+      own = commodity = halfWidth(text);
+      changed();
+    },
+    onChoose: () => {
+      if (number === "") take(amount);
+      else close();
+    },
+  });
+  amount.addEventListener("input", () => {
+    const typed = typedAmount(amount.value);
+    number = typed.number;
+    commodity = typed.commodity ?? own;
+    unit.value = commodity;
+    colored();
+    changed();
+  });
+  for (const e of [amount, unit]) onDone(e, close);
+  take(amount);
+}
+
+/** An amount Core fills in where none is typed, as a card shows it. */
+interface FilledAmount {
+  readonly value: string;
+  readonly commodity: string;
+  readonly negative: boolean;
+}
+
+export interface AmountPlace extends Place {
+  /** Shows what Core fills in while there is no amount, in place of asking for one. */
+  fill(amount: FilledAmount | undefined): void;
+}
+
+interface AmountChipOptions {
+  readonly number: string;
+  readonly commodity: string;
+  /** The ledger's commodities, listed while the commodity is typed. */
+  commodities(): readonly PickerItem[];
+  /** The commodity of a number typed without one, where `commodity` is none, as for `NT$180`. */
+  readonly usual?: string;
+  /** On a touch screen it is typed in a sheet with this title, above the keyboard. */
+  readonly sheet?: string;
+  onChange(number: string, commodity: string): void;
+}
+
+/** An amount: its number and its commodity as one chip, and side by side while typed. */
+export function amountChip(parent: HTMLElement, o: AmountChipOptions): AmountPlace {
+  let { number, commodity } = o;
+  /** The commodity where none is typed with the number: its own field's, as it was last. */
+  let own = commodity === "" ? (o.usual ?? "") : commodity;
+  let filled: FilledAmount | undefined;
+  /** Whether it is being typed, here or in a sheet. */
+  let typing = false;
+  const changed = (): void => {
+    o.onChange(number, commodity);
+  };
+  /** The amount as a card writes it: red below zero, its commodity small and faint. */
+  const draw = (el: HTMLElement, value: string, unit: string, negative: boolean): void => {
+    el.classList.toggle("hueke-negative", negative);
+    amountInto(el, `${value} ${unit}`.trim());
+  };
+  const chips = (p: InnerPlace): void => {
+    typing = false;
+    const open = (): void => {
+      place.open();
+    };
+    if (number !== "") {
+      valueChip(p.box, `${number} ${commodity}`.trim(), {
+        draw: (el) => {
+          draw(el, number, commodity, number.startsWith("-"));
+        },
+        edit: open,
+        remove: () => {
+          number = "";
+          changed();
+          p.close();
+        },
+      });
+      return;
+    }
+    const add = addChip(p.box, filled ? "" : addText(t("col.amount")), open);
+    if (!filled) return;
+    add.setAttribute("title", t("form.filledIn"));
+    const text = createSpan(add, { cls: "hueke-chip-text hueke-form-filled" });
+    draw(text, filled.value, filled.commodity, filled.negative);
+  };
+  const fields = (el: HTMLElement, close: () => void): void => {
+    amountInputs(
+      el,
+      {
+        number,
+        commodity,
+        usual: own,
+        label: t("col.amount"),
+        ...(number === "" && filled && { placeholder: filled.value }),
+        commodities: () => o.commodities(),
+        onChange: (nextNumber, nextCommodity) => {
+          number = nextNumber;
+          commodity = nextCommodity;
+          if (commodity !== "") own = commodity;
+          changed();
+        },
+      },
+      close,
+    );
+  };
+  const inner = inPlace(parent, "hueke-form-amount", chips, (p): undefined => {
+    fields(p.box, () => {
+      p.close();
+    });
+    return undefined;
+  });
+  const place: AmountPlace = {
+    box: inner.box,
+    open() {
+      typing = true;
+      if (o.sheet !== undefined && isTouch(inner.box)) inSheet(inner, o.sheet, fields);
+      else inner.open();
+    },
+    fill(next) {
+      const same = JSON.stringify(next) === JSON.stringify(filled);
+      filled = next;
+      // While typed, it is shown once the chip is back.
+      if (!same && !typing && number === "") inner.close();
+    },
+  };
+  return place;
+}
+
+/** A posting's price or cost: for each unit, or for the whole. */
+export interface Rate {
+  readonly kind: "unit" | "total";
+  readonly number: string;
+  readonly commodity: string;
+}
+
+interface RateChipOptions extends AddPlace {
+  readonly what: "price" | "cost";
+  readonly value: Rate;
+  /** The commodity a new one starts with. */
+  readonly usual: string;
+  commodities(): readonly PickerItem[];
+  onChange(value: Rate): void;
+}
+
+/** What a price or a cost is written in, before and after its amount. */
+const RATE_MARKS = {
+  price: { unit: ["@ ", ""], total: ["@@ ", ""] },
+  cost: { unit: ["{", "}"], total: ["{{", "}}"] },
+} as const;
+
+/** A price or a cost as the ledger writes it, `@ 32.1 NTD`; typed with what it is for beside it. */
+export function rateChip(parent: HTMLElement, o: RateChipOptions): Place {
+  let { value } = o;
+  const name = t(o.what === "price" ? "transaction.price" : "transaction.cost");
+  const set = (next: Partial<Rate>): void => {
+    value = { ...value, ...next };
+    o.onChange(value);
+  };
+  const fields = (el: HTMLElement, close: () => void): void => {
+    const kind = createEl(el, "select", { cls: "dropdown", attr: { "aria-label": name } });
+    for (const k of ["unit", "total"] as const)
+      createEl(kind, "option", { value: k, text: t(`form.rate.${k}`) });
+    kind.value = value.kind;
+    kind.addEventListener("change", () => {
+      set({ kind: kind.value === "total" ? "total" : "unit" });
+    });
+    onDone(kind, close, ["Escape"]);
+    const commodity = value.commodity === "" && value.number === "" ? o.usual : value.commodity;
+    amountInputs(
+      el,
+      {
+        number: value.number,
+        commodity,
+        usual: o.usual,
+        label: name,
+        commodities: () => o.commodities(),
+        onChange: (number, unit) => {
+          set({ number, commodity: unit });
+        },
+      },
+      close,
+    );
+  };
+  const chips = (p: InnerPlace): void => {
+    const open = (): void => {
+      if (isTouch(p.box)) inSheet(p, name, fields);
+      else p.open();
+    };
+    if (value.number === "") {
+      addChip(p.adds, addText(name), open);
+      return;
+    }
+    const [before, after] = RATE_MARKS[o.what][value.kind];
+    valueChip(p.box, "", {
+      title: `${name}: ${t(`form.rate.${value.kind}`)}`,
+      draw: (el) => {
+        el.append(before);
+        amountInto(createSpan(el), `${value.number} ${value.commodity}`.trim());
+        el.append(after);
+      },
+      edit: open,
+      remove: () => {
+        set({ number: "" });
+        p.close();
+      },
+    });
+  };
+  return inPlace(
+    parent,
+    "hueke-form-amount",
+    chips,
+    (p): undefined => {
+      fields(p.box, () => {
+        p.close();
+      });
+      return undefined;
+    },
+    o.adds,
+  );
+}
+
+interface LineChipOptions {
+  readonly value: LineParts;
+  /** The names the ledger uses. */
+  names(): readonly PickerItem[];
+  onChange(value: LineParts): void;
+}
+
+/**
+ * A breakdown line, `Tea  3 cups × 40 NTD = 120 NTD`, typed in its parts; Enter goes from one to
+ * the next. Without any there is no chip: what adds one opens its fields at once.
+ */
+export function lineChip(parent: HTMLElement, o: LineChipOptions): Place {
+  let { value } = o;
+  const set = (next: Partial<LineParts>): void => {
+    value = { ...value, ...next };
+    o.onChange(value);
+  };
+  const fields = (el: HTMLElement, close: () => void): void => {
+    const texts: HTMLInputElement[] = [];
+    const next = (from: number): void => {
+      const to = texts[from + 1];
+      if (to) take(to);
+      else close();
+    };
+    texts.push(
+      suggestInput(el, {
+        value: value.name,
+        label: t("transaction.breakdown.name"),
+        cls: "hueke-form-line-name",
+        items: () => o.names(),
+        onInput: (text) => {
+          set({ name: text.trim() });
+        },
+        onChoose: () => {
+          next(0);
+        },
+      }),
+    );
+    const part = (key: "quantity" | "price" | "total", label: string): void => {
+      const input = createEl(el, "input", {
+        type: "text",
+        cls: "hueke-form-line-part",
+        value: value[key],
+        placeholder: label,
+        attr: { "aria-label": label },
+      });
+      input.addEventListener("input", () => {
+        set({ [key]: halfWidth(input.value) });
+      });
+      texts.push(input);
+    };
+    part("quantity", t("transaction.breakdown.quantity"));
+    part("price", t("transaction.breakdown.unitPrice"));
+    part("total", t("transaction.breakdown.total"));
+    texts.forEach((text, i) => {
+      onDone(text, () => {
+        next(i);
+      }, ["Enter"]);
+      onDone(text, close, ["Escape"]);
+    });
+    const [first] = texts;
+    if (first) take(first);
+  };
+  const open = (): void => {
+    if (isTouch(inner.box)) inSheet(inner, t("transaction.breakdown"), fields);
+    else inner.open();
+  };
+  const inner = inPlace(
+    parent,
+    "hueke-form-line",
+    (p) => {
+      const { name, quantity, price, total } = value;
+      if ([name, quantity, price, total].every((x) => x === "")) return;
+      valueChip(p.box, name, {
+        draw: (el) => {
+          el.append(name);
+          const figure = createSpan(el, { cls: "hueke-form-line-figure" });
+          amountInto(
+            figure,
+            `${quantity}${price === "" ? "" : ` × ${price}`}${total === "" ? "" : ` = ${total}`}`,
+          );
+        },
+        edit: open,
+        remove: () => {
+          set({ name: "", quantity: "", price: "", total: "" });
+          p.close();
+        },
+      });
+    },
+    (p): undefined => {
+      fields(p.box, () => {
+        p.close();
+      });
+      return undefined;
+    },
+  );
+  return { box: inner.box, open };
+}
+
+interface FlagChipOptions extends AddPlace {
+  readonly value: boolean;
+  readonly text: string;
+  /** Draws its icon before its name. */
+  lead(el: HTMLElement): void;
+  onChange(value: boolean): void;
+}
+
+/** Something that is so or not, such as a posting cleared: a press on its dashed chip sets it. */
+export function flagChip(parent: HTMLElement, o: FlagChipOptions): void {
+  const box = createDiv(parent, { cls: "hueke-chip-field hueke-form-flag" });
+  const adds = o.adds ?? box;
+  const draw = (on: boolean): void => {
+    for (const x of [box, adds]) clear(x);
+    const set = (next: boolean): void => {
+      o.onChange(next);
+      draw(next);
+    };
+    if (!on) {
+      addChip(adds, addText(o.text), () => {
+        set(true);
+      });
+      return;
+    }
+    valueChip(box, o.text, {
+      draw: (el) => {
+        o.lead(el);
+        el.append(o.text);
+      },
+      remove: () => {
+        set(false);
+      },
+    });
+  };
+  draw(o.value);
+}
+
+interface MenuChipOptions<T extends string> {
+  /** The choices, the first the one there is without choosing, such as none. */
+  readonly choices: readonly {
+    readonly value: T;
+    readonly title: string;
+    readonly icon: string;
+    /** Draws its icon before its title on the chip, such as a status's, in its color. */
+    readonly lead?: (el: HTMLElement) => void;
+  }[];
+  readonly value: T;
+  readonly field: string;
+  /** One is always chosen, the first at least, such as not cleared: there is no ×. */
+  readonly always?: boolean;
+  onChange(value: T): void;
+}
+
+/** One of a few values, chosen from the platform's menu, such as a transaction's status. */
+export function menuChip<T extends string>(
+  parent: HTMLElement,
+  host: Host,
+  o: MenuChipOptions<T>,
+): void {
+  const box = createDiv(parent, { cls: "hueke-chip-field" });
+  let value = o.value;
+  const set = (next: T): void => {
+    value = next;
+    o.onChange(next);
+    draw();
+  };
+  const ask = (): void => {
+    host.showMenu(
+      o.choices.map((choice) => ({
+        title: choice.title,
+        icon: choice.icon,
+        checked: choice.value === value,
+        onClick: () => {
+          set(choice.value);
+        },
+      })),
+      box.querySelector<HTMLElement>(".hueke-chip") ?? box,
+    );
+  };
+  const draw = (): void => {
+    clear(box);
+    const [none] = o.choices;
+    const now = o.choices.find((choice) => choice.value === value);
+    if (now === undefined || (now === none && !o.always)) {
+      addChip(box, addText(o.field), ask);
+      return;
+    }
+    const { lead } = now;
+    valueChip(box, now.title, {
+      ...(lead && {
+        draw: (el: HTMLElement) => {
+          lead(el);
+          el.append(now.title);
+        },
+      }),
+      title: `${o.field}: ${now.title}`,
+      edit: ask,
+      ...(none &&
+        !o.always && {
+          remove: () => {
+            set(none.value);
+          },
+        }),
+    });
+  };
+  draw();
+}

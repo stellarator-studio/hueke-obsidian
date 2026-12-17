@@ -69,7 +69,7 @@ function entityItem(e: { readonly id: string; readonly name: string }): PickerIt
  * The ledger's entities for a picker, those written most first, each with how often it is: the
  * picker is where an entity is chosen on the page, as the catalog lists them.
  */
-function entityItems(ledger: Hueke): PickerItem[] {
+export function entityItems(ledger: Hueke): PickerItem[] {
   return countedItems(entitiesByUse(ledger), entityItem, (e) => e.count);
 }
 

@@ -1,7 +1,8 @@
 // A choice picker shows the values chosen as chips and opens a list under itself to choose
 // more: flat, as entities and commodities, or a tree, as accounts, where choosing an account
 // covers the accounts under it. Its search is a box at the top of the list, or, inline, the
-// text typed right after the chips.
+// text typed right after the chips. It can offer what is typed as a new value, and open at once,
+// such as when a chip asks for it.
 
 import { t } from "../../../i18n";
 import { activatable, clear, createDiv, createEl, createSpan } from "../../dom";
@@ -11,7 +12,7 @@ import { matches, type PickerItem, rowText, onTyping } from "./items";
 import { closeOnOutside, fitBelow } from "./floating";
 import { drawInSteps } from "../steps";
 
-interface ChoiceOptions {
+export interface ChoiceOptions {
   readonly items: readonly PickerItem[];
   readonly selected: readonly string[];
   /** The text shown while nothing is chosen. */
@@ -24,7 +25,19 @@ interface ChoiceOptions {
   readonly inline?: boolean;
   /** How a value chosen that is not among the items is written, such as one kept from a link. */
   readonly label?: (id: string) => string;
+  /** What is typed, when no item has it, is offered first as a new value. */
+  readonly create?: boolean;
+  /** The value a new text stands for, such as `trip` for `#trip`; the text by default. */
+  readonly read?: (text: string) => string;
+  /** Why a text cannot be a new value, which is told in place of offering it. */
+  readonly problem?: (value: string) => string | undefined;
+  /** In a sheet of its own, which closes it: leaving the text or a press elsewhere does not. */
+  readonly sheet?: boolean;
+  /** Opens the list at once, with the focus in its search. */
+  readonly open?: boolean;
   onChange(selected: readonly string[]): void;
+  /** Runs when the list closes. */
+  onClose?(): void;
 }
 
 /** Levels of a tree open at first: the top level, showing the items right under it. */
@@ -85,20 +98,26 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
     if (!value) shown = 0;
     // The list floats over the page: a press elsewhere closes it.
     stopOutside?.();
-    stopOutside = value
-      ? closeOnOutside(picker, () => {
-          setOpen(false);
-        })
-      : undefined;
+    stopOutside =
+      value && !o.sheet
+        ? closeOnOutside(picker, () => {
+            setOpen(false);
+          })
+        : undefined;
+    const was = open;
     open = value;
     drop.hidden = !open;
     field.setAttribute("aria-expanded", String(open));
     clear(chevron);
     icon(chevron, open ? "chevron-up" : "chevron-down");
-    if (!open) return;
-    if (focus) search.focus();
+    if (!open) {
+      if (was) o.onClose?.();
+      return;
+    }
+    // In a sheet nothing scrolls for it: what is behind the sheet stays still.
+    if (focus) search.focus({ preventScroll: o.sheet === true });
     drawList();
-    fitBelow(drop);
+    if (!o.sheet) fitBelow(drop);
   };
   const change = (next: string[]): void => {
     selected = next;
@@ -166,11 +185,16 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
     }
   };
 
+  /** Whether an item has the search in it, as typed or as the value it stands for. */
+  const found = (item: PickerItem): boolean => {
+    const value = o.read?.(query) ?? query;
+    return matches(item, query) || (value !== "" && matches(item, value));
+  };
   /** The items a search keeps: matches with all under them, and what leads to them. */
   const kept = (items: readonly PickerItem[]): PickerItem[] => {
     if (query.trim() === "") return [...items];
     const keep = (i: PickerItem): PickerItem | undefined => {
-      if (matches(i, query)) return i;
+      if (found(i)) return i;
       const children = (i.children ?? []).flatMap((c) => keep(c) ?? []);
       return children.length === 0 ? undefined : { ...i, children };
     };
@@ -182,7 +206,39 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
     clear(listEl);
     first = undefined;
     const items = kept(o.items);
+    // A new value: what is typed, when no item is it, first in the list.
+    const written = query.trim();
+    const typed = o.read?.(written) ?? written;
+    const isNew = o.create && typed !== "" && !byId.has(typed) && !selected.includes(typed);
+    const problem = isNew ? o.problem?.(typed) : undefined;
+    if (problem !== undefined)
+      createDiv(listEl, { cls: "hueke-picker-problem", attr: { role: "alert" }, text: problem });
+    else if (isNew) {
+      const r = createDiv(listEl, {
+        cls: "hueke-picker-row hueke-picker-new",
+        attr: { tabindex: "0", "data-id": typed },
+      });
+      if (inline)
+        r.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+        });
+      icon(createSpan(r, { cls: "hueke-picker-twisty" }), "plus");
+      createSpan(r, { text: t("picker.new", { value: typed }) });
+      activatable(
+        r,
+        () => {
+          choose(typed);
+        },
+        "button",
+      );
+      // Enter takes an item the search found before a new value.
+      if (items.length === 0) {
+        first = typed;
+        return;
+      }
+    }
     if (items.length === 0) {
+      if (problem !== undefined) return;
       createDiv(listEl, { cls: "hueke-empty", text: t("picker.none") });
       return;
     }
@@ -197,7 +253,7 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
       const isOpen = searching || depth <= OPEN_DEPTH !== toggled.has(item.id);
       const cover = coveredBy(item.id);
       const on = selected.includes(item.id) || cover !== undefined;
-      if (first === undefined && cover === undefined && (!searching || matches(item, query)))
+      if (first === undefined && cover === undefined && (!searching || found(item)))
         first = item.id;
       const r = createDiv(rows, {
         cls: `hueke-picker-row${on ? " is-selected" : ""}${cover !== undefined ? " is-covered" : ""}`,
@@ -277,9 +333,10 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
       if (!open) setOpen(true, false);
     });
     // Leaving the picker closes the list.
-    picker.addEventListener("focusout", (e) => {
-      if (!(e.relatedTarget instanceof Node && picker.contains(e.relatedTarget))) setOpen(false);
-    });
+    if (!o.sheet)
+      picker.addEventListener("focusout", (e) => {
+        if (!(e.relatedTarget instanceof Node && picker.contains(e.relatedTarget))) setOpen(false);
+      });
   } else {
     // Tabbing to another control closes the list; a press elsewhere does through closeOnOutside.
     picker.addEventListener("focusout", (e) => {
@@ -330,5 +387,6 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
   });
   drawChips();
   icon(chevron, "chevron-down");
+  if (o.open) setOpen(true);
   return picker;
 }

@@ -534,6 +534,18 @@ export const en = {
   "options.numberFormat.desc": "Numbers are written like {example}.",
   "options.groupMark": "Digit grouping",
   "options.groupMark.none": "None",
+  "form.add": "+ {field}",
+  "form.filledIn": "Hueke fills in the empty amount so the transaction balances.",
+  "form.clock": "Time of day",
+  "picker.new": "Add “{value}”",
+  "form.done": "Done",
+  "form.meta": "Metadata",
+  "form.meta.key": "Key",
+  "form.meta.value": "Value",
+  "clock.hour": "Hour",
+  "clock.minute": "Minute",
+  "form.rate.unit": "Per unit",
+  "form.rate.total": "In total",
 } as const;
 
 export type Messages = Readonly<Record<keyof typeof en, string>>;
