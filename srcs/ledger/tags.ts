@@ -1,8 +1,23 @@
 // The tags of a ledger: as written, how often each is, and the record a tag's anchor names.
 
-import { compareText, anchorKey, type Hueke, type Id, type Query, type Tag } from "@hueke/hueke";
+import {
+  compareText,
+  anchorKey,
+  type Hueke,
+  type Id,
+  type Query,
+  type Tag,
+  type Transaction,
+} from "@hueke/hueke";
+import { groupOf } from "./groups";
 import { perLedger } from "./memo";
 import { byUse, writtenCounts } from "./order";
+
+/** The scope of plain tags. */
+const PLAIN = "tag:";
+
+/** The scope of a group ledger's anchors, `shared:<name>`, whose key keeps its scope. */
+const SHARED = "shared:";
 
 /**
  * A tag in full, as Core's `tags` clause reads it: `tag:travel`, `shared:trip`,
@@ -23,12 +38,12 @@ export const tagText = (x: Tag): string => textOfKey(tagKey(x));
  */
 export function keyOfTag(text: string): string {
   const bare = text.trim().replace(/^#/, "");
-  return bare.includes(":") ? bare : `tag:${bare}`;
+  return bare.includes(":") ? bare : `${PLAIN}${bare}`;
 }
 
 /** A tag key as written in the ledger: `tag:travel` is `#travel`, `shared:trip` `#shared:trip`. */
 export function textOfKey(key: string): string {
-  return `#${key.startsWith("tag:") ? key.slice("tag:".length) : key}`;
+  return `#${key.startsWith(PLAIN) ? key.slice(PLAIN.length) : key}`;
 }
 
 /** The anchor of a tag key, without its scope: `refund:t_taxi` is `t_taxi`. */
@@ -41,21 +56,34 @@ export interface TagEntry {
   readonly primary: boolean;
 }
 
-/** The scope of plain tags, the only one a primary tag has. */
-export const PLAIN = "tag:";
+/**
+ * The key of a primary tag: `^travel` is `tag:travel`; `^shared:trip`, a group ledger's, is
+ * `shared:trip`.
+ */
+export const keyOfPrimary = (anchor: string): string =>
+  anchor.startsWith(SHARED) ? anchor : `${PLAIN}${anchor}`;
 
-/** The key of a primary tag, whose scope is always `tag`: `^travel` is `tag:travel`. */
-const primaryKey = (anchor: string): string => `${PLAIN}${anchor}`;
+/**
+ * The primary tag a tag key may also be, as `primaryTag` takes it: `tag:travel` is `travel`,
+ * `shared:trip` stays `shared:trip`. None for another scope, or for `shared:trip:hotel`, which
+ * names a group transaction.
+ */
+export function primaryOfKey(key: string): string | undefined {
+  if (key.startsWith(PLAIN)) return key.slice(PLAIN.length);
+  if (key.startsWith(SHARED) && !key.includes(":", SHARED.length)) return key;
+  return undefined;
+}
 
 /**
  * The query narrowed to the tags `keys`, where a plain tag, `tag:travel`, also matches the
- * transactions whose primary tag is `^travel`, with all their postings. Core's `tags` and
+ * transactions whose primary tag is `^travel`, with all their postings; `shared:trip` those whose
+ * primary tag is `^shared:trip`. Core's `tags` and
  * `primaryTag` are separate clauses with no "or" between them, so the postings either matches
  * are kept by ID; Core still works out everything from the query.
  */
 export function taggedOrPrimary(q: Query, keys: readonly string[]): Query {
   const tagged = q.tags(...keys);
-  const primaries = keys.flatMap((k) => (k.startsWith(PLAIN) ? [k.slice(PLAIN.length)] : []));
+  const primaries = keys.flatMap((k) => primaryOfKey(k) ?? []);
   if (primaries.length === 0) return tagged;
   const ids = new Set(tagged.postings().map((p) => p.id));
   for (const anchor of primaries) for (const p of q.primaryTag(anchor).postings()) ids.add(p.id);
@@ -74,7 +102,7 @@ export const tagList = perLedger((ledger: Hueke): readonly TagEntry[] => {
     for (const x of [...tx.tags, ...tx.postings.flatMap((p) => p.tags)])
       tags.set(tagKey(x), tagText(x));
     if (tx.primaryTag !== undefined) {
-      const key = primaryKey(tx.primaryTag);
+      const key = keyOfPrimary(tx.primaryTag);
       primary.add(key);
       tags.set(key, textOfKey(key));
     }
@@ -96,16 +124,30 @@ export const tagList = perLedger((ledger: Hueke): readonly TagEntry[] => {
  */
 export const tagsByUse = perLedger(
   (ledger: Hueke): readonly (TagEntry & { readonly count: number })[] => {
+    // What converting a group ledger's transaction adds to it: `#system:shared`, and the group's
+    // `#shared:<name>` or `^shared:<name>`. Nobody wrote them on it.
+    const added = (tx: Transaction): ReadonlySet<string> => {
+      const group = groupOf(ledger, tx);
+      return new Set(group ? ["system:shared", `${SHARED}${group.name}`] : []);
+    };
     const counts = writtenCounts(
       ledger,
-      (tx) => [
-        ...tx.tags.map(tagKey),
-        ...(tx.primaryTag === undefined ? [] : [primaryKey(tx.primaryTag)]),
-      ],
-      (p) => {
+      (tx) => {
+        const skip = added(tx);
+        return [
+          ...tx.tags.map(tagKey),
+          ...(tx.primaryTag === undefined ? [] : [keyOfPrimary(tx.primaryTag)]),
+        ].filter((k) => !skip.has(k));
+      },
+      (p, tx) => {
         const kept = new Set(p.tags.map(tagKey));
-        return (p.origin?.tags ?? [])
-          .map((x) => `${x.scope ?? "tag"}:${anchorKey(x.ref)}`)
+        if (p.origin === undefined) {
+          // Converted: its own tags are those its transaction does not have.
+          const inherited = new Set(tx.tags.map(tagKey));
+          return [...kept].filter((k) => !inherited.has(k));
+        }
+        return p.origin.tags
+          .map((x) => tagKey({ scope: x.scope ?? "tag", ref: x.ref }))
           .filter((k) => kept.has(k));
       },
     );
@@ -132,9 +174,13 @@ const tagTargets = perLedger((ledger: Hueke): ReadonlyMap<string, Id> => {
     for (const x of [...tx.tags, ...tx.postings.flatMap((p) => p.tags)])
       if (x.target !== undefined && !targets.has(tagKey(x))) targets.set(tagKey(x), x.target);
     if (tx.primaryTag !== undefined && tx.primaryTarget !== undefined) {
-      const key = primaryKey(tx.primaryTag);
+      const key = keyOfPrimary(tx.primaryTag);
       if (!targets.has(key)) targets.set(key, tx.primaryTarget);
     }
   }
   return targets;
 });
+
+/** Whether some transaction has the tag `key` as its primary tag. */
+export const isPrimaryTag = (ledger: Hueke, key: string): boolean =>
+  tagList(ledger).some((x) => x.key === key && x.primary);

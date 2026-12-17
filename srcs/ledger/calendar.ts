@@ -13,6 +13,7 @@ import {
   type Weekday,
 } from "@hueke/hueke";
 import { isEvent } from "./events";
+import { pairedConverted, withPayment } from "./groups";
 import { perLedger } from "./memo";
 
 export const WEEKDAYS: readonly Weekday[] = [
@@ -98,8 +99,20 @@ export function spansDays(t: Transaction): boolean {
 const onBar = (t: Transaction): boolean => spansDays(t) || isEvent(t);
 
 /**
- * The transactions of one day each from `first` to `last`, by local date. Those drawn as bars
- * are left out; see `barsBetween`.
+ * A transaction as the calendar lists it on its day: an actual payment and its converted
+ * transaction as one (`withPayment`), on the pair's day, drawn where the payment is; the converted
+ * transaction of a pair, nothing. Nothing for one drawn as a bar.
+ */
+function dayListed(ledger: Hueke, t: Transaction): Transaction | undefined {
+  if (t.payment !== undefined && withPayment(ledger, t) !== t) return undefined;
+  const converted = pairedConverted(ledger, t);
+  if (converted) return withPayment(ledger, converted);
+  return onBar(t) ? undefined : t;
+}
+
+/**
+ * The transactions of one day each from `first` to `last`, by local date, a pair as one
+ * (`dayListed`). Those drawn as bars are left out; see `barsBetween`.
  */
 export function transactionsBetween(
   ledger: Hueke,
@@ -107,9 +120,10 @@ export function transactionsBetween(
   last: string,
 ): Map<string, Transaction[]> {
   const days = new Map<string, Transaction[]>();
-  for (const t of query(ledger).axis("txn-effective").overlaps(`${first}..${last}`)) {
-    if (onBar(t)) continue;
-    const day = t.effective.localDate;
+  for (const found of query(ledger).axis("txn-effective").overlaps(`${first}..${last}`)) {
+    const t = dayListed(ledger, found);
+    const day = t?.effective.localDate;
+    if (!t || day === undefined || day < first || day > last) continue;
     const list = days.get(day);
     if (list) list.push(t);
     else days.set(day, [t]);
@@ -132,8 +146,9 @@ export interface Bar {
  * are laid out for those days alone, so a week's bars start from the top lane.
  */
 export function barsBetween(ledger: Hueke, first: string, last: string): Bar[] {
+  // An actual payment is drawn with its converted transaction, not as a bar of its own.
   const list = [...query(ledger).axis("txn-effective").overlaps(`${first}..${last}`)]
-    .filter(onBar)
+    .filter((t) => onBar(t) && pairedConverted(ledger, t) === undefined)
     .sort(
       (a, b) =>
         compareText(a.effective.localDate, b.effective.localDate) ||
@@ -156,8 +171,9 @@ export function barsBetween(ledger: Hueke, first: string, last: string): Bar[] {
  */
 export const dailyCounts = perLedger((ledger: Hueke): ReadonlyMap<string, number> => {
   const counts = new Map<string, number>();
-  for (const t of ledger.transactions) {
-    if (onBar(t)) continue;
+  for (const found of ledger.transactions) {
+    const t = dayListed(ledger, found);
+    if (!t) continue;
     const day = t.effective.localDate;
     counts.set(day, (counts.get(day) ?? 0) + 1);
   }
@@ -172,7 +188,7 @@ export const datesWithTransactions = perLedger((ledger: Hueke): ReadonlySet<stri
   const dates = new Set<string>();
   for (const day of dailyCounts(ledger).keys()) {
     dates.add(day);
-    dates.add(day.slice(0, 7));
+    dates.add(monthOf(day));
     dates.add(day.slice(0, 4));
   }
   return dates;

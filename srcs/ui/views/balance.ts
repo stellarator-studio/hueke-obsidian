@@ -9,7 +9,8 @@ import { NO_FILTERS } from "../../ledger/filters";
 import { shownAccount } from "../../ledger/navigation";
 import { placeOf } from "../../ledger/place";
 import { createDiv, createEl, createSpan } from "../dom";
-import { balanceLink, entityLink } from "../host";
+import { balanceLink } from "../host";
+import { entityChips } from "./feed";
 import { amountText, entityChip, factList, timeFact } from "./controls";
 import type { PageContext, PopupContent } from "./page";
 import { notes, sourceLink } from "./transaction";
@@ -68,12 +69,8 @@ export class BalanceDetails implements PopupContent {
     const { entity } = b;
     if (entity !== undefined)
       fact(t("transaction.entities"), undefined, (dd) => {
-        entityChip(dd, {
-          text: `@${entity}`,
-          onOpen: () => {
-            c.open(entityLink(entity));
-          },
-        });
+        // With its display name, as a card's entity chips.
+        for (const chip of entityChips(c, [{ role: "person", entity }])) entityChip(dd, chip);
       });
     for (const [key, value] of Object.entries(b.meta)) fact(key, value);
     const place = placeOf(c.ledger, b.source, b.span);

@@ -155,11 +155,14 @@ export interface CardLine {
   readonly pair?: {
     readonly text: string;
     readonly marker?: string;
+    readonly kind?: CardKind;
     readonly exchange?: true;
     /** With `exchange`, the amount it went in, when the headline does not show its commodity. */
     readonly figure?: Figure;
     readonly onOpen?: () => void;
   };
+  /** A chip after the account, such as the group ledger on a shared account. */
+  readonly kind?: CardKind;
   /** Where the money went, under where it came from: indented after `→`. */
   readonly to?: true;
   /** A posting's cost and price as written: "@@ 67,340 NTD". */
@@ -276,6 +279,19 @@ export interface Card {
   readonly onOpen: () => void;
 }
 
+/**
+ * A record's kind as a chip, in the color of its kind; `inline`, after an account, spaced as an
+ * obligation's state (`linkMark`).
+ */
+export function kindChip(parent: HTMLElement, kind: CardKind, inline = false): HTMLElement {
+  if (inline) parent = createSpan(parent, { cls: "hueke-obligation-mark" });
+  return createSpan(parent, {
+    cls: `hueke-chip hueke-kind ${kind.cls}`,
+    text: kind.text,
+    ...(kind.title !== undefined && { attr: { title: kind.title } }),
+  });
+}
+
 /** Draws a card on the timeline `el`; returns its item, such as to scroll to it. */
 export function card(el: HTMLElement, c: Card): HTMLElement {
   const item = createDiv(el, { cls: `hueke-timeline-item ${c.cls ?? ""}` });
@@ -283,12 +299,7 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
   activatable(box, c.onOpen, "button");
   const meta = createDiv(box, { cls: "hueke-card-meta" });
   const when = createDiv(meta, { cls: "hueke-card-when" });
-  if (c.kind)
-    createSpan(when, {
-      cls: `hueke-chip hueke-kind ${c.kind.cls}`,
-      text: c.kind.text,
-      ...(c.kind.title !== undefined && { attr: { title: c.kind.title } }),
-    });
+  if (c.kind) kindChip(when, c.kind);
   else if (c.status) statusIcon(when, c.status);
   if (c.zone !== undefined) zoneChip(when, c.zone);
   if (c.time !== undefined) createSpan(when, { cls: "hueke-card-time", text: c.time });
@@ -346,29 +357,32 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
         marker: string | undefined,
         onOpen: (() => void) | undefined,
         el = label,
+        kind?: CardKind,
       ): void => {
         const part = createSpan(el, { cls: "hueke-card-account-part", attr: { title: text } });
         if (marker !== undefined)
           createSpan(part, { cls: `hueke-tree-marker hueke-type-${marker}` });
         accountName(part, text, onOpen);
+        // After the account, as an obligation's state.
+        if (kind) kindChip(part, kind, true);
       };
       if (line.pair.exchange) {
         // Two halves, each kept on one line: where it came from with the amount, then `→` and
         // where it went; on a narrow card the second half goes under the first, after `↓`.
         label.classList.add("is-exchange");
         const from = createSpan(label, { cls: "hueke-card-half" });
-        name(line.text, line.marker, line.onOpen, from);
+        name(line.text, line.marker, line.onOpen, from, line.kind);
         if (line.figure) figure(from, line.figure, lineFigure);
         const to = createSpan(label, { cls: "hueke-card-half" });
         const arrow = createSpan(to, { cls: "hueke-card-arrow" });
         createSpan(arrow, { cls: "hueke-arrow-across", text: "→" });
         createSpan(arrow, { cls: "hueke-arrow-down", text: "↓" });
-        name(line.pair.text, line.pair.marker, line.pair.onOpen, to);
+        name(line.pair.text, line.pair.marker, line.pair.onOpen, to, line.pair.kind);
         if (line.pair.figure) figure(to, line.pair.figure, lineFigure);
       } else {
-        name(line.text, line.marker, line.onOpen);
+        name(line.text, line.marker, line.onOpen, label, line.kind);
         createSpan(label, { cls: "hueke-card-arrow", text: "→" });
-        name(line.pair.text, line.pair.marker, line.pair.onOpen);
+        name(line.pair.text, line.pair.marker, line.pair.onOpen, label, line.pair.kind);
       }
     } else {
       label.setAttribute("title", line.text);
@@ -379,6 +393,7 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
       if (line.marker !== undefined)
         createSpan(label, { cls: `hueke-tree-marker hueke-type-${line.marker}` });
       accountName(label, line.text, line.onOpen);
+      if (line.kind) kindChip(label, line.kind, true);
     }
     if (line.link) {
       linkMark(label, line.link, true);
@@ -435,11 +450,26 @@ function linkChip(el: HTMLElement, a: CardEntity, kind: string): void {
 
 /**
  * A posting's cost and price as a card's or line's `price`, when it has them; with amounts
- * hidden, only whether each is a unit or total figure.
+ * hidden, only whether each is a unit or total figure. They are as written; a posting `converted`
+ * from a group ledger has nothing written in this ledger, so its cost and price are Core's, which
+ * are totals: `{{…}}` and `@@ …`.
  */
-export function withPrice(p: Posting, show: Presenter): { readonly price?: string } {
-  const price = priceText(p, show.hidden);
+export function withPrice(
+  p: Posting,
+  show: Presenter,
+  converted = false,
+): { readonly price?: string } {
+  const price = priceText(p, show.hidden) ?? (converted ? totalsText(p, show) : undefined);
   return price === undefined ? {} : { price };
+}
+
+/** A posting's cost and price as Core gives them, totals, as a card writes them. */
+function totalsText(p: Posting, show: Presenter): string | undefined {
+  const parts = [
+    ...(p.cost ? [`{{${show.amount(p.cost)}}}`] : []),
+    ...(p.price ? [`@@ ${show.amount(p.price)}`] : []),
+  ];
+  return parts.length > 0 ? parts.join(" ") : undefined;
 }
 
 /** A figure's color: its tone's, else red when negative. */

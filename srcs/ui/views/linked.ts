@@ -13,8 +13,8 @@ import { isRefundKey, refundProgress, type RefundState } from "../../ledger/refu
 import { shownAccount } from "../../ledger/navigation";
 import { createDiv, createEl, createSpan } from "../dom";
 import { amountText, entityChip, factList, timeFact } from "./controls";
-import { accountLink, entityLink } from "../host";
-import { feedCounts, feedTimeline } from "./feed";
+import { accountLink } from "../host";
+import { entityChips, feedCounts, feedTimeline } from "./feed";
 import type { PageContext, PopupContent } from "./page";
 
 export class LinkedRecords implements PopupContent {
@@ -94,13 +94,9 @@ function obligationSection(c: PageContext, el: HTMLElement, obligation: string):
       });
     if (r.entities.length > 0)
       fact(t("transaction.entities"), undefined, (dd) => {
-        for (const entity of r.entities)
-          entityChip(dd, {
-            text: `@${entity}`,
-            onOpen: () => {
-              c.open(entityLink(entity));
-            },
-          });
+        // With their display names, as a card's entity chips.
+        const refs = r.entities.map((entity) => ({ role: "person", entity }));
+        for (const chip of entityChips(c, refs)) entityChip(dd, chip);
       });
   }
 }

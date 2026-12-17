@@ -87,6 +87,8 @@ export function tokens(line: string): Token[] {
   };
   let i = 0;
   let first = true; // the next word is the first of the line
+  let lead = ""; // the line's first word
+  let named = false; // the next word is the group ledger's name, after `source <path> as`
   while (i < line.length) {
     const c = line.charAt(i);
     if (c === " " || c === "\t") {
@@ -109,7 +111,13 @@ export function tokens(line: string): Token[] {
     const word = /^[^\s;"]+/.exec(rest)?.[0] ?? c;
     const end = i + word.length;
     const time = first ? TIME.exec(rest) : null;
-    if (time) {
+    if (first) lead = word;
+    if (named) {
+      // `as ^<name>` gives the group ledger's transactions a primary tag.
+      push(i, end, c === "^" ? "tag" : "anchor");
+      named = false;
+      i = end;
+    } else if (time) {
       push(i, i + time[0].length, "time");
       i += time[0].length;
     } else if (c === "[" && /^\[[^\]]*\]/.test(rest)) {
@@ -136,6 +144,10 @@ export function tokens(line: string): Token[] {
       i = end;
     } else if (word === "pad") {
       push(i, end, "keyword");
+      i = end;
+    } else if (word === "as" && lead === "source") {
+      push(i, end, "keyword");
+      named = true;
       i = end;
     } else if (NUMBER.test(rest)) {
       const n = NUMBER.exec(rest)?.[0] ?? word;

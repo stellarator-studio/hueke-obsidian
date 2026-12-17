@@ -5,16 +5,17 @@
 import {
   compareText,
   obligations,
+  timeOnAxis,
   type Amount,
   type Hueke,
   type Id,
   type ObligationProgress,
   type Posting,
 } from "@hueke/hueke";
-import { sumByCommodity } from "./amounts";
+import { sumAmounts } from "./amounts";
 import { perLedger, postingIndex } from "./memo";
-import { postingRows, type PostingRow } from "./rows";
-import { dateOf, withoutZones } from "./timeline";
+import { compareTimes, postingRows, type PostingRow } from "./rows";
+import type { Time } from "./timeline";
 
 interface ObligationConditions {
   /** Empty for every obligation account. */
@@ -89,25 +90,33 @@ export function obligationsByEntity(
       const postings = [...set]
         .sort((a, b) => (position.get(a) ?? 0) - (position.get(b) ?? 0))
         .flatMap((id) => index.get(id) ?? []);
+      // In Core's order of their times, zones and periods included; newest first.
       const rows = postingRows(ledger, postings, "effective")
-        // A zone written after a date would sort it after the day's times.
-        .sort((a, b) => compareText(withoutZones(a.date), withoutZones(b.date)))
+        .sort((a, b) => compareTimes(rowTime(a), rowTime(b)))
         .reverse();
       return {
         entity,
         postings,
         rows,
-        total: [...sumByCommodity(postings.map((p) => p.amount))].map(([commodity, value]) => ({
-          value,
-          commodity,
-        })),
+        total: sumAmounts(postings.map((p) => p.amount)),
       };
     })
-    .sort((a, b) => compareText(latest(b), latest(a)));
+    .sort((a, b) => compareLatest(b, a));
 }
 
-/** The date of a group's most recent posting; the sort above keeps groups of one date in order. */
-const latest = (g: EntityObligations): string => dateOf(g.rows[0]?.date ?? "");
+/** A row's time on the effective axis, by which the rows are ordered. */
+const rowTime = (r: PostingRow): Time => timeOnAxis(r.transaction, r.posting, "effective");
+
+/**
+ * Two groups by their most recent postings' days; the sort above keeps groups of one day in
+ * order. A group without postings comes last.
+ */
+function compareLatest(a: EntityObligations, b: EntityObligations): number {
+  const [x] = a.rows;
+  const [y] = b.rows;
+  if (!x || !y) return x ? 1 : y ? -1 : 0;
+  return compareText(rowTime(x).localEnd, rowTime(y).localEnd);
+}
 
 /**
  * Whether each obligation is settled, over all its postings, by its account: settled when it is

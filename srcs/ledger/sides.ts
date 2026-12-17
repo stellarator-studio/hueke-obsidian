@@ -12,7 +12,7 @@ import {
   type Hueke,
   type Posting,
 } from "@hueke/hueke";
-import { sumByCommodity } from "./amounts";
+import { sumAmounts } from "./amounts";
 import { shownAccount } from "./navigation";
 import { accountType } from "./tree";
 
@@ -76,9 +76,7 @@ export interface Headline {
 
 /** Postings' amounts added up by commodity, in the order first seen, zeros left out. */
 function added(postings: readonly Posting[]): Amount[] {
-  return [...sumByCommodity(postings.map((p) => p.amount))]
-    .map(([commodity, value]) => ({ value, commodity }))
-    .filter((a) => compareValues(a.value, "0") !== 0);
+  return sumAmounts(postings.map((p) => p.amount)).filter((a) => compareValues(a.value, "0") !== 0);
 }
 
 /**

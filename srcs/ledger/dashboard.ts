@@ -24,7 +24,7 @@ import { perLedger, perLedgerKey, transactionIndex } from "./memo";
 import { isBelow, obligationAccounts } from "./navigation";
 import { filtered, type Filters } from "./filters";
 import { byFrequency, mostFrequent } from "./order";
-import { tagTarget } from "./tags";
+import { keyOfPrimary, tagTarget } from "./tags";
 import { accountType, buildTree, firstRows, withoutObligations } from "./tree";
 
 /**
@@ -442,7 +442,7 @@ const tagName = perLedger((ledger: Hueke): ReadonlyMap<string, string> => {
   for (const tx of ledger.transactions) {
     const tag = tx.primaryTag;
     if (tag === undefined || names.has(tag)) continue;
-    const target = tagTarget(ledger, `tag:${tag}`);
+    const target = tagTarget(ledger, keyOfPrimary(tag));
     const description = target === undefined ? undefined : byId.get(target)?.description;
     if (description !== undefined && description !== "") names.set(tag, description);
   }

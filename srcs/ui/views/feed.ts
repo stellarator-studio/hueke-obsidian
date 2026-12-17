@@ -23,12 +23,13 @@ import {
   anchorsByTransaction,
   isLinked,
   linkedSubject,
+  withoutPair,
   type LinkedSubject,
 } from "../../ledger/linked";
 import { obligationSettled } from "../../ledger/obligations";
+import { groupOf, shownTransaction, withPayment } from "../../ledger/groups";
 import { daysCovered, definedAnchor, isEvent, membersOf } from "../../ledger/events";
-import { tagText } from "../../ledger/tags";
-import { spansDays } from "../../ledger/calendar";
+import { keyOfPrimary, tagText } from "../../ledger/tags";
 import { hasPrimaryTag, NO_FILTERS, type Filters } from "../../ledger/filters";
 import type { PostingRow } from "../../ledger/rows";
 import { statusOf } from "../../ledger/status";
@@ -46,6 +47,7 @@ import {
   timeZones,
   zonesOf,
   type FeedItem,
+  type Time,
 } from "../../ledger/timeline";
 import { obligationOf, shownAccount } from "../../ledger/navigation";
 import { arrow, headline, keepsAmount, postingOrder, type Headline } from "../../ledger/sides";
@@ -59,6 +61,7 @@ import {
   timeline,
   withPrice,
   type CardEntity,
+  type CardKind,
   type CardLine,
   type LinkMark,
   type LazyDays,
@@ -72,30 +75,37 @@ const MAX_LINES = 4;
  * account with the dot of its type, as in the account trees, and its cost and price as written
  * beside it (left out in an arrow where the line has no amount); under it, its breakdown's names
  * and the entities the posting itself names. The postings go where the money came from first
- * (`postingOrder`), drawn as an arrow (`arrowLines`), and beyond `MAX_LINES` the rest are
- * counted.
- * An obligation is shown as its obligation account. A posting's state is
- * shown only where it differs from the transaction's. Its primary tag is a chip. A posting on an obligation has
- * the obligation's mark after its account; a transaction with none, linked by tags of other
- * scopes, has the mark "Linked records" on its top line. Marks within `current`, whose linked
- * records are shown, do not open them again. An event, with no postings, is an event card.
+ * (`postingOrder`), drawn as an arrow (`arrowLines`), and beyond `MAX_LINES` the rest are counted.
+ * An obligation is shown as its obligation account. A posting's state is shown only where it
+ * differs from the transaction's. Its primary tag is a chip. A posting on an obligation has the
+ * obligation's mark after its account; a transaction with none, linked by tags of other scopes, has
+ * the mark "Linked records" on its top line. Marks within `current`, whose linked records are
+ * shown, do not open them again. An event, with no postings, is an event card. On a transaction
+ * converted from a group ledger, its shared account has the chip "Shared"; an actual payment and
+ * the transaction it pays are one card. Its time is `at`, the time a timeline dates it by on its
+ * axis, else its effective time.
  */
 export function transactionCard(
   c: PageContext,
   line: HTMLElement,
-  tx: Transaction,
+  written: Transaction,
   current?: LinkedSubject,
+  at?: Time,
 ): void {
+  // An actual payment and its converted transaction are one card, with the postings of both.
+  const tx = withPayment(c.ledger, shownTransaction(c.ledger, written));
   if (isEvent(tx)) {
-    eventCard(c, line, tx, { ...(current && { current }) });
+    eventCard(c, line, tx, { ...(current && { current }), ...(at && { at }) });
     return;
   }
   const { ledger } = c;
-  // Over several days, its days, as a day's list of all-day transactions cannot tell them.
-  const time = spansDays(tx) ? spanText(tx) : timeOf(tx.effective.literal);
-  const zone = cardZone(ledger, tx);
+  // The time the timeline dates it by, on its axis; its effective time elsewhere. Over several
+  // days, its days, as a day's list of all-day transactions cannot tell them.
+  const shownAt = at ?? tx.effective;
+  const time = spanText(shownAt);
+  const zone = timeZones(ledger, shownAt)[0];
   const status = statusOf(tx);
-  const whole = linkedSubject(ledger, tx);
+  const whole = withoutPair(ledger, tx, linkedSubject(ledger, tx));
   const top = headline(ledger, tx.postings);
   const [first] = top.amounts;
   card(line, {
@@ -106,7 +116,7 @@ export function transactionCard(
     ...(whole.obligations.length === 0 && subjectMark(c, whole, current)),
     title: transactionTitle(ledger, tx),
     cls: occurrenceClass(tx),
-    note: transactionNotes(tx).join(" · "),
+    note: transactionNotes(ledger, tx).join(" · "),
     entities: entityChips(c, tx.refs),
     ...(first && {
       figure: {
@@ -172,8 +182,10 @@ function postingLines(
   const { ledger, show } = c;
   const status = statusOf(tx);
   const postings = postingOrder(ledger, tx.postings);
+  const group = groupOf(ledger, tx);
   const lines = postings.map((p): CardLine => ({
     text: shownAccount(ledger, p.account),
+    ...(group?.account === p.account && { kind: groupChip(group.name) }),
     chips: p.breakdown.map((x) => x.name),
     // The transaction's own entities are on the card already.
     entities: entityChips(c, p.refs),
@@ -192,7 +204,7 @@ function postingLines(
     ),
     ...(obligationOf(ledger, p.account) !== undefined &&
       subjectMark(c, linkedSubject(ledger, tx, [p]), current)),
-    ...withPrice(p, show),
+    ...withPrice(p, show, group !== undefined),
     ...(statusOf(tx, p) !== status && { status: statusOf(tx, p) }),
     figure: {
       text: show.amount(p.amount, p.account),
@@ -206,24 +218,27 @@ function postingLines(
   return { lines: cut, ...(more > 0 && { more }) };
 }
 
+/** The chip on the shared account of a transaction converted from a group ledger: "Shared". */
+export const groupChip = (name: string): CardKind => ({
+  text: t("accountInfo.type.shared"),
+  cls: "hueke-kind-group",
+  title: t("group.kind", { name }),
+});
+
 /** A line's `onOpen`, when there is one. */
 function openOption(open: (() => void) | undefined): { onOpen?: () => void } {
   return open ? { onOpen: open } : {};
 }
 
 /**
- * The days a transaction covers, as its card's top line: `first – last · N days`; on one day, its
- * time of day, if any.
+ * The days a time covers, as a card's top line: `first – last · N days`; on one day, its time of
+ * day, if any.
  */
-function spanText(tx: Transaction): string | undefined {
-  const { localDate: first, localEnd: last } = tx.effective;
-  if (first === last) return timeOf(tx.effective.literal);
+function spanText(time: Time): string | undefined {
+  const { localDate: first, localEnd: last } = time;
+  if (first === last) return timeOf(time.literal);
   return `${t("timeline.span", { first, last })} · ${t("event.days", { count: daysCovered(first, last) })}`;
 }
-
-/** A transaction's zone on its card, when it is not the ledger's. */
-const cardZone = (ledger: Hueke, tx: Transaction): string | undefined =>
-  timeZones(ledger, tx.effective)[0];
 
 /**
  * An event, a transaction with no postings, as a card: the event chip in place of the state, its
@@ -240,18 +255,22 @@ export function eventCard(
   o: {
     readonly details?: true;
     readonly current?: LinkedSubject;
+    /** The time the timeline dates it by; its effective time by default. */
+    readonly at?: Time;
   } = {},
 ): void {
   const { ledger, show } = c;
   const anchor = definedAnchor(tx);
-  const key = anchor === undefined ? undefined : `tag:${anchor}`;
+  // An event's anchor groups as a primary tag of its name: `tag:trip`, or `shared:trip`.
+  const key = anchor === undefined ? undefined : keyOfPrimary(anchor);
   const members = key === undefined ? undefined : membersOf(ledger, key);
   // The primary tag is what a project's totals go by; without such members, the tagged ones.
   const kind = members && members.primary.count > 0 ? members.primary : members?.tagged;
   const spent = kind?.totals.find((x) => x.type === "expense");
   const [first] = spent?.amounts ?? [];
-  const when = spanText(tx);
-  const zone = cardZone(ledger, tx);
+  const shownAt = o.at ?? tx.effective;
+  const when = spanText(shownAt);
+  const zone = timeZones(ledger, shownAt)[0];
   const whole = linkedSubject(ledger, tx);
   card(line, {
     kind: { text: t("event.kind"), cls: "hueke-kind-event" },
@@ -261,7 +280,7 @@ export function eventCard(
     ...subjectMark(c, whole, o.current),
     title: transactionTitle(ledger, tx),
     cls: `hueke-event ${occurrenceClass(tx)}`,
-    note: transactionNotes(tx).join(" · "),
+    note: transactionNotes(ledger, tx).join(" · "),
     entities: entityChips(c, tx.refs),
     chips: tx.tags.map(tagText),
     ...(spent &&
@@ -317,9 +336,12 @@ function arrowLines(
     plain(one) &&
     plain(other)
   ) {
-    const bare = (l: CardLine): { text: string; marker?: string; onOpen?: () => void } => ({
+    const bare = (
+      l: CardLine,
+    ): { text: string; marker?: string; kind?: CardKind; onOpen?: () => void } => ({
       text: l.text,
       ...(l.marker !== undefined && { marker: l.marker }),
+      ...(l.kind !== undefined && { kind: l.kind }),
       ...(l.onOpen !== undefined && { onOpen: l.onOpen }),
     });
     const entities = [...(one.entities ?? []), ...(other.entities ?? [])];
@@ -602,11 +624,15 @@ export function postingCard(
     ...(time !== undefined && { time }),
     ...(zone !== undefined && { zone }),
     ...(hasPrimaryTag(r.transaction, o.marked ?? []) && primaryChip(r.transaction)),
-    ...subjectMark(c, linkedSubject(c.ledger, r.transaction, [r.posting]), o.current),
+    ...subjectMark(
+      c,
+      withoutPair(c.ledger, r.transaction, linkedSubject(c.ledger, r.transaction, [r.posting])),
+      o.current,
+    ),
     title: transactionTitle(c.ledger, r.transaction),
     fields: metaFields(r.transaction, r.posting, o.metaKeys ?? []),
-    note: postingCardNotes(r.transaction, r.posting).join(" · "),
-    ...withPrice(r.posting, c.show),
+    note: postingCardNotes(c.ledger, r.transaction, r.posting).join(" · "),
+    ...withPrice(r.posting, c.show, groupOf(c.ledger, r.transaction) !== undefined),
     entities: entityChips(c, postingReferences(r.transaction, r.posting)),
     accounts: o.account ? [o.account] : [],
     // On an obligation, the account chip opens the linked records, as the mark does.
@@ -646,10 +672,10 @@ export interface Period {
 
 /**
  * Transactions and postings on one timeline, newest days first, or oldest first with `asc`; within
- * a day in their order. A transaction's card shows its primary tag; a posting's only when it is
- * one of the tags `marked`. On the linked records `current`, its marks do not open them again; `running` gives
- * the balance after a posting shown alone, such as on an obligation. With `period`, the markers of
- * days before or after it say so.
+ * a day in their order. A transaction's card shows its primary tag; a posting's only when it is one
+ * of the tags `marked`. On the linked records `current`, its marks do not open them again;
+ * `running` gives the balance after a posting shown alone, such as on an obligation. With `period`,
+ * the markers of days before or after it say so.
  */
 export function feedTimeline(
   c: PageContext,
@@ -684,7 +710,7 @@ export function feedTimeline(
         c.open(calendarLink(d));
       });
       for (const x of day.items)
-        if (x.kind === "transaction") transactionCard(c, line, x.transaction, current);
+        if (x.kind === "transaction") transactionCard(c, line, x.transaction, current, x.time);
         else {
           const running = o.running?.get(x.row.posting);
           const open = accountOpener(

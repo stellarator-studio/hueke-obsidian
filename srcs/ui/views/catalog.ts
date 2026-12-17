@@ -22,6 +22,7 @@ import {
 } from "../../ledger/catalog";
 import { fileTree, type FileNode } from "../../ledger/files";
 import { placeText } from "../../ledger/place";
+import { primaryOfKey, tagList } from "../../ledger/tags";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { icon } from "../icons";
 import { twisty } from "./tree";
@@ -203,7 +204,9 @@ export class CatalogView extends LedgerPanel {
           key: `file-missing:${placeText(n.place)}`,
           label,
           title: n.path,
-          note: t("catalog.file.missing"),
+          note: n.group
+            ? `${t("catalog.file.group")} · ${t("catalog.file.missing")}`
+            : t("catalog.file.missing"),
           onOpen: () => {
             this.host.reveal(n.place);
           },
@@ -213,6 +216,12 @@ export class CatalogView extends LedgerPanel {
         label,
         title: n.path,
         ...(n.path === ledger.root && { note: t("catalog.file.root") }),
+        ...(n.group && {
+          note:
+            n.path === ledger.root
+              ? `${t("catalog.file.root")} · ${t("catalog.file.group")}`
+              : t("catalog.file.group"),
+        }),
         aside: `(${String(n.transactions)})`,
         onOpen: () => {
           this.host.reveal({ source: n.path });
@@ -233,24 +242,22 @@ export class CatalogView extends LedgerPanel {
             this.host.openPage(root, entityLink(e.id));
           },
         })),
-      // Only plain tags, those of the scope `tag`: other scopes, such as refunds, are not groups
-      // to browse here. A primary tag is the plain tag of its name, marked; it opens the same.
-      tags: () => {
-        const primary = new Set(c.primaryTags);
-        const anchors = new Set([
-          ...c.tags.filter((s) => s.scope === "tag").flatMap((s) => s.anchors),
-          ...primary,
-        ]);
-        return [...anchors].sort(compareText).map((a) => ({
-          key: `tag:tag:${a}`,
-          label: `#${a}`,
-          title: primary.has(a) ? `#tag:${a} ^${a}` : `#tag:${a}`,
-          ...(primary.has(a) && { note: t("tag.primary") }),
-          onOpen: () => {
-            this.host.openPage(root, tagLink(`tag:${a}`));
-          },
-        }));
-      },
+      // Only the tags that group records: plain tags, of the scope `tag`, and a group ledger's
+      // `shared:<name>`; other scopes, such as refunds, are not groups to browse here. A primary
+      // tag is the tag of its key, marked; it opens the same.
+      tags: () =>
+        tagList(ledger)
+          .filter((x) => primaryOfKey(x.key) !== undefined)
+          .sort((a, b) => compareText(a.text, b.text))
+          .map((x) => ({
+            key: `tag:${x.key}`,
+            label: x.text,
+            title: x.primary ? `#${x.key} ^${primaryOfKey(x.key) ?? ""}` : `#${x.key}`,
+            ...(x.primary && { note: t("tag.primary") }),
+            onOpen: () => {
+              this.host.openPage(root, tagLink(x.key));
+            },
+          })),
       // Metadata keys are only listed, with how often each is written; nothing opens them yet.
       metadata: () =>
         c.metadata.map((m) => ({

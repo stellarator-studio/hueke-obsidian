@@ -14,6 +14,7 @@
 
 import type { Diagnostic, Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
+import { monthOf } from "../../ledger/calendar";
 import type { Presenter } from "../../ledger/display";
 import { activatable, clear, createDiv, createSpan, errorBox } from "../dom";
 import type { Host, MenuItem, PageLink, PageTabName, PopupLink, TitlePart } from "../host";
@@ -703,7 +704,7 @@ function linkState(link: PageLink): Record<string, unknown> {
     };
   else if ("mode" in link) state.account = { mode: link.mode };
   else if ("filters" in link) state.query = { filters: link.filters, shown: 0 };
-  else if ("day" in link) state.calendar = { month: link.day.slice(0, 7), day: link.day };
+  else if ("day" in link) state.calendar = { month: monthOf(link.day), day: link.day };
   return state;
 }
 

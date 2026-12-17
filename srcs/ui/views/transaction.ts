@@ -29,12 +29,13 @@ import { placeOf, placeText, type Place } from "../../ledger/place";
 import { postingOrder } from "../../ledger/sides";
 import { statusOf } from "../../ledger/status";
 import { isPadTransaction } from "../../ledger/assertions";
+import { groupOf, pairedPayment, shownTransaction, withPayment } from "../../ledger/groups";
 import { obligationOf, shownAccount } from "../../ledger/navigation";
 import { linkedSubject } from "../../ledger/linked";
-import { accountOpener, subjectMark } from "./feed";
-import { definedAnchor, isEvent, membersOf } from "../../ledger/events";
-import { linkMark } from "./timeline";
-import { anchorOfKey, tagKey, tagText } from "../../ledger/tags";
+import { accountOpener, groupChip, subjectMark } from "./feed";
+import { definedAnchor, isEvent, isWrittenId, membersOf } from "../../ledger/events";
+import { kindChip, linkMark, type CardKind } from "./timeline";
+import { anchorOfKey, keyOfPrimary, primaryOfKey, tagKey, tagText } from "../../ledger/tags";
 import type { PageContext, PopupContent } from "./page";
 import { statusIcon } from "./status";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
@@ -53,23 +54,29 @@ export class TransactionDetails implements PopupContent {
    * them; else "Transaction" alone.
    */
   heading(c: PageContext, el: HTMLElement): void {
-    const tx = transactionIndex(c.ledger).get(this.id);
+    const written = transactionIndex(c.ledger).get(this.id);
+    const tx = written && shownTransaction(c.ledger, written);
     if (!tx || !hasHeading(tx)) return;
     el.textContent = "";
     createSpan(el, { cls: "hueke-dialog-context", text: `${this.title()} |` });
-    const kind = kindChip(tx);
-    if (kind) createSpan(el, { cls: `hueke-chip hueke-kind ${kind.cls}`, text: kind.text });
+    const kind = transactionKind(tx);
+    if (kind) kindChip(el, kind);
     if (tx.description !== undefined && tx.description !== "")
       createSpan(el, { cls: "hueke-dialog-subject", text: tx.description });
   }
 
   render(c: PageContext, el: HTMLElement): void {
-    const tx = transactionIndex(c.ledger).get(this.id);
-    if (!tx) {
+    const written = transactionIndex(c.ledger).get(this.id);
+    if (!written) {
       // Such as after the ledger changed while the dialog was open.
       createDiv(el, { cls: "hueke-empty", text: t("transaction.none") });
       return;
     }
+    // An actual payment and its converted transaction are one: the converted one's fields and
+    // time, which Core moves to the payment's, the postings of both, and the payment's source.
+    const shown = shownTransaction(c.ledger, written);
+    const payment = pairedPayment(c.ledger, shown);
+    const tx = withPayment(c.ledger, shown);
     // A description and a kind are in the dialog's title; without either, the title says
     // "Transaction" alone.
     const head = createDiv(el, { cls: "hueke-detail-head" });
@@ -80,7 +87,7 @@ export class TransactionDetails implements PopupContent {
     if (top) linkMark(head, top);
     if (head.childElementCount === 0) head.remove();
     // The comments read as the transaction's explanation, under its title.
-    notes(el, transactionNotes(tx));
+    notes(el, transactionNotes(c.ledger, tx));
     const place = placeOf(c.ledger, tx.source, tx.span);
 
     const facts = createEl(el, "dl", { cls: "hueke-facts" });
@@ -96,8 +103,9 @@ export class TransactionDetails implements PopupContent {
       statusIcon(dd, statusOf(tx));
       dd.append(t(`status.${statusOf(tx)}`));
     });
-    // Generated IDs (`~3`) change when records are added before them; only anchors are shown.
-    if (!tx.id.startsWith("~")) fact(t("transaction.id"), `%${tx.id}`);
+    // Generated IDs (`~3`, `shared:tokyo-2025:~3`) change when records are added before them; only
+    // anchors written on the record are shown.
+    if (isWrittenId(tx.id)) fact(t("transaction.id"), `%${tx.id}`);
     // The primary tag first among the tags, in its own style; it opens the tag as they do.
     const { primaryTag } = tx;
     if (primaryTag !== undefined || tx.tags.length > 0)
@@ -109,7 +117,7 @@ export class TransactionDetails implements PopupContent {
             attr: { title: t("transaction.primaryTag") },
           });
           chip.addEventListener("click", () => {
-            c.open(tagLink(`tag:${primaryTag}`));
+            c.open(tagLink(keyOfPrimary(primaryTag)));
           });
         }
         tagChips(c, dd, tx.tags);
@@ -124,6 +132,13 @@ export class TransactionDetails implements PopupContent {
       fact(t("transaction.source"), undefined, (dd) => {
         sourceLink(c, dd, place);
       });
+    if (payment) {
+      const paid = placeOf(c.ledger, payment.source, payment.span);
+      fact(t("transaction.payment"), undefined, (dd) => {
+        timeFact(dd, payment.effective, c.ledger);
+        if (paid) sourceLink(c, dd, paid);
+      });
+    }
 
     createEl(el, "h4", { text: t("transaction.postings") });
     if (isEvent(tx)) {
@@ -149,8 +164,11 @@ export function sourceLink(c: PageContext, el: HTMLElement, place: Place): void 
   });
 }
 
-/** The chip of a transaction's kind: an event, or what a Balance's pad generated; none else. */
-function kindChip(tx: Transaction): { readonly text: string; readonly cls: string } | undefined {
+/**
+ * The chip of a transaction's kind in its title: an event or what a Balance's pad generated; none
+ * else. A transaction converted from a group ledger has its chip on its shared account.
+ */
+function transactionKind(tx: Transaction): CardKind | undefined {
   if (isEvent(tx)) return { text: t("event.kind"), cls: "hueke-kind-event" };
   if (isPadTransaction(tx)) return { text: "balance", cls: "hueke-kind-balance" };
   return undefined;
@@ -158,7 +176,9 @@ function kindChip(tx: Transaction): { readonly text: string; readonly cls: strin
 
 /** Whether the dialog's title says what the transaction is: it has a description or a kind. */
 function hasHeading(tx: Transaction): boolean {
-  return (tx.description !== undefined && tx.description !== "") || kindChip(tx) !== undefined;
+  return (
+    (tx.description !== undefined && tx.description !== "") || transactionKind(tx) !== undefined
+  );
 }
 
 /** Comments or messages, each a line under a title. */
@@ -174,7 +194,7 @@ function eventMembers(c: PageContext, el: HTMLElement, tx: Transaction): void {
   createDiv(el, { cls: "hueke-empty", text: t("event.noPostings") });
   const anchor = definedAnchor(tx);
   if (anchor === undefined) return;
-  const key = `tag:${anchor}`;
+  const key = keyOfPrimary(anchor);
   const { count } = membersOf(c.ledger, key);
   if (count === 0) return;
   const link = createDiv(el, {
@@ -196,6 +216,9 @@ function posting(c: PageContext, el: HTMLElement, tx: Transaction, p: Posting): 
   // Up to the obligation account: an obligation's own name is never shown.
   const shown = shownAccount(c.ledger, p.account);
   account.append(shown);
+  // On the shared account of a converted transaction, after it, the group ledger it came from.
+  const group = groupOf(c.ledger, tx);
+  if (group?.account === p.account) kindChip(account, groupChip(group.name), true);
   // On an obligation, the account and its state are one link to its linked records.
   account.addEventListener(
     "click",
@@ -215,7 +238,7 @@ function posting(c: PageContext, el: HTMLElement, tx: Transaction, p: Posting): 
       linkMark(account, { ...(link.settled !== undefined && { settled: link.settled }) }, true);
   }
   amountText(head, show, p.amount, p.account, { tag: "div", cls: "hueke-amount" });
-  notes(box, postingNotes(p));
+  notes(box, postingNotes(c.ledger, p));
 
   const facts = createEl(box, "dl", { cls: "hueke-facts hueke-posting-facts" });
   const fact = factList(facts);
@@ -225,7 +248,7 @@ function posting(c: PageContext, el: HTMLElement, tx: Transaction, p: Posting): 
     fact(t("transaction.effective"), undefined, (dd) => {
       timeFact(dd, p.effective, c.ledger);
     });
-  if (!p.id.startsWith("~")) fact(t("transaction.id"), `%${p.id}`);
+  if (isWrittenId(p.id)) fact(t("transaction.id"), `%${p.id}`);
   const refs = postingReferences(tx, p);
   if (refs.length > 0)
     fact(t("transaction.entities"), undefined, (dd) => {
@@ -313,7 +336,8 @@ function tagChips(c: PageContext, el: HTMLElement, tags: readonly Tag[]): void {
     const chip = createSpan(el, { cls: "hueke-chip hueke-link", text: tagText(x) });
     const key = tagKey(x);
     chip.addEventListener("click", () => {
-      if (x.scope === "tag") c.open(tagLink(key));
+      // A group ledger's `#shared:<name>` groups records as a plain tag does.
+      if (primaryOfKey(key) !== undefined) c.open(tagLink(key));
       else c.popup({ kind: "linked", subject: { obligations: [], anchors: [anchorOfKey(key)] } });
     });
   }

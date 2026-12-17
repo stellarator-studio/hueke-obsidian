@@ -14,9 +14,11 @@ function ledgerOf(files: Readonly<Record<string, string>>): Hueke {
 function outline(nodes: readonly FileNode[], depth = 0): string[] {
   return nodes.flatMap((n) =>
     n.missing
-      ? [`${"  ".repeat(depth)}${n.path} missing at ${n.place.source}:${String(n.place.line)}`]
+      ? [
+          `${"  ".repeat(depth)}${n.path} missing at ${n.place.source}:${String(n.place.line)}${n.group ? " group" : ""}`,
+        ]
       : [
-          `${"  ".repeat(depth)}${n.path} (${String(n.transactions)})`,
+          `${"  ".repeat(depth)}${n.path} (${String(n.transactions)})${n.group ? " group" : ""}`,
           ...outline(n.children, depth + 1),
         ],
   );
@@ -96,5 +98,55 @@ ${LUNCH}`,
 
   it("has nothing when the root was not loaded", () => {
     expect(fileTree(ledgerOf({ "a.hueke": LUNCH }))).toEqual([]);
+  });
+
+  it("lists the group ledgers the root's shared accounts refer to, at their accounts", () => {
+    const shared = (name: string) =>
+      `account Shared:${name}\n    source trips/${name}.hueke as ${name}\n    self @ME\n`;
+    const hueke = ledgerOf({
+      "main.hueke": `account-root Shared shared\n${shared("tokyo")}include a.hueke\n${shared("osaka")}`,
+      "a.hueke": LUNCH,
+      "trips/tokyo.hueke": `module shared\n    share @ME 1\n\n${LUNCH}`,
+    });
+    expect(outline(fileTree(hueke))).toEqual([
+      "main.hueke (0)",
+      "  trips/tokyo.hueke (1) group",
+      "  a.hueke (1)",
+      "  trips/osaka.hueke missing at main.hueke:6 group",
+    ]);
+  });
+
+  it("marks a root that is a group ledger on its own", () => {
+    const hueke = ledgerOf({
+      "main.hueke": `module shared\n    share @ME 1\ninclude a.hueke\ninclude gone.hueke\n\n${LUNCH}`,
+      "a.hueke": LUNCH,
+    });
+    // Core rejects a group ledger's include lines, so none is listed, found or not.
+    expect(outline(fileTree(hueke))).toEqual(["main.hueke (1) group"]);
+  });
+
+  describe("leaves out what Core does not read", () => {
+    const GROUP = `module shared\n    share @ME 1\n\n${LUNCH}`;
+    const SHARED = (name: string, path = "trip.hueke") =>
+      `account Shared:${name}\n    source ${path} as ${name}\n    self @ME\n`;
+    it("an included group ledger", () => {
+      const hueke = ledgerOf({ "main.hueke": "include trip.hueke\n", "trip.hueke": GROUP });
+      expect(outline(fileTree(hueke))).toEqual(["main.hueke (0)"]);
+    });
+    it.each([
+      ["included first", `include trip.hueke\naccount-root Shared shared\n${SHARED("a")}`],
+      ["referred to first", `account-root Shared shared\n${SHARED("a")}include trip.hueke\n`],
+      ["referred to twice", `account-root Shared shared\n${SHARED("a")}${SHARED("b")}`],
+    ])("a module %s and then again", (_, main) => {
+      const hueke = ledgerOf({ "main.hueke": main, "trip.hueke": GROUP });
+      expect(outline(fileTree(hueke))).toEqual(["main.hueke (0)"]);
+    });
+    it("a referred module without its module declaration", () => {
+      const hueke = ledgerOf({
+        "main.hueke": `account-root Shared shared\n${SHARED("a")}`,
+        "trip.hueke": LUNCH,
+      });
+      expect(outline(fileTree(hueke))).toEqual(["main.hueke (0)"]);
+    });
   });
 });

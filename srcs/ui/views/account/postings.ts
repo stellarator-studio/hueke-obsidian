@@ -20,6 +20,7 @@ import { sumByCommodity } from "../../../ledger/amounts";
 import { assertions, balanceIndex, balanceTime, type Assertion } from "../../../ledger/assertions";
 import { percentileRank, rankSize, today } from "../../../ledger/calendar";
 import { filtered, inCommodities, list, type Filters } from "../../../ledger/filters";
+import { pairedPostings } from "../../../ledger/groups";
 import { keyOfTag } from "../../../ledger/tags";
 import { isBelow, shownAccount } from "../../../ledger/navigation";
 import { flatPostings, runningBalances } from "../../../ledger/register";
@@ -68,7 +69,11 @@ export function accountPostings(c: PageContext, el: HTMLElement, v: AccountView)
   const chosen = inCommodities(filters);
   const inCommodity = (p: Posting): boolean => chosen(p.amount.commodity);
   const postingsUnder = (f: Filters): Posting[] =>
-    flatPostings(ledger, filtered(ledger, f, [account]), true, axis).filter(inCommodity);
+    pairedPostings(
+      ledger,
+      flatPostings(ledger, filtered(ledger, f, [account]), true, axis).filter(inCommodity),
+      axis,
+    );
   const postings = postingsUnder(filters);
   const shownAssertions = accountAssertions(c, account, filters, axis);
   // The metadata the account's own `view_meta` names, on every posting card.

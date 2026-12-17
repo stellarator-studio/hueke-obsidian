@@ -442,6 +442,13 @@
   background: color-mix(in srgb, var(--hueke-event) 10%, transparent);
 }
 
+/* On the shared account of a converted transaction, as an obligation's state: its color alone. */
+.hueke-kind-group {
+  /* Words, as an obligation's state, not a keyword as `balance`. */
+  font-family: inherit;
+  color: var(--hueke-group);
+}
+
 .hueke-kind-balance.is-failed {
   color: var(--hueke-error);
   border-color: color-mix(in srgb, var(--hueke-error) 50%, transparent);

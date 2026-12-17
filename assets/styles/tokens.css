@@ -16,6 +16,8 @@ body {
   --hueke-refund: var(--color-purple);
   /* Events, transactions with no postings: the kind chip and the calendar's bars. */
   --hueke-event: var(--color-cyan);
+  /* Transactions converted from a group ledger: the "Shared" chip on the shared account. */
+  --hueke-group: var(--text-muted);
   /* The note on a day before or after an event's days, such as a flight booked early. */
   --hueke-outside-event: var(--color-orange);
 
@@ -25,6 +27,7 @@ body {
   --hueke-equity: var(--color-purple);
   --hueke-income: var(--color-green);
   --hueke-expense: var(--color-red);
+  --hueke-shared: var(--color-yellow);
 
   /* States. */
   --hueke-cleared: var(--color-green);

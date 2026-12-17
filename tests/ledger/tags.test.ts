@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tagList, tagsByUse, tagTarget } from "../../srcs/ledger/tags";
+import { isPrimaryTag, tagList, tagsByUse, tagTarget } from "../../srcs/ledger/tags";
 import { DECLARATIONS, ledger } from "../helpers";
 
 const hueke = ledger(`${DECLARATIONS}
@@ -28,6 +28,13 @@ describe("tags", () => {
       { key: "tag:travel", text: "#travel", primary: false },
     ]);
   });
+
+  it("lists the tags of an event, which has no postings", () => {
+    const event = ledger(`${DECLARATIONS}
+2026-10-10..2026-10-13 %trip "Trip" #holiday
+`);
+    expect(tagList(event)).toEqual([{ key: "tag:holiday", text: "#holiday", primary: false }]);
+  });
 });
 
 describe("primary tags among the tags", () => {
@@ -54,6 +61,12 @@ describe("primary tags among the tags", () => {
       { key: "tag:museum", text: "#museum", primary: true },
       { key: "tag:trip", text: "#trip", primary: true },
     ]);
+  });
+
+  it("tells a primary tag from a tag only ever written as a tag", () => {
+    expect(isPrimaryTag(trip, "tag:trip")).toBe(true);
+    expect(isPrimaryTag(trip, "tag:museum")).toBe(true);
+    expect(isPrimaryTag(trip, "tag:food")).toBe(false);
   });
 
   it("counts a transaction's primary tag once with its tags", () => {

@@ -118,6 +118,10 @@
   background: var(--hueke-expense);
 }
 
+.hueke-type-shared {
+  background: var(--hueke-shared);
+}
+
 /* Only top-level entries with entries under them are bold; flat lists stay plain. */
 .hueke-catalog .hueke-tree-row.hueke-depth-1 {
   font-weight: var(--font-normal);

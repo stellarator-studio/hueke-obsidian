@@ -1,4 +1,4 @@
-// What the query tab shows first for one plain tag, when it is the one tag chosen: the record
+// What the query tab shows first for one plain tag, or a group ledger's `shared:<name>`, when it is the one tag chosen: the record
 // that defines the tag's anchor, such as `%travel` on a transaction, as its transaction's card.
 // When that record is an event, a transaction with no postings, it is the event's summary: its
 // card, and what its members add up to by account type and commodity. For a primary tag, its
@@ -10,7 +10,7 @@ import { flowRoots, primaryTagCommodities, primaryTagShares } from "../../../led
 import { isEvent, membersOf } from "../../../ledger/events";
 import { recordOf } from "../../../ledger/memo";
 import { list, type Filters } from "../../../ledger/filters";
-import { anchorOfKey, tagList, tagTarget } from "../../../ledger/tags";
+import { primaryOfKey, tagList, tagTarget, textOfKey } from "../../../ledger/tags";
 import { createDiv, createEl, createSpan } from "../../dom";
 import { accountLink } from "../../host";
 import { factList, tabStrip } from "../controls";
@@ -20,39 +20,56 @@ import type { PageContext } from "../page";
 import { timeline } from "../timeline";
 
 /**
- * The transaction that defines the tag `key`, whatever the conditions; a posting's, its
- * transaction. Only for plain tags: a scope such as `refund` names its record for another reason.
+ * What the query tab shows first for the tag `key`: the transaction that defines it, whatever the
+ * conditions (a posting's, its transaction), then its members' totals. Only for plain tags and a
+ * group ledger's `shared:<name>`: a scope such as `refund` names its record for another reason.
+ * The totals are shown for an event, and for any tag some transaction has as its primary tag,
+ * whether or not a record defines its anchor.
  * Returns the days of an event, for the timeline to note the days outside them.
  */
 export function tagAnchor(c: PageContext, el: HTMLElement, key: string): Period | undefined {
-  const target = key.startsWith("tag:") ? tagTarget(c.ledger, key) : undefined;
-  if (target === undefined) return undefined;
-  const defining = recordOf(c.ledger, target)?.transaction;
-  if (!defining) return undefined;
+  if (primaryOfKey(key) === undefined) return undefined;
+  const target = tagTarget(c.ledger, key);
+  const defining = target === undefined ? undefined : recordOf(c.ledger, target)?.transaction;
+  const primary = tagList(c.ledger).some((x) => x.key === key && x.primary);
+  if (!defining && !primary) return undefined;
   const top = createDiv(el, { cls: "hueke-section hueke-tag-anchor" });
-  if (!isEvent(defining)) {
+  if (defining && isEvent(defining)) return eventSummary(c, top, defining, key, primary);
+  if (defining) {
     createEl(top, "h4", { text: t("tag.anchor") });
     transactionCard(c, timeline(top), defining);
-    return undefined;
   }
-  return eventSummary(c, top, defining, key);
+  if (primary) memberTotals(c, top, key, true);
+  return undefined;
+}
+
+/** An event's card, which opens its details here, then its members' totals. */
+function eventSummary(
+  c: PageContext,
+  el: HTMLElement,
+  tx: Transaction,
+  key: string,
+  primary: boolean,
+): Period {
+  createEl(el, "h4", { text: t("event.kind") });
+  eventCard(c, timeline(el), tx, { details: true });
+  memberTotals(c, el, key, primary);
+  return { first: tx.effective.localDate, last: tx.effective.localEnd };
 }
 
 /**
- * An event's card, which opens its details here, then its members' totals, the transactions whose
- * primary tag it is apart from what carries the tag otherwise, each under its tag: expense, then
- * income, each in its commodities, and how many records they are. A kind with no members is left
- * out; with none at all, the count alone.
+ * The totals of the members of the tag `key`: the transactions whose primary tag it is apart from
+ * what carries the tag otherwise, each under its tag: expense, then income, each in its
+ * commodities, and how many records they are. With `both`, both kinds are shown, an empty one
+ * with its count of none; otherwise a kind with no members is left out, and with none at all, the
+ * count alone.
  */
-function eventSummary(c: PageContext, el: HTMLElement, tx: Transaction, key: string): Period {
-  createEl(el, "h4", { text: t("event.kind") });
-  eventCard(c, timeline(el), tx, { details: true });
+function memberTotals(c: PageContext, el: HTMLElement, key: string, both: boolean): void {
   const members = membersOf(c.ledger, key);
-  const anchor = anchorOfKey(key);
   const kinds = [
-    { group: members.primary, name: `^${anchor}`, cls: "hueke-primary-tag" },
-    { group: members.tagged, name: `#${anchor}`, cls: "" },
-  ].filter((x) => x.group.count > 0);
+    { group: members.primary, name: `^${primaryOfKey(key) ?? ""}`, cls: "hueke-primary-tag" },
+    { group: members.tagged, name: textOfKey(key), cls: "" },
+  ].filter((x) => both || x.group.count > 0);
   if (kinds.length === 0) {
     factList(createEl(el, "dl", { cls: "hueke-facts hueke-event-totals" }))(
       t("event.memberCount"),
@@ -72,7 +89,6 @@ function eventSummary(c: PageContext, el: HTMLElement, tx: Transaction, key: str
       );
     fact(t("event.memberCount"), t("event.members", { count: group.count }));
   }
-  return { first: tx.effective.localDate, last: tx.effective.localEnd };
 }
 
 /** A side of the flows: income or expense. */
@@ -97,7 +113,8 @@ export function tagDonuts(
 ): void {
   const { ledger } = c;
   if (!tagList(ledger).some((x) => x.key === key && x.primary)) return;
-  const anchor = anchorOfKey(key);
+  const anchor = primaryOfKey(key);
+  if (anchor === undefined) return;
   const chosen = list(f.commodity);
   // Each side with its donuts, a commodity whose categories add up to nothing left out.
   const sides = (["expense", "income"] as const)

@@ -1,13 +1,14 @@
-// The records that tags of scopes other than `tag` link, by anchor: every record that carries a
-// tag with that anchor in such a scope, such as a refund of the transaction `t_taxi`
+// The records that tags of scopes other than `tag` link, by anchor: every record that carries a tag
+// with that anchor in such a scope, such as a refund of the transaction `t_taxi`
 // (`#refund:t_taxi`), with the record the anchor names. Today only refunds link records this way;
-// other scopes on the same anchor will join the same records. `system` is left out: its tags
-// mark what Core generates, such as a pad's transaction (`#system:balance`), and link nothing. One query of Core's for every such tag
-// at once, split by the anchors each record carries, kept per ledger: a query per tag took most of
-// a second on a ledger of thousands of transactions.
+// other scopes on the same anchor will join the same records. `system` is left out: its tags mark
+// what Core generates, such as a pad's transaction (`#system:balance`), and link nothing. One query
+// of Core's for every such tag at once, split by the anchors each record carries, kept per ledger:
+// a query per tag took most of a second on a ledger of thousands of transactions.
 
 import {
   compareText,
+  timeOnAxis,
   type Amount,
   type Hueke,
   type Id,
@@ -15,12 +16,13 @@ import {
   type Transaction,
 } from "@hueke/hueke";
 import { filtered, NO_FILTERS, queryFeed } from "./filters";
+import { pairedConverted, shownTransaction } from "./groups";
 import { perLedger, recordOf } from "./memo";
 import { obligationOf } from "./navigation";
 import { flatPostings, runningBalances } from "./register";
-import { postingRows } from "./rows";
-import { anchorOfKey, tagKey, tagList, tagTarget, type TagEntry } from "./tags";
-import { dateOf, withoutZones, type FeedItem } from "./timeline";
+import { compareTimes, postingRows } from "./rows";
+import { anchorOfKey, primaryOfKey, tagKey, tagList, tagTarget, type TagEntry } from "./tags";
+import type { FeedItem, Time } from "./timeline";
 
 export interface LinkedRecords {
   readonly anchor: string;
@@ -38,7 +40,7 @@ export interface LinkedRecords {
 /** The records linked on each anchor, by anchor. */
 export const linkedRecords = perLedger((ledger: Hueke): ReadonlyMap<string, LinkedRecords> => {
   const tags = tagList(ledger).filter(
-    (x) => !x.key.startsWith("tag:") && !x.key.startsWith("system:"),
+    (x) => primaryOfKey(x.key) === undefined && !x.key.startsWith("system:"),
   );
   if (tags.length === 0) return new Map();
   const byAnchor = new Map<string, TagEntry[]>();
@@ -133,6 +135,28 @@ export function linkedSubject(
   return { obligations, anchors: anchorsByTransaction(ledger).get(tx.id) ?? [] };
 }
 
+/**
+ * A subject without the link between an actual payment and its converted transaction, which are
+ * shown as one: the anchor that names the converted transaction, when nothing but that one
+ * payment carries its tag. A link to anything else is kept.
+ */
+export function withoutPair(ledger: Hueke, tx: Transaction, s: LinkedSubject): LinkedSubject {
+  const converted = tx.pays !== undefined ? pairedConverted(ledger, tx) : tx;
+  if (converted?.payment === undefined) return s;
+  const records = linkedRecords(ledger);
+  const pair = (a: string): boolean => {
+    const g = records.get(a);
+    // `tx` may be the pair shown as one (`withPayment`), a copy of the converted transaction.
+    if (g?.defining?.id !== converted.id) return false;
+    // The payment itself may be among them or not; nothing else is.
+    return g.items.every((x) => {
+      const id = x.kind === "transaction" ? x.transaction.id : x.row.transaction.id;
+      return id === converted.id || id === converted.payment;
+    });
+  };
+  return { ...s, anchors: s.anchors.filter((a) => !pair(a)) };
+}
+
 /** A subject's records, as one timeline shows them. */
 interface SubjectRecords {
   /**
@@ -168,8 +192,10 @@ export function subjectRecords(ledger: Hueke, s: LinkedSubject): SubjectRecords 
   const alone = new Set<Posting>();
   for (const g of groups)
     for (const x of g.items) {
-      const tx = x.kind === "transaction" ? x.transaction : x.row.transaction;
-      if (seen.has(x) || named.has(tx)) continue;
+      // An actual payment is shown whole with the converted transaction it pays: one record.
+      const tx =
+        x.kind === "transaction" ? shownTransaction(ledger, x.transaction) : x.row.transaction;
+      if (seen.has(x) || named.has(tx) || (x.kind === "transaction" && whole.has(tx))) continue;
       seen.add(x);
       if (x.kind === "transaction") whole.add(tx);
       else alone.add(x.row.posting);
@@ -181,16 +207,25 @@ export function subjectRecords(ledger: Hueke, s: LinkedSubject): SubjectRecords 
       alone.add(x.row.posting);
       members.push(x);
     }
-  // The named records first, so on a stable sort they stay first among those of their day.
-  const first: FeedItem[] = [...named].map((tx) => ({
-    kind: "transaction",
-    date: tx.effective.literal,
-    transaction: tx,
-  }));
+  // The named records first, so on a stable sort they stay first among those of their day; an
+  // actual payment on its converted transaction's day, which Core gives the pair, where its card
+  // is drawn.
+  const first: FeedItem[] = [...named].map((tx) => {
+    const { effective } = shownTransaction(ledger, tx);
+    return { kind: "transaction", date: effective.literal, time: effective, transaction: tx };
+  });
   const day = new Set<FeedItem>(first);
+  const timeOf = (x: FeedItem): Time =>
+    x.kind === "transaction" ? x.time : timeOnAxis(x.row.transaction, x.row.posting, "effective");
+  // In Core's order of times, zones and periods included; a named record at the start of its day.
   const items = [...first, ...members]
-    .map((x, i) => ({ x, i, key: day.has(x) ? dateOf(x.date) : withoutZones(x.date) }))
-    .sort((a, b) => compareText(a.key, b.key) || a.i - b.i)
+    .map((x, i) => ({ x, i, time: timeOf(x), named: day.has(x) }))
+    .sort((a, b) => {
+      if (!a.named && !b.named) return compareTimes(a.time, b.time) || a.i - b.i;
+      const byDay = compareText(a.time.localDate, b.time.localDate);
+      if (byDay !== 0) return byDay;
+      return a.named === b.named ? a.i - b.i : a.named ? -1 : 1;
+    })
     .map((y) => y.x);
   return { items, members, running };
 }

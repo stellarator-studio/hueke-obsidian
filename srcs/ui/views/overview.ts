@@ -44,7 +44,7 @@ import { chartCommodities, mostUsedCommodity, netWorth, sheetPostings } from "..
 import { comboChart, periodAxis, periodName } from "./chart";
 import { shareDonut } from "./shares";
 import { amountText, commodityMenu, iconButton, tabStrip, toggleField } from "./controls";
-import { tagList } from "../../ledger/tags";
+import { keyOfPrimary, tagList } from "../../ledger/tags";
 import { keptConditions } from "./conditions";
 import type { HeaderSlots, PageContext, PageTab } from "./page";
 import { balanceTree, OPEN_DEPTH } from "./tree";
@@ -263,7 +263,11 @@ export class OverviewTab implements PageTab<OverviewState> {
         open,
         (anchor) => {
           c.open(
-            tagLink(`tag:${anchor}`, { ...this.conditions.get(), axis: "accounting", period }),
+            tagLink(keyOfPrimary(anchor), {
+              ...this.conditions.get(),
+              axis: "accounting",
+              period,
+            }),
           );
         },
       );

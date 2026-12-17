@@ -25,7 +25,7 @@ import {
 import { datesWithTransactions, quickTimes, today } from "../../ledger/calendar";
 import { accountText } from "../../ledger/navigation";
 import { entitiesByUse } from "../../ledger/entities";
-import { keyOfTag, tagsByUse, textOfKey } from "../../ledger/tags";
+import { keyOfTag, primaryOfKey, tagsByUse, textOfKey } from "../../ledger/tags";
 import { clear, createDiv, createEl, createSpan } from "../dom";
 import { breakdownItems } from "./query/breakdown";
 import { filterChip, tabStrip } from "./controls";
@@ -74,17 +74,17 @@ function entityItems(ledger: Hueke): PickerItem[] {
 }
 
 /**
- * The ledger's plain tags, of the scope `tag`, for a picker, those written most first, each with
- * how often it is: as written, `#travel`, its value the key Core reads, `tag:travel`. Primary tags
- * are among them, marked, and found by `^travel` too.
+ * The ledger's plain tags, of the scope `tag`, and group ledgers' `shared:<name>`, for a picker,
+ * those written most first, each with how often it is: as written, `#travel`, its value the key
+ * Core reads, `tag:travel`. Primary tags are among them, marked, and found by `^travel` too.
  */
 function tagItems(ledger: Hueke): PickerItem[] {
   return countedItems(
-    tagsByUse(ledger).filter((x) => x.key.startsWith("tag:")),
+    tagsByUse(ledger).filter((x) => primaryOfKey(x.key) !== undefined),
     (x) => ({
       id: x.key,
       label: x.text,
-      title: x.primary ? `${x.key} ^${x.key.slice("tag:".length)}` : x.key,
+      title: x.primary ? `${x.key} ^${primaryOfKey(x.key) ?? ""}` : x.key,
       ...(x.primary && { note: t("tag.primary") }),
     }),
     (x) => x.count,
@@ -403,7 +403,9 @@ export function commoditiesText(f: Filters): string {
   return list(f.commodity).join(f.involves ? " ⇄ " : ", ");
 }
 
-/** An account as the interface writes it: an obligation as its repayment history (`accountText`). */
+/**
+ * An account as the interface writes it: an obligation as its repayment history (`accountText`).
+ */
 function accountLabel(ledger: Hueke, account: string): string {
   return accountText(ledger, account, t("obligation.history"));
 }

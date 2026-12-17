@@ -1,8 +1,8 @@
 // The obligations tab: obligations (`obligations`) grouped by entity, as a tree: each entity with
 // the total of its obligations' postings, opening to those postings; an obligation with several
 // entities is under each; the most recent first. Its conditions: the accounts, the entities, the
-// date as of which, settled ones, and display names. A click on a posting opens its transaction; on its
-// title, its obligation's linked records.
+// date as of which, settled ones, and display names. A click on a posting opens its transaction; on
+// its title, its obligation's linked records.
 
 import { t } from "../../i18n";
 import {
