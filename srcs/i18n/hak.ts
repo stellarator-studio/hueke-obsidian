@@ -7,6 +7,18 @@ export const hak: Messages = {
   "store.loading": "當在載入…",
   "store.none": "尋毋著數簿。請檢查 Hueke 設定裡肚个數簿範圍。",
   "store.failed": "載入失敗：{message}",
+  "newLedger.title": "新增數簿",
+  "store.unchosen": "還吂揀數簿。",
+  "manageLedgers.title": "管理數簿",
+  "manageLedgers.desc": "關掉个數簿毋會在選單出現，檔案無變。",
+  "manageLedgers.hidden": "囥起來个數簿（{count}）",
+  "manageLedgers.show": "在選單顯示",
+  "manageLedgers.more": "還有 {count} 本",
+  "newLedger.file": "檔案",
+  "newLedger.desc": "Vault 肚个路徑。數簿个時區會係 {zone}，做得在數簿設定改。",
+  "newLedger.create": "建立",
+  "newLedger.exists": "{file} 已經有檔案了。",
+  "newLedger.hidden": "檔案摎資料夾个名做毋得用 . 起頭。",
 
   "view.page": "Hueke 數簿",
   "command.page": "打開數簿",
@@ -128,6 +140,7 @@ export const hak: Messages = {
   "transaction.cost": "成本",
 
   "status.none": "Hueke：無數簿",
+  "status.unchosen": "Hueke：還吂揀數簿",
   "status.loading": "Hueke：載入中…",
   "status.failed": "Hueke：載入失敗",
   "status.ok": "Hueke ✓",
@@ -185,6 +198,7 @@ export const hak: Messages = {
   "settings.scope.desc":
     "資料夾抑係 .hueke 檔，一行一隻 Vault 路徑。列出來个檔案就係數簿个 root；資料夾裡肚無分別隻檔案 include 个 .hueke 檔都係 root。空白就係尋規隻 Vault。",
   "settings.roots": "尋著 {count} 本數簿",
+  "settings.roots.hidden": "{root}（囥起來）",
   "settings.roots.failed": "{root}：載入失敗：{message}",
   "settings.strict": "嚴格模式",
   "settings.strict.desc": "帳戶、商品摎對象愛先宣告正做得用。",
@@ -197,7 +211,6 @@ export const hak: Messages = {
   "settings.readerText": "顯示指令个原文",
   "settings.readerText.desc": "數簿檔案个閱讀模式顯示逐條指令个原文，毋係一條一行定定。",
 
-  "view.ledger.active": "這下个檔案（{root}）",
   "view.ledger.summary": "{transactions} 筆交易 · {files} 隻檔案",
   "view.catalog": "Hueke 目錄",
   "catalog.accounts": "帳戶",

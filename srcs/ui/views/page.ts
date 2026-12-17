@@ -11,7 +11,7 @@
 // what adds to the ledger; the tabs also link to each other. A pinned header has the conditions
 // set, as chips, then what is the tab's own, such as the month or the account's breadcrumb. The
 // tabs that have conditions set them in a panel at the top of that header, opened from the view's
-// filter button.
+// filter button. While no ledger is chosen, or when asked, the page lists the ledgers instead.
 
 import type { Diagnostic, Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
@@ -21,6 +21,7 @@ import { clear, createDiv, errorBox } from "../dom";
 import type { Host, MenuItem, PageLink, PageTabName, PopupLink, TitlePart } from "../host";
 import { ICON } from "../icon";
 import { LedgerPanel } from "../panel";
+import { recentWith } from "../settings";
 import type { LedgerEntry } from "../../ledger/store";
 import { AccountInfo } from "./account/info";
 import { AccountTab } from "./account/tab";
@@ -49,11 +50,17 @@ import { TransactionDetails } from "./transaction";
 import { TransactionForm } from "./form";
 import { BalanceForm } from "./balance-form";
 import { AccountForm } from "./account-form";
+import { LedgerManager } from "./manage-ledgers";
+import { openNewLedger } from "./new-ledger";
 
 // The page was once called the dashboard; the type stays so saved layouts still open it.
 export const LEDGER_VIEW = "hueke-dashboard";
 
 type Tab = PageTabName;
+
+/** How many ledgers the settings menu lists; managing them lists them all. */
+const LEDGERS_LISTED = 3;
+
 /** The tabs in the menu's order, a group's tabs together; the diagnostics are not in it. */
 const TABS: readonly Tab[] = [
   "calendar",
@@ -290,6 +297,24 @@ export class LedgerPage extends LedgerPanel {
   #filtering = false;
   /** The dialogs open over the page, the newest last. */
   readonly #dialogs: OpenDialog[] = [];
+  /** What managing the ledgers asks of the page; hiding the one shown leaves none chosen. */
+  readonly #ledgerMoves = {
+    shown: () => this.shownRoot(),
+    choose: (root: string) => {
+      this.chooseLedger(root);
+    },
+    hidden: (root: string) => {
+      if (root === this.shownRoot()) this.chooseLedger("");
+    },
+  };
+  /** Whether the ledgers are listed in place of the tab; they also are while none is chosen. */
+  #managing = false;
+  /** Whether the ledgers were listed when last drawn. */
+  #listed = true;
+  /** The list of the ledgers. */
+  readonly #ledgers = new LedgerManager(this.host, this.#ledgerMoves);
+  /** What to fill in or choose first while no ledger is chosen. */
+  #start: HTMLElement | undefined;
   readonly #tabs: Readonly<Record<Tab, PageTab<unknown>>> = {
     calendar: new CalendarTab(),
     reconcile: new ReconcileTab(),
@@ -300,9 +325,28 @@ export class LedgerPage extends LedgerPanel {
     diagnostics: new DiagnosticsTab(),
   };
 
-  /** The tab shown; the page comes before it, as a path. */
+  /**
+   * Whether the page lists the ledgers: asked to, as none is chosen, or as the one chosen is not
+   * there, such as after its file was deleted.
+   */
+  #listing(): boolean {
+    if (this.#managing || !this.chosen) return true;
+    const problem = this.host.store.problem?.kind;
+    return this.shownRoot() === undefined && problem !== "loading" && problem !== "failed";
+  }
+
+  /** The title and the buttons follow when the ledger chosen is found, or is no longer there. */
+  override refresh(): void {
+    super.refresh();
+    const listing = this.#listing();
+    if (listing === this.#listed) return;
+    this.#listed = listing;
+    this.onStateChange();
+  }
+
+  /** The tab shown, or the list of the ledgers; the page comes before it, as a path. */
   title(): string {
-    return t(`page.tab.${this.#tab}`);
+    return this.#listing() ? t("manageLedgers.title") : t(`page.tab.${this.#tab}`);
   }
 
   /** The page, with Hueke's icon; it opens the settings menu. */
@@ -376,7 +420,7 @@ export class LedgerPage extends LedgerPanel {
     return {
       title: t(`page.tab.${tab}`),
       icon: ICONS[tab],
-      checked: tab === this.#tab,
+      checked: tab === this.#tab && !this.#listing(),
       onClick: () => {
         this.#open({ tab });
       },
@@ -391,6 +435,8 @@ export class LedgerPage extends LedgerPanel {
    * set.
    */
   override actions(): readonly MenuItem[] {
+    // The list of the ledgers has none of a tab's.
+    if (this.#listing()) return [];
     const tab = this.#tabs[this.#tab];
     const { conditions } = tab;
     const settings = this.host.settings();
@@ -435,17 +481,17 @@ export class LedgerPage extends LedgerPanel {
   }
 
   /**
-   * The settings menu, in four groups. The ledgers: each ledger to choose, the one shown checked,
-   * with its size under it; choosing another clears every tab's conditions and keeps the tab
-   * shown. How the page shows: the tab's order of dates if it has one, decimals
-   * or fractions, hiding amounts, checked while on, and the platform's settings for the rest. The
-   * ledger's own settings, once it is loaded: its time zone and first day of the week, each
-   * opening the dialog of the settings its root file writes, and that dialog. Last, the
-   * diagnostics, with how many there are, and reloading. Outside the ledgers, a value is written
-   * on the entry's own line.
+   * The settings menu, in four groups. The ledgers: those shown last to choose from, the one shown
+   * checked, with its size under it; choosing another clears every tab's conditions and keeps the
+   * tab shown; then creating one, and managing them all. How the page shows: the tab's order of
+   * dates if it has one, decimals or fractions, hiding amounts, checked while on, and the
+   * platform's settings for the rest. The ledger's own settings, once it is loaded: its time zone
+   * and first day of the week, each opening the dialog of the settings its root file writes, and
+   * that dialog. Last, the diagnostics, with how many there are, and reloading. Outside the
+   * ledgers, a value is written on the entry's own line.
    */
   protected settingsMenu(entry: LedgerEntry | undefined): readonly MenuItem[] {
-    const choice = this.ledgerChoice(entry);
+    const choice = this.ledgerChoice();
     const shown = entry?.root ?? this.shownRoot();
     const settings = this.host.settings();
     const item = (
@@ -463,23 +509,44 @@ export class LedgerPage extends LedgerPanel {
       ...(more.note !== undefined && { note: more.note, inline: group !== "ledgers" }),
     });
 
-    const ledgers: MenuItem[] = choice.options
-      .filter((o) => o.root !== "")
-      .map((o) => ({
-        title: o.text,
-        ...(o.note !== undefined && { note: o.note }),
-        icon: ICON,
-        checked: o.root === shown,
-        onClick: () => {
-          // Another ledger keeps the tab shown, with every tab's conditions cleared.
-          if (o.root !== shown) {
-            for (const tab of TABS) this.#tabs[tab].conditions?.set(NO_FILTERS);
-            this.#filtering = false;
-          }
-          choice.choose(o.root);
-        },
-        group: "ledgers",
-      }));
+    // The one shown, then those shown last, then the others by path.
+    const { recentLedgers } = settings;
+    const rank = (root: string): number => {
+      const at = recentLedgers.indexOf(root);
+      return root === shown ? -1 : at === -1 ? recentLedgers.length : at;
+    };
+    const listed = [...choice.options]
+      .sort((a, b) => rank(a.root) - rank(b.root))
+      .slice(0, LEDGERS_LISTED);
+    const ledgers: MenuItem[] = listed.map((o) => ({
+      title: o.text,
+      note: o.note,
+      icon: ICON,
+      checked: o.root === shown,
+      onClick: () => {
+        this.chooseLedger(o.root);
+      },
+      group: "ledgers",
+    }));
+    ledgers.push(
+      item("ledgers", t("newLedger.title"), "book-plus", () => {
+        openNewLedger(this.host, (path) => {
+          this.chooseLedger(path);
+        });
+      }),
+    );
+    if (this.host.store.roots.size > 0) {
+      const more = choice.options.length - listed.length;
+      ledgers.push({
+        ...item("ledgers", t("manageLedgers.title"), "settings-2", () => {
+          if (this.#listing()) return;
+          this.navigate(() => {
+            this.#managing = true;
+          });
+        }),
+        ...(more > 0 && { note: t("manageLedgers.more", { count: more }), inline: true }),
+      });
+    }
     // The diagnostics and reloading, last.
     const checks: MenuItem[] = [];
     if (entry) {
@@ -555,17 +622,22 @@ export class LedgerPage extends LedgerPanel {
   }
 
   protected override viewState(): Record<string, unknown> {
-    const state: Record<string, unknown> = { tab: this.#tab };
+    const state: Record<string, unknown> = {
+      tab: this.#tab,
+      ...(this.#managing && { managing: true }),
+    };
     for (const tab of TABS) state[tab] = this.#tabs[tab].save();
     return state;
   }
 
   /**
    * Takes a state: the tab shown, and each tab's own. What a tab's state leaves out stays as it
-   * is, so a link that sets a query's conditions keeps its order of dates.
+   * is, so a link that sets a query's conditions keeps its order of dates. Only a state that says
+   * so lists the ledgers: every link leaves that list.
    */
   protected override applyState(state: Record<string, unknown>): void {
     state = movedState(state);
+    this.#managing = state.managing === true;
     const tab = TABS.find((x) => x === state.tab) ?? this.#tab;
     if (tab !== this.#tab) this.#filtering = false;
     this.#tab = tab;
@@ -583,14 +655,48 @@ export class LedgerPage extends LedgerPanel {
 
   /**
    * The dialogs follow the page's ledger, so with none they close. The settings button still
-   * lists the ledgers, so another can be chosen while this one loads or after it failed.
+   * lists the ledgers, so another can be chosen while this one loads or after it failed. While
+   * none is chosen, the ledgers to choose from are listed here, with the button that creates one.
    */
-  protected override withoutLedger(_el: HTMLElement): void {
+  protected override withoutLedger(el: HTMLElement): void {
     this.#closeDialogs();
+    this.#start = undefined;
+    const problem = this.host.store.problem?.kind;
+    if (this.shownRoot() !== undefined || problem === "loading" || problem === "failed") return;
+    this.#start = this.#ledgers.draw(el);
+  }
+
+  /** The list of the ledgers, when asked for; the dialogs over it stay on the ledger chosen. */
+  protected override renderInstead(el: HTMLElement): boolean {
+    const problem = this.host.store.problem?.kind;
+    if (!this.#managing || problem === "loading" || problem === "failed") return false;
+    const entry = this.entry();
+    if (entry) for (const d of [...this.#dialogs]) d.redraw(entry);
+    else this.#closeDialogs();
+    this.#start = this.#ledgers.draw(el);
+    return true;
+  }
+
+  /** Remembers the ledgers shown last, which the settings menu lists. */
+  protected override ledgerChosen(root: string): void {
+    const settings = this.host.settings();
+    if (settings.recentLedgers[0] === root) return;
+    void this.host.update({ recentLedgers: recentWith(settings, root) }, false);
+  }
+
+  /** Shows another ledger, or none; the tab stays, with every tab's conditions cleared. */
+  chooseLedger(root: string): void {
+    if (root !== this.shownRoot()) {
+      for (const tab of TABS) this.#tabs[tab].conditions?.set(NO_FILTERS);
+      this.#filtering = false;
+    }
+    this.#managing = false;
+    this.ledgerChoice().choose(root);
   }
 
   protected render(entry: LedgerEntry, el: HTMLElement): void {
     const { ledger } = entry;
+    this.#start = undefined;
     // The dialogs over the page follow it, such as when the ledger reloads.
     for (const d of [...this.#dialogs]) d.redraw(entry);
     const context = this.#context(entry, {
@@ -786,7 +892,10 @@ export class LedgerPage extends LedgerPanel {
    */
   newTransaction(): void {
     const entry = this.entry();
-    if (!entry) return;
+    if (!entry) {
+      this.#start?.focus();
+      return;
+    }
     const seed = this.#tabs[this.#tab].newTransaction?.() ?? {};
     this.#popup(entry, { kind: "form", seed: { mode: "new", ...seed } });
   }
@@ -794,7 +903,10 @@ export class LedgerPage extends LedgerPanel {
   /** Opens the form of a new account, under the account the tab shows; nothing while not loaded. */
   newAccount(): void {
     const entry = this.entry();
-    if (!entry) return;
+    if (!entry) {
+      this.#start?.focus();
+      return;
+    }
     this.#popup(entry, { kind: "accountForm", seed: this.#tabs[this.#tab].newAccount?.() ?? {} });
   }
 
@@ -816,7 +928,7 @@ export class LedgerPage extends LedgerPanel {
   /** Moves to a place on the page, as a step of navigation. A tab alone that is shown stays. */
   #open(link: PageLink): void {
     const state = linkState(link);
-    if (link.tab === this.#tab && Object.keys(state).length === 1) return;
+    if (link.tab === this.#tab && Object.keys(state).length === 1 && !this.#managing) return;
     this.navigate(() => {
       this.applyState(state);
     });
@@ -887,9 +999,14 @@ function linkState(link: PageLink): Record<string, unknown> {
 
 /**
  * The state that opens a ledger's page, at a link or as it was left, for the platform to give the
- * page. Without a root, an open page keeps the ledger chosen in it, and a new one follows the
- * active file.
+ * page. Without a root, an open page keeps the ledger chosen in it, and a new one has none
+ * chosen.
  */
 export function pageState(root: string | undefined, link?: PageLink): Record<string, unknown> {
-  return { ...(root !== undefined && { ledger: root }), ...(link && linkState(link)) };
+  return {
+    // A page that lists the ledgers goes on to the place.
+    managing: false,
+    ...(root !== undefined && { ledger: root }),
+    ...(link && linkState(link)),
+  };
 }

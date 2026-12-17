@@ -193,6 +193,11 @@ export interface Host {
    */
   openDialog(dialog: Dialog): () => void;
   /**
+   * Creates a file, with the folders it is in, and reloads the ledgers at once; "exists", and
+   * nothing is written, when there is one at the path. Rejects on a name the platform refuses.
+   */
+  createFile(path: string, text: string): Promise<"created" | "exists">;
+  /**
    * Applies Core's text patches to one ledger file and reloads the ledgers at once. "changed"
    * when the file's text is no longer `base`, the module's text they were made from: then none
    * is applied, and the ledgers reload all the same.

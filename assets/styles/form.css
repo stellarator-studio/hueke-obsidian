@@ -961,3 +961,117 @@ textarea.hueke-form-note-text {
 .hueke-picker-new {
   color: var(--text-accent);
 }
+
+/* The ledgers to choose from, as many side by side as fit. */
+.hueke-ledgers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+  padding-top: var(--size-4-2);
+}
+
+/* What the switches do, and the button that creates a ledger at the end of the line. */
+.hueke-ledger-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2) var(--size-4-3);
+}
+
+.hueke-ledger-bar > .hueke-form-kept {
+  flex: 1 1 14em;
+}
+
+.hueke-ledger-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18em), 1fr));
+  gap: var(--size-4-2);
+}
+
+.hueke-ledger-list:empty {
+  display: none;
+}
+
+.hueke-ledger-option {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.hueke-ledger-option.is-current {
+  border-color: var(--interactive-accent);
+}
+
+/* All of the card but its switch chooses the ledger. */
+.hueke-ledger-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--size-4-3);
+  min-width: 0;
+  padding: var(--size-4-2) var(--size-4-3);
+  border-radius: var(--radius-m);
+  cursor: var(--cursor);
+}
+
+.hueke-ledger-name:hover {
+  background: var(--background-modifier-hover);
+}
+
+.hueke-ledger-option.is-hidden .hueke-ledger-name {
+  color: var(--text-muted);
+}
+
+.hueke-ledger-icon {
+  display: flex;
+  flex-shrink: 0;
+}
+
+/* The folder over the file's name, then its size, each on one line. */
+.hueke-ledger-text {
+  min-width: 0;
+  line-height: var(--line-height-tight);
+}
+
+.hueke-ledger-folder {
+  display: flex;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+
+.hueke-ledger-above,
+.hueke-ledger-last,
+.hueke-ledger-file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hueke-ledger-last {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+.hueke-ledger-file {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-medium);
+}
+
+.hueke-ledger-note {
+  margin-top: var(--size-2-1);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+
+.hueke-ledger-switch {
+  margin-inline: var(--size-4-2) var(--size-4-3);
+}
+
+.hueke-ledger-switch:has(:focus-visible) {
+  outline: 2px solid var(--background-modifier-border-focus);
+}

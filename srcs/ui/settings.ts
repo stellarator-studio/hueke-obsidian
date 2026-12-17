@@ -43,6 +43,10 @@ export interface LedgerSettings extends LoadSettings {
   readonly fallbackPrices: readonly PriceEntry[];
   /** A ledger file's reading view shows every directive's text, not only one line for each. */
   readonly readerText: boolean;
+  /** The roots of the ledgers left out where one is chosen; they load and open as any other. */
+  readonly hiddenLedgers: readonly string[];
+  /** The roots of the ledgers shown, the last one first. */
+  readonly recentLedgers: readonly string[];
 }
 
 export const DEFAULT_LEDGER_SETTINGS: LedgerSettings = {
@@ -57,6 +61,8 @@ export const DEFAULT_LEDGER_SETTINGS: LedgerSettings = {
   transactionFile: "",
   fallbackPrices: [],
   readerText: false,
+  hiddenLedgers: [],
+  recentLedgers: [],
 };
 
 /**
@@ -100,6 +106,9 @@ const BIG_NUMBERS: readonly BigNumbers[] = ["auto", "full", "western", "eastern"
 const bigNumbersFrom = (value: unknown): BigNumbers =>
   BIG_NUMBERS.find((b) => b === value) ?? "auto";
 
+const pathsFrom = (value: unknown): readonly string[] =>
+  Array.isArray(value) ? value.filter((x: unknown): x is string => typeof x === "string") : [];
+
 /** Settings read back from saved data; anything missing or unknown takes its default. */
 export function ledgerSettingsFrom(data: unknown): LedgerSettings {
   const d = savedObject(data);
@@ -119,7 +128,27 @@ export function ledgerSettingsFrom(data: unknown): LedgerSettings {
     transactionFile: savedText(d, "transactionFile", ""),
     fallbackPrices: fallbackFrom(d.fallbackPrices),
     readerText: d.readerText === true,
+    hiddenLedgers: pathsFrom(d.hiddenLedgers),
+    recentLedgers: pathsFrom(d.recentLedgers),
   };
+}
+
+/** The hidden ledgers with one hidden, or shown again. */
+export function hiddenWith(
+  settings: LedgerSettings,
+  root: string,
+  hidden: boolean,
+): readonly string[] {
+  const others = settings.hiddenLedgers.filter((x) => x !== root);
+  return hidden ? [...others, root] : others;
+}
+
+/** How many ledgers shown last are remembered: more than are listed, as some may be hidden. */
+const RECENT_KEPT = 20;
+
+/** The ledgers shown last, with one shown now. */
+export function recentWith(settings: LedgerSettings, root: string): readonly string[] {
+  return [root, ...settings.recentLedgers.filter((x) => x !== root)].slice(0, RECENT_KEPT);
 }
 
 interface FieldBase {

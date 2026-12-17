@@ -11,6 +11,30 @@ export const nan: Bilingual = {
     latn: "Tshuē-bô siàu-phōo. Tshiánn kiám-tshâ Hueke siat-tīng lāi-té ê siàu-phōo huān-uî.",
   },
   "store.failed": { hani: "載入失敗：{message}", latn: "Tsài-ji̍p sit-pāi: {message}" },
+  "newLedger.title": { hani: "新增數簿", latn: "Sin-tsing siàu-phōo" },
+  "store.unchosen": { hani: "猶未揀數簿。", latn: "Iáu-buē kíng siàu-phōo." },
+  "manageLedgers.title": { hani: "管理數簿", latn: "Kuán-lí siàu-phōo" },
+  "manageLedgers.desc": {
+    hani: "關掉的數簿袂出現佇選單，檔案無變。",
+    latn: "Kuainn-tiāu ê siàu-phōo bē tshut-hiān tī suán-tuann, tóng-àn bô piàn.",
+  },
+  "manageLedgers.hidden": {
+    hani: "藏起來的數簿（{count}）",
+    latn: "Tshàng--khí-lâi ê siàu-phōo ({count})",
+  },
+  "manageLedgers.show": { hani: "佇選單顯示", latn: "Tī suán-tuann hián-sī" },
+  "manageLedgers.more": { hani: "猶有 {count} 本", latn: "Iáu ū {count} pún" },
+  "newLedger.file": { hani: "檔案", latn: "Tóng-àn" },
+  "newLedger.desc": {
+    hani: "Vault 內底的路徑。數簿的時區會是 {zone}，會使佇數簿設定改。",
+    latn: "Vault lāi-té ê lōo-kìng. Siàu-phōo ê sî-khu ē sī {zone}, ē-sái tī siàu-phōo siat-tīng kái.",
+  },
+  "newLedger.create": { hani: "建立", latn: "Kiàn-li̍p" },
+  "newLedger.exists": { hani: "{file} 已經有檔案矣。", latn: "{file} í-king ū tóng-àn--ah." },
+  "newLedger.hidden": {
+    hani: "檔案佮資料夾的名袂使用 . 起頭。",
+    latn: "Tóng-àn kah tsu-liāu-kiap ê miâ bē-sái iōng . khí-thâu.",
+  },
 
   "view.page": { hani: "Hueke 數簿", latn: "Hueke siàu-phōo" },
   "command.page": { hani: "拍開數簿", latn: "Phah-khui siàu-phōo" },
@@ -188,6 +212,7 @@ export const nan: Bilingual = {
   "transaction.cost": { hani: "成本", latn: "Sîng-pún" },
 
   "status.none": { hani: "Hueke：無數簿", latn: "Hueke: bô siàu-phōo" },
+  "status.unchosen": { hani: "Hueke：猶未揀數簿", latn: "Hueke: iáu-buē kíng siàu-phōo" },
   "status.loading": { hani: "Hueke：當咧載入…", latn: "Hueke: tng-leh tsài-ji̍p…" },
   "status.failed": { hani: "Hueke：載入失敗", latn: "Hueke: tsài-ji̍p sit-pāi" },
   "status.ok": { hani: "Hueke ✓", latn: "Hueke ✓" },
@@ -278,6 +303,7 @@ export const nan: Bilingual = {
     latn: "Tsu-liāu-kiap ia̍h-sī .hueke tóng, tsi̍t tsuā tsi̍t ê Vault lōo-kìng. Lia̍t--tshut-lâi ê tóng-àn tō-sī siàu-phōo ê root; tsu-liāu-kiap lāi-té bô hōo pa̍t ê tóng-àn include ê .hueke tóng lóng sī root. Khang-pe̍h tō-sī tshuē kui ê Vault.",
   },
   "settings.roots": { hani: "揣著 {count} 本數簿", latn: "Tshuē-tio̍h {count} pún siàu-phōo" },
+  "settings.roots.hidden": { hani: "{root}（藏起來）", latn: "{root} (tshàng--khí-lâi)" },
   "settings.roots.failed": {
     hani: "{root}：載入失敗：{message}",
     latn: "{root}: tsài-ji̍p sit-pāi: {message}",
@@ -304,7 +330,6 @@ export const nan: Bilingual = {
     latn: "Siàu-phōo tóng-àn ê ua̍t-tho̍k bôo-sik hián-sī ta̍k-tiâu tsí-līng ê guân-bûn, m̄-sī tsi̍t-tiâu tsi̍t-tsuā niā-niā.",
   },
 
-  "view.ledger.active": { hani: "這馬的檔案（{root}）", latn: "Tsit-má ê tóng-àn ({root})" },
   "view.ledger.summary": {
     hani: "{transactions} 筆交易 · {files} 个檔案",
     latn: "{transactions} pit kau-i̍k · {files} ê tóng-àn",

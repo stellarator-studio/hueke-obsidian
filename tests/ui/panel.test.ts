@@ -35,7 +35,7 @@ class Page extends LedgerPage {
   }
 
   choose(root: string): void {
-    this.ledgerChoice(undefined).choose(root);
+    this.ledgerChoice().choose(root);
   }
 
   goBack(): void {
@@ -282,8 +282,10 @@ describe("LedgerPage menus", () => {
     page.setState(pageState("b.hueke"));
     const menu = page.settings(undefined);
     expect(menu.map((m) => [m.group, m.title, m.checked])).toEqual([
-      ["ledgers", "a.hueke", false],
       ["ledgers", "b.hueke", true],
+      ["ledgers", "a.hueke", false],
+      ["ledgers", "New ledger", false],
+      ["ledgers", "Manage ledgers", false],
       ["display", "Order", false],
       ["display", "Decimals / Fractions", false],
       ["display", "Settings…", false],
@@ -312,6 +314,8 @@ describe("LedgerPage menus", () => {
     expect(menu.map((m) => [m.group, m.title, m.note ?? "", m.inline === true, m.checked])).toEqual(
       [
         ["ledgers", "main.hueke", "1 transactions · 1 files", false, true],
+        ["ledgers", "New ledger", "", false, false],
+        ["ledgers", "Manage ledgers", "", false, false],
         ["display", "Order", "Oldest first", true, false],
         ["display", "Decimals / Fractions", "333.33", true, false],
         ["display", "Settings…", "", false, false],
@@ -326,11 +330,119 @@ describe("LedgerPage menus", () => {
     expect(opened).toEqual(["settings"]);
   });
 
+  it("lists the three ledgers shown last in its settings menu, and how many more there are", async () => {
+    const store = new LedgerStore(
+      memory({ "a.hueke": "", "b.hueke": "", "c.hueke": "", "d.hueke": "", "e.hueke": "" }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    await store.reload();
+    const page = new Page(hostOf({ store }));
+    const listed = () =>
+      page
+        .settings(undefined)
+        .filter((m) => m.title.endsWith(".hueke") || m.title === "Manage ledgers")
+        .map((m) => (m.title === "Manage ledgers" ? m.note : m.title));
+    // None shown yet: by path.
+    expect(listed()).toEqual(["a.hueke", "b.hueke", "c.hueke", "2 more"]);
+    page.choose("e.hueke");
+    page.setState(pageState("d.hueke"));
+    expect(listed()).toEqual(["d.hueke", "e.hueke", "a.hueke", "2 more"]);
+    page.choose("e.hueke");
+    expect(listed()).toEqual(["e.hueke", "d.hueke", "a.hueke", "2 more"]);
+  });
+
+  it("lists no hidden ledger to choose, unless it is the one shown", async () => {
+    const store = new LedgerStore(
+      memory({ "a.hueke": "", "b.hueke": "", "c.hueke": "" }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    await store.reload();
+    const settings = { ...DEFAULT_LEDGER_SETTINGS, hiddenLedgers: ["b.hueke", "c.hueke"] };
+    const page = new Page({ ...hostOf({ store }), settings: () => settings });
+    const listed = (): string[] =>
+      page
+        .settings(undefined)
+        .filter((m) => m.title.endsWith(".hueke"))
+        .map((m) => m.title);
+    expect(listed()).toEqual(["a.hueke"]);
+    expect(page.shownRoot()).toBeUndefined();
+    page.choose("b.hueke");
+    expect(listed()).toEqual(["b.hueke", "a.hueke"]);
+  });
+
   it("names the tab after the page, as a path", () => {
     const page = new Page(hostOf());
     page.setState({ ledger: "a.hueke", tab: "query" });
     expect(page.title()).toBe("Query");
     expect(page.titlePath().map((p) => p.text)).toEqual(["Hueke ledger"]);
+  });
+
+  it("is the page that manages the ledgers while none is chosen", () => {
+    const page = new Page(hostOf());
+    page.setState({ tab: "query" });
+    expect(page.title()).toBe("Manage ledgers");
+    expect(page.actions()).toEqual([]);
+    expect(page.titleMenu().filter((m) => m.checked)).toEqual([]);
+    page.choose("a.hueke");
+    expect(page.title()).toBe("Query");
+  });
+
+  it("is that page too while the ledger chosen is not there, once the files are read", async () => {
+    const files: Record<string, string> = { "a.hueke": "", "b.hueke": "" };
+    const store = new LedgerStore(memory(files), () => DEFAULT_LEDGER_SETTINGS);
+    const page = new Page(hostOf({ store }));
+    page.setState(pageState("gone.hueke"));
+    expect(page.title()).toBe("Calendar");
+    await store.reload();
+    expect(page.title()).toBe("Manage ledgers");
+    expect(page.actions()).toEqual([]);
+    page.choose("a.hueke");
+    expect(page.title()).toBe("Calendar");
+  });
+
+  it("stays on its ledger when the file is renamed, also when going back", () => {
+    const page = new Page(hostOf());
+    page.setState(pageState("a.hueke"));
+    page.openTab("Query");
+    expect(page.renamed("b.hueke", "c.hueke")).toBe(false);
+    expect(page.renamed("a.hueke", "Finance/a.hueke")).toBe(true);
+    expect(page.getState()).toMatchObject({ ledger: "Finance/a.hueke", tab: "query" });
+    page.goBack();
+    expect(page.getState()).toMatchObject({ ledger: "Finance/a.hueke", tab: "calendar" });
+  });
+
+  it("manages the ledgers from its settings menu, until going back, a tab or a ledger", async () => {
+    const store = new LedgerStore(
+      memory({ "a.hueke": "", "b.hueke": "" }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    await store.reload();
+    const page = new Page(hostOf({ store }));
+    page.setState(pageState("a.hueke", { tab: "query" }));
+    const pick = (title: string): void => {
+      page
+        .settings(undefined)
+        .find((m) => m.title === title)
+        ?.onClick();
+    };
+    const manage = (): void => {
+      pick("Manage ledgers");
+      expect(page.title()).toBe("Manage ledgers");
+      expect(page.actions()).toEqual([]);
+      expect(page.getState()).toMatchObject({ ledger: "a.hueke", managing: true });
+    };
+    manage();
+    page.goBack();
+    expect(page.title()).toBe("Query");
+    expect(page.getState()).not.toHaveProperty("managing");
+    manage();
+    // The tab it was on, too.
+    page.openTab("Query");
+    expect(page.title()).toBe("Query");
+    manage();
+    pick("b.hueke");
+    expect(page.title()).toBe("Query");
+    expect(page.getState()).toMatchObject({ ledger: "b.hueke" });
   });
 
   it("has a filter button on the tabs with conditions, marked while one is set", () => {

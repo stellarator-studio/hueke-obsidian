@@ -6,6 +6,19 @@ export const es: Messages = {
   "store.loading": "Cargando…",
   "store.none": "No se encontró ningún libro. Revisa el alcance de libros en los ajustes de Hueke.",
   "store.failed": "Error al cargar: {message}",
+  "newLedger.title": "Nuevo libro",
+  "store.unchosen": "Aún no has elegido ningún libro.",
+  "manageLedgers.title": "Gestionar libros",
+  "manageLedgers.desc": "Un libro desactivado no aparece en el menú; sus archivos no cambian.",
+  "manageLedgers.hidden": "Libros ocultos ({count})",
+  "manageLedgers.show": "Mostrar en el menú",
+  "manageLedgers.more": "{count} más",
+  "newLedger.file": "Archivo",
+  "newLedger.desc":
+    "Una ruta del vault. La zona horaria del libro será {zone}; se puede cambiar en sus ajustes.",
+  "newLedger.create": "Crear",
+  "newLedger.exists": "Ya hay un archivo en {file}.",
+  "newLedger.hidden": "El nombre de un archivo o carpeta no puede empezar por un punto.",
 
   "view.page": "Libro de Hueke",
   "command.page": "Abrir el libro",
@@ -131,6 +144,7 @@ export const es: Messages = {
   "transaction.cost": "Coste",
 
   "status.none": "Hueke: sin libro",
+  "status.unchosen": "Hueke: ningún libro elegido",
   "status.loading": "Hueke: cargando…",
   "status.failed": "Hueke: error al cargar",
   "status.ok": "Hueke ✓",
@@ -194,6 +208,7 @@ export const es: Messages = {
   "settings.scope.desc":
     "Carpetas o archivos .hueke, una ruta del vault por línea. Un archivo de la lista es la raíz de un libro; en una carpeta, es raíz todo archivo .hueke que ningún otro incluye. Déjalo vacío para buscar en todo el vault.",
   "settings.roots": "Libros encontrados: {count}",
+  "settings.roots.hidden": "{root} (oculto)",
   "settings.roots.failed": "{root}: error al cargar: {message}",
   "settings.strict": "Modo estricto",
   "settings.strict.desc": "Las cuentas, mercancías y entidades deben declararse antes de usarse.",
@@ -207,7 +222,6 @@ export const es: Messages = {
   "settings.readerText.desc":
     "La vista de lectura de un archivo del libro muestra el texto de cada directiva, no solo una línea por cada una.",
 
-  "view.ledger.active": "Archivo activo ({root})",
   "view.ledger.summary": "{transactions} transacciones · {files} archivos",
   "view.catalog": "Catálogo de Hueke",
   "catalog.accounts": "Cuentas",

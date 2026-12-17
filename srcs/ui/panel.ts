@@ -27,7 +27,7 @@ export abstract class LedgerPanel {
     this.setState(state);
     this.onStateChange();
   };
-  /** The chosen ledger's root; "" follows the active file. */
+  /** The chosen ledger's root; "" while none is chosen. */
   #root = "";
   /**
    * Counts the changes of ledger. It is saved with the state, so a state saved before the last
@@ -85,9 +85,14 @@ export abstract class LedgerPanel {
   /** Draws the body from the ledger. It may throw, such as on time text the API rejects. */
   protected abstract render(entry: LedgerEntry, el: HTMLElement): void;
 
+  /** Draws something in place of the ledger, such as the list of them; whether it did. */
+  protected renderInstead(_el: HTMLElement): boolean {
+    return false;
+  }
+
   /**
    * Called when there is no ledger to draw: it is loading, it failed, or there is none. `el` is the
-   * body, empty, before the text that says why.
+   * body, after the text that says why.
    */
   protected withoutLedger(_el: HTMLElement): void {
     // Nothing by default.
@@ -102,6 +107,11 @@ export abstract class LedgerPanel {
     // Panels without state of their own keep nothing.
   }
 
+  /** Called when another ledger is chosen, by the user or by the state taken. */
+  protected ledgerChosen(_root: string): void {
+    // Nothing by default.
+  }
+
   /** The entries of the panel's own menu. */
   menu(): readonly MenuItem[] {
     return [];
@@ -109,6 +119,17 @@ export abstract class LedgerPanel {
 
   getState(): Record<string, unknown> {
     return { ...this.viewState(), ledger: this.#root, ledgerVersion: this.#rootVersion };
+  }
+
+  /**
+   * Follows the chosen ledger to its new path when its file is renamed, also in the states saved
+   * before; it is drawn once the store has found it there. Whether it was this panel's.
+   */
+  renamed(old: string, path: string): boolean {
+    if (this.#root === "" || this.#root !== old) return false;
+    this.#root = path;
+    this.#rootVersion++;
+    return true;
   }
 
   setState(state: unknown): void {
@@ -123,6 +144,7 @@ export abstract class LedgerPanel {
       if (version >= this.#rootVersion) {
         this.#root = s.ledger;
         this.#rootVersion = version + 1;
+        if (s.ledger !== "") this.ledgerChosen(s.ledger);
       }
     }
     this.applyState(s);
@@ -174,10 +196,15 @@ export abstract class LedgerPanel {
     const top = this.#toTop ? 0 : this.scrollPosition();
     this.#toTop = false;
     clear(body);
+    if (this.renderInstead(body)) {
+      this.scrollTo(top);
+      return;
+    }
     const entry = this.entry();
     if (!entry) {
-      this.withoutLedger(body);
       createDiv(body, { cls: "hueke-empty", text: this.#waiting() });
+      this.withoutLedger(body);
+      this.scrollTo(top);
       return;
     }
     try {
@@ -190,22 +217,20 @@ export abstract class LedgerPanel {
     this.scrollTo(top);
   }
 
-  /**
-   * The root of the ledger to show, loaded or not: the chosen one, else the active file's, else
-   * the first.
-   */
+  /** The root of the ledger to show, loaded or not: the chosen one; none is chosen by itself. */
   protected rootToShow(): string | undefined {
-    const { roots } = this.host.store;
-    if (roots.has(this.#root)) return this.#root;
-    const active = this.host.activeRoot();
-    if (active !== undefined && roots.has(active)) return active;
-    return roots.keys().next().value;
+    return this.host.store.roots.has(this.#root) ? this.#root : undefined;
   }
 
   /** The ledger shown, once it is loaded; asking for it is left to drawing. */
   protected entry(): LedgerEntry | undefined {
     const root = this.rootToShow();
     return root === undefined ? undefined : this.host.store.ledgers.get(root);
+  }
+
+  /** Whether a ledger is chosen, also while it is not found, as before the files are read. */
+  protected get chosen(): boolean {
+    return this.#root !== "";
   }
 
   /** The root of the ledger shown, loaded or not, if there is one. */
@@ -215,12 +240,13 @@ export abstract class LedgerPanel {
 
   /**
    * What is said instead of the ledger: why it failed, or that it is loading, asking the store
-   * for it; else why there is none.
+   * for it; else that none is chosen, or why there is none.
    */
   #waiting(): string {
     const { store } = this.host;
     const root = this.rootToShow();
-    if (root === undefined) return problemText(store.problem);
+    if (root === undefined)
+      return store.roots.size > 0 ? t("store.unchosen") : problemText(store.problem);
     const failed = store.failures.get(root);
     if (failed !== undefined) return t("store.failed", { message: failed });
     store.want(root);
@@ -251,22 +277,21 @@ export abstract class LedgerPanel {
     if (this.#container) this.#container.scrollTop = top;
   }
 
-  /** The ledgers to choose from, the chosen one ("" follows the active file), and the choosing. */
-  protected ledgerChoice(entry: LedgerEntry | undefined): LedgerChoice {
-    const { roots } = this.host.store;
+  /**
+   * The ledgers to choose from, and the choosing. A hidden one is left out, except while it is
+   * shown, as when it was opened from its file.
+   */
+  protected ledgerChoice(): LedgerChoice {
+    const hidden = new Set(this.host.settings().hiddenLedgers);
     return {
-      value: this.#root,
-      options:
-        roots.size === 0
-          ? []
-          : [
-              { root: "", text: t("view.ledger.active", { root: entry?.root ?? "—" }) },
-              ...[...roots.values()].map(ledgerOption),
-            ],
+      options: [...this.host.store.roots.values()]
+        .filter(({ root }) => !hidden.has(root) || root === this.#root)
+        .map(ledgerOption),
       choose: (root) => {
         if (root !== this.#root) {
           this.#root = root;
           this.#rootVersion++;
+          if (root !== "") this.ledgerChosen(root);
         }
         this.refresh();
         this.onStateChange();
@@ -304,16 +329,15 @@ export function ledgerOption(found: LedgerRoot): LedgerOption {
   };
 }
 
-/** An option of the choice of ledger: its root, "" following the active file. */
-interface LedgerOption {
+/** An option of the choice of ledger. */
+export interface LedgerOption {
   readonly root: string;
   readonly text: string;
-  readonly note?: string;
+  readonly note: string;
 }
 
-/** A choice of ledger: its options, and the one chosen. */
+/** A choice of ledger: its options, and choosing one. */
 interface LedgerChoice {
-  readonly value: string;
   readonly options: readonly LedgerOption[];
   readonly choose: (root: string) => void;
 }

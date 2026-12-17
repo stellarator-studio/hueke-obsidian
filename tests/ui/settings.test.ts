@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { chooseLanguage, setPlatformLanguage } from "../../srcs/i18n";
 import {
   DEFAULT_LEDGER_SETTINGS,
+  hiddenWith,
   ledgerSettingsFrom,
+  recentWith,
   SHARED_SETTINGS,
 } from "../../srcs/ui/settings";
 
@@ -53,6 +55,33 @@ describe("SHARED_SETTINGS", () => {
     expect(parentheses()).toBe("Paréntesis: (1,234)");
     chooseLanguage("en");
     expect(parentheses()).toBe("Parentheses: (1,234)");
+  });
+});
+
+describe("hiddenWith", () => {
+  it("hides a ledger once, and shows it again", () => {
+    const hide = (hiddenLedgers: readonly string[], root: string, hidden: boolean) =>
+      hiddenWith({ ...DEFAULT_LEDGER_SETTINGS, hiddenLedgers }, root, hidden);
+    expect(hide(["a.hueke"], "b.hueke", true)).toEqual(["a.hueke", "b.hueke"]);
+    expect(hide(["a.hueke"], "a.hueke", true)).toEqual(["a.hueke"]);
+    expect(hide(["a.hueke", "b.hueke"], "a.hueke", false)).toEqual(["b.hueke"]);
+  });
+
+  it("reads the hidden ledgers back, without what is not a path", () => {
+    expect(ledgerSettingsFrom({ hiddenLedgers: ["a.hueke", 1] }).hiddenLedgers).toEqual([
+      "a.hueke",
+    ]);
+    expect(ledgerSettingsFrom({ hiddenLedgers: "a.hueke" }).hiddenLedgers).toEqual([]);
+  });
+});
+
+describe("recentWith", () => {
+  it("puts the ledger shown first, once, and forgets the oldest", () => {
+    const recent = (recentLedgers: readonly string[], root: string) =>
+      recentWith({ ...DEFAULT_LEDGER_SETTINGS, recentLedgers }, root);
+    expect(recent(["a.hueke", "b.hueke"], "b.hueke")).toEqual(["b.hueke", "a.hueke"]);
+    const many = Array.from({ length: 20 }, (_, i) => `${String(i)}.hueke`);
+    expect(recent(many, "new.hueke")).toEqual(["new.hueke", ...many.slice(0, 19)]);
   });
 });
 

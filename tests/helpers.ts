@@ -72,6 +72,7 @@ export function hostOf(own: Partial<Host> = {}): Host {
     openDialog: () => () => undefined,
     applyPatches: () => Promise.resolve("applied"),
     applyEdits: () => Promise.resolve("applied"),
+    createFile: () => Promise.resolve("created"),
     ...own,
   };
 }

@@ -8,6 +8,7 @@ import {
   type LedgerSettings,
   type SettingField,
 } from "../ui/settings";
+import { openNewLedger } from "../ui/views/new-ledger";
 import type HuekePlugin from "./main";
 
 /**
@@ -82,7 +83,12 @@ export class HuekeSettingTab extends PluginSettingTab {
     const list = found.createEl("ul");
     for (const root of roots) {
       const message = failures.get(root);
-      if (message === undefined) list.createEl("li", { text: root });
+      if (message === undefined)
+        list.createEl("li", {
+          text: this.plugin.settings.hiddenLedgers.includes(root)
+            ? t("settings.roots.hidden", { root })
+            : root,
+        });
       else
         list.createEl("li", {
           cls: "hueke-root-failed",
@@ -90,6 +96,7 @@ export class HuekeSettingTab extends PluginSettingTab {
         });
     }
 
+    this.#newLedger();
     for (const field of loading?.fields ?? []) this.#field(field);
     for (const group of SHARED_SETTINGS) {
       if (group === loading) continue;
@@ -109,6 +116,19 @@ export class HuekeSettingTab extends PluginSettingTab {
           if (openMode) await this.plugin.update({ openMode }, false);
         });
       });
+  }
+
+  /** A button that creates another ledger, beside those found. */
+  #newLedger(): void {
+    new Setting(this.containerEl).addButton((b) =>
+      b.setButtonText(t("newLedger.title")).onClick(() => {
+        openNewLedger(this.plugin.host, () => {
+          // The list of ledgers found has the new one.
+          // eslint-disable-next-line @typescript-eslint/no-deprecated
+          this.display();
+        });
+      }),
+    );
   }
 
   /** One of the shared settings, as Obsidian draws a setting. */

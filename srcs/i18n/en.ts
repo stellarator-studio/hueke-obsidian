@@ -4,6 +4,20 @@ export const en = {
   "store.loading": "Loading…",
   "store.none": "No ledger found. Check the ledger scope in the Hueke settings.",
   "store.failed": "Loading failed: {message}",
+  "newLedger.title": "New ledger",
+  "store.unchosen": "No ledger chosen yet.",
+  "manageLedgers.title": "Manage ledgers",
+  "manageLedgers.desc":
+    "A ledger switched off is left out of the menu; its files stay as they are.",
+  "manageLedgers.hidden": "Hidden ledgers ({count})",
+  "manageLedgers.show": "Show in the menu",
+  "manageLedgers.more": "{count} more",
+  "newLedger.file": "File",
+  "newLedger.desc":
+    "A path in the vault. The ledger's time zone will be {zone}; its settings can change it.",
+  "newLedger.create": "Create",
+  "newLedger.exists": "There is already a file at {file}.",
+  "newLedger.hidden": "The name of a file or folder cannot start with a period.",
 
   "view.page": "Hueke ledger",
   "command.page": "Open ledger",
@@ -128,6 +142,7 @@ export const en = {
   "transaction.cost": "Cost",
 
   "status.none": "Hueke: no ledger",
+  "status.unchosen": "Hueke: no ledger chosen",
   "status.loading": "Hueke: loading…",
   "status.failed": "Hueke: loading failed",
   "status.ok": "Hueke ✓",
@@ -191,6 +206,7 @@ export const en = {
   "settings.scope.desc":
     "Folders or .hueke files, one vault path per line. A file listed here is a ledger root; in a folder, every .hueke file that no other file includes is a root. Leave empty to search the whole vault.",
   "settings.roots": "Ledgers found: {count}",
+  "settings.roots.hidden": "{root} (hidden)",
   "settings.roots.failed": "{root}: loading failed: {message}",
   "settings.strict": "Strict mode",
   "settings.strict.desc": "Accounts, commodities and entities must be declared before use.",
@@ -204,7 +220,6 @@ export const en = {
   "settings.readerText.desc":
     "A ledger file's reading view shows the text of every directive, not only one line for each.",
 
-  "view.ledger.active": "Active file ({root})",
   "view.ledger.summary": "{transactions} transactions · {files} files",
   "view.catalog": "Hueke catalog",
   "catalog.accounts": "Accounts",

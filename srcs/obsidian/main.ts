@@ -10,6 +10,7 @@ import {
   getLanguage,
   MarkdownView,
   Menu,
+  normalizePath,
   Notice,
   Platform,
   Plugin,
@@ -22,6 +23,7 @@ import { chooseLanguage, setPlatformLanguage, t, type MessageKey } from "../i18n
 import { applyPatches } from "../ledger/patch";
 import type { FileEdit } from "../ledger/write";
 import type { Place } from "../ledger/place";
+import { activatable } from "../ui/dom";
 import { ledgerEditor } from "../ui/editor";
 import type { Host, PageLink, PopupLink } from "../ui/host";
 import { ICON, ICON_SVG } from "../ui/icon";
@@ -29,6 +31,7 @@ import { setIconDrawer } from "../ui/icons";
 import { isLedgerPath, LedgerStore } from "../ledger/store";
 import { CATALOG_VIEW, CatalogView } from "../ui/views/catalog";
 import { ModuleReader } from "../ui/views/module";
+import { openNewLedger } from "../ui/views/new-ledger";
 import { LEDGER_VIEW, LedgerPage, pageState } from "../ui/views/page";
 import { openDialog } from "./dialog";
 import { hideTooltip, showTooltip } from "./tooltip";
@@ -37,6 +40,9 @@ import { addEntries, OWN_MENU_SECTIONS, panelViews, PanelView } from "./view";
 
 /** How long the notice of a write, with its undo button, stays, in milliseconds. */
 const UNDO_NOTICE_MS = 10_000;
+
+/** The class of the button added to Obsidian's empty tabs. */
+const NEW_TAB_ACTION = "hueke-new-tab";
 
 export default class HuekePlugin extends Plugin {
   override settings: HuekeSettings = DEFAULT_SETTINGS;
@@ -98,7 +104,17 @@ export default class HuekePlugin extends Plugin {
       openDialog: (dialog) => openDialog(this.app, dialog),
       applyPatches: (path, base, patches) => this.#applyPatches(path, base, patches),
       applyEdits: (edits, done) => this.#applyEdits(edits, done),
+      createFile: (path, text) => this.#createFile(path, text),
     };
+
+    // Before the views, which tell it of the ledger chosen in them.
+    this.#status = this.addStatusBarItem();
+    this.#status.addClass("hueke-status", "mod-clickable");
+    this.registerDomEvent(this.#status, "click", () => {
+      // The problems it tells of, unless the page shows a ledger of its own.
+      const root = this.#pageRoot() === undefined ? this.activeRoot() : undefined;
+      void this.openView(LEDGER_VIEW, pageState(root, { tab: "diagnostics" }));
+    });
 
     this.registerView(
       LEDGER_VIEW,
@@ -108,6 +124,7 @@ export default class HuekePlugin extends Plugin {
         () => new LedgerPage(this.host),
         () => {
           this.#refreshCatalog();
+          this.#showStatus();
         },
       ),
     );
@@ -149,12 +166,12 @@ export default class HuekePlugin extends Plugin {
       name: t("command.catalog"),
       callback: () => void this.openCatalog(),
     });
-    // The page keeps the ledger chosen in it; a new one follows the active file.
+    // The page keeps the ledger chosen in it; a new one has none chosen.
     this.addRibbonIcon(ICON, t("open.page"), () => {
       void this.openView(LEDGER_VIEW);
     });
     // A new transaction is written in the page's ledger, so the page does not change ledger;
-    // without one open, in the active file's.
+    // without one chosen there, in the active file's.
     this.addCommand({
       id: "new-transaction",
       name: t("command.newTransaction"),
@@ -199,6 +216,8 @@ export default class HuekePlugin extends Plugin {
         void this.#followModes();
         // The ledger page may have opened or closed.
         this.#refreshCatalog();
+        this.#showStatus();
+        this.#updateNewTabs();
       }),
     );
     this.registerEvent(
@@ -215,11 +234,6 @@ export default class HuekePlugin extends Plugin {
       }),
     );
 
-    this.#status = this.addStatusBarItem();
-    this.#status.addClass("hueke-status", "mod-clickable");
-    this.registerDomEvent(this.#status, "click", () => {
-      this.#openTab({ tab: "diagnostics" });
-    });
     this.register(
       this.store.on(() => {
         this.#showStatus();
@@ -247,6 +261,19 @@ export default class HuekePlugin extends Plugin {
         this.app.vault.on("rename", (file, old) => {
           if (!isLedgerPath(file.path) && !isLedgerPath(old)) return;
           this.store.schedule();
+          // A ledger hidden, or shown lately, is so under its new name.
+          const { hiddenLedgers, recentLedgers } = this.settings;
+          if (hiddenLedgers.includes(old) || recentLedgers.includes(old)) {
+            const renamed = (x: string): string => (x === old ? file.path : x);
+            // Nothing is drawn again until the store has found it there.
+            this.settings = {
+              ...this.settings,
+              hiddenLedgers: hiddenLedgers.map(renamed),
+              recentLedgers: recentLedgers.map(renamed),
+            };
+            void this.saveData(this.settings);
+          }
+          void this.#followLedger(old, file.path);
           // An editor that showed the file under its old name still shows it.
           for (const leaf of this.app.workspace.getLeavesOfType("markdown"))
             if (leaf.view instanceof MarkdownView && this.#opened.get(leaf.view) === old)
@@ -257,6 +284,7 @@ export default class HuekePlugin extends Plugin {
       );
       void this.store.reload();
       void this.#ensureCatalog();
+      this.#updateNewTabs();
       // The tabs restored at start-up, or open when the plugin is enabled, stay as they were.
       for (const leaf of this.app.workspace.getLeavesOfType("markdown"))
         if (leaf.view instanceof MarkdownView && leaf.view.file?.extension === "hueke")
@@ -268,6 +296,7 @@ export default class HuekePlugin extends Plugin {
   override onunload(): void {
     for (const action of this.#actions.values()) action.remove();
     this.#actions.clear();
+    this.#clearNewTabs();
     for (const mounted of this.#readers.values()) mounted.unmount();
     this.#readers.clear();
     hideTooltip();
@@ -285,6 +314,8 @@ export default class HuekePlugin extends Plugin {
         if (leaf.view instanceof PanelView) leaf.view.panel.rebuild();
       });
       this.#showStatus();
+      this.#clearNewTabs();
+      this.#updateNewTabs();
     }
     if (reload) await this.store.reload();
     else this.#refreshViews();
@@ -335,11 +366,14 @@ export default class HuekePlugin extends Plugin {
     if (shown?.shownRoot() === root) shown.popup(link);
   }
 
-  /** Opens the form for a new transaction over the ledger page. */
+  /**
+   * Opens the form for a new transaction over the ledger page; with no ledger to write it in, the
+   * page, where one is chosen or created.
+   */
   #newTransaction(): void {
-    const root = this.#pageRoot() ?? this.activeRoot() ?? this.store.roots.keys().next().value;
+    const root = this.#pageRoot() ?? this.activeRoot();
     if (root === undefined) {
-      new Notice(t("status.none"));
+      void this.openView(LEDGER_VIEW);
       return;
     }
     void this.#openPopup(root, { kind: "form", seed: { mode: "new" } });
@@ -353,6 +387,19 @@ export default class HuekePlugin extends Plugin {
     if (!Platform.isMobile) return;
     this.app.workspace.leftSplit.collapse();
     this.app.workspace.rightSplit.collapse();
+  }
+
+  /** Creates a file and the folders it is in, then reloads, as a write does. */
+  async #createFile(path: string, text: string): Promise<"created" | "exists"> {
+    const { vault } = this.app;
+    const at = normalizePath(path);
+    // Asked of the disk: on one that ignores case, a name that differs only in it is the same file.
+    if (await vault.adapter.exists(at)) return "exists";
+    const folder = at.slice(0, Math.max(at.lastIndexOf("/"), 0));
+    if (folder !== "" && !(await vault.adapter.exists(folder))) await vault.createFolder(folder);
+    await vault.create(at, text);
+    await this.store.reload();
+    return "created";
   }
 
   /**
@@ -538,7 +585,7 @@ export default class HuekePlugin extends Plugin {
 
   /**
    * Opens the ledger page at a tab, on the ledger chosen in it: an open page keeps its ledger, a
-   * new one follows the active file.
+   * new one has none chosen.
    */
   #openTab(link: PageLink): void {
     void this.openView(LEDGER_VIEW, pageState(undefined, link));
@@ -552,6 +599,15 @@ export default class HuekePlugin extends Plugin {
     // A page in a tab not shown since start-up is not loaded yet; its saved state has the ledger.
     const saved: unknown = leaf.getViewState().state?.ledger;
     return typeof saved === "string" && this.store.roots.has(saved) ? saved : undefined;
+  }
+
+  /** Keeps the ledger pages on a ledger whose file is renamed, also those not shown yet. */
+  async #followLedger(old: string, path: string): Promise<void> {
+    for (const leaf of this.app.workspace.getLeavesOfType(LEDGER_VIEW)) {
+      await leaf.loadIfDeferred();
+      if (leaf.view instanceof PanelView && leaf.view.panel.renamed(old, path))
+        void this.app.workspace.requestSaveLayout();
+    }
   }
 
   /** Redraws the catalog when the ledger it should show has moved. */
@@ -691,6 +747,51 @@ export default class HuekePlugin extends Plugin {
     };
   }
 
+  /**
+   * A button that creates a ledger in every empty tab, among Obsidian's own, after the one that
+   * creates a note. The list they are in is not in the API; where it is missing there is no
+   * button. Newer versions draw them as buttons with an icon, older ones as lines of text.
+   */
+  #updateNewTabs(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType("empty")) {
+      const list = leaf.view.containerEl.querySelector(".empty-state-action-list");
+      if (!(list instanceof HTMLElement) || list.querySelector(`.${NEW_TAB_ACTION}`)) continue;
+      const title = t("newLedger.title");
+      const action = createDiv(`empty-state-action tappable ${NEW_TAB_ACTION}`);
+      if (list.querySelector(".text-icon-button")) {
+        action.addClass("text-icon-button", "mod-pill");
+        setIcon(action.createSpan("text-button-icon"), ICON);
+        action.createSpan({ cls: "text-button-label", text: title });
+      } else action.setText(title);
+      activatable(
+        action,
+        () => {
+          openNewLedger(this.host, (path) => void this.#openNew(leaf, path));
+        },
+        "button",
+      );
+      list.insertBefore(action, list.children[1] ?? null);
+    }
+  }
+
+  /** Opens a ledger just created: on the ledger page if one is open, else in the empty tab. */
+  async #openNew(leaf: WorkspaceLeaf, path: string): Promise<void> {
+    if (this.app.workspace.getLeavesOfType(LEDGER_VIEW).length === 0) {
+      await leaf.setViewState({ type: LEDGER_VIEW, active: true, state: pageState(path) });
+      return;
+    }
+    await this.openView(LEDGER_VIEW);
+    // As choosing it there does: without the conditions set for the ledger before.
+    const view = this.app.workspace.getLeavesOfType(LEDGER_VIEW)[0]?.view;
+    if (view instanceof PanelView && view.panel instanceof LedgerPage)
+      view.panel.chooseLedger(path);
+  }
+
+  #clearNewTabs(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType("empty"))
+      for (const el of leaf.view.containerEl.querySelectorAll(`.${NEW_TAB_ACTION}`)) el.remove();
+  }
+
   /** A dashboard button in the header of every editor showing a ledger's root, and only there. */
   #updateActions(): void {
     const shown = new Set<MarkdownView>();
@@ -719,17 +820,26 @@ export default class HuekePlugin extends Plugin {
   }
 
   /**
-   * The status of the active file's ledger, else the page's, else the first; one not loaded yet is
-   * asked for, and shown as loading meanwhile.
+   * The status of the active file's ledger, else the page's; one not loaded yet is asked for, and
+   * shown as loading meanwhile. Without either, that none is chosen, or that there is none.
    */
   #showStatus(): void {
     const { store } = this;
-    const root = this.activeRoot() ?? this.#pageRoot() ?? store.roots.keys().next().value;
+    const root = this.activeRoot() ?? this.#pageRoot();
     const entry = root === undefined ? undefined : store.ledgers.get(root);
     if (root === undefined) this.#status.removeAttribute("aria-label");
     else this.#status.setAttribute("aria-label", root);
     if (!entry) {
-      if (root === undefined) this.#status.setText(t("status.none"));
+      if (root === undefined)
+        this.#status.setText(
+          t(
+            store.problem?.kind === "loading"
+              ? "status.loading"
+              : store.roots.size > 0
+                ? "status.unchosen"
+                : "status.none",
+          ),
+        );
       else if (store.failures.has(root)) this.#status.setText(t("status.failed"));
       else {
         store.want(root);
