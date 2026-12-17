@@ -19,8 +19,16 @@
 
 .hueke-amount {
   text-align: right;
-  font-family: var(--font-monospace);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* A commodity's code after an amount: small and muted, whatever the amount's color. */
+.hueke-unit,
+.hueke-group-unit {
+  color: var(--text-muted);
+  font-size: var(--hueke-number-small-size);
+  font-weight: normal;
 }
 
 .hueke-negative {
@@ -133,4 +141,16 @@ tr.hueke-link:hover td {
 .hueke-step-more {
   display: block;
   margin: var(--size-4-4) auto 0;
+}
+
+/* A fraction in an amount, numerator over denominator, in small type, not raising the line. */
+.hueke-fraction {
+  margin-left: 0.15em;
+  font-size: 0.8em;
+}
+
+.hueke-fraction sup,
+.hueke-fraction sub {
+  font-size: 0.85em;
+  line-height: 0;
 }

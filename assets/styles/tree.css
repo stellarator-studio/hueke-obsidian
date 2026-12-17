@@ -74,7 +74,7 @@
   margin-inline-start: auto;
   padding-inline-start: var(--size-4-2);
   text-align: right;
-  font-family: var(--font-monospace);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 

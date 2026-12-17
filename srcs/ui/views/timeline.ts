@@ -15,7 +15,7 @@ import type { StatusKind } from "../../ledger/status";
 import { drawInSteps, type Steps } from "./steps";
 import { activatable, createDiv, createSpan } from "../dom";
 import { statusIcon } from "./status";
-import { entityChip, zoneChip, type ChipEntity } from "./controls";
+import { amountInto, entityChip, zoneChip, type ChipEntity } from "./controls";
 
 export function timeline(el: HTMLElement): HTMLElement {
   return createDiv(el, { cls: "hueke-timeline" });
@@ -126,10 +126,15 @@ function scrollToItem(el: HTMLElement): void {
   view.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
 }
 
-/** A figure as text, marked negative for its color. */
+/**
+ * A figure as text, marked negative for its color. Amounts in several commodities are on lines of
+ * their own, joined by line breaks.
+ */
 export interface Figure {
   readonly text: string;
   readonly negative: boolean;
+  /** The exact amount when `text` is rounded, shown on hover (`Presenter.exact`). */
+  readonly exact?: string;
   /**
    * Whether money came in or went out, in the heatmap's colors, in place of `negative`'s:
    * "positive" or "negative", or "neutral" for a figure with no sign; blue and orange with
@@ -141,6 +146,18 @@ export interface Figure {
   readonly lead?: string;
   /** Worked out rather than written, such as quantity × unit price; shown faint, with why. */
   readonly derived?: boolean;
+  /**
+   * Amounts in several commodities, one line each, each colored by its own sign, in place of
+   * `text`'s lines; the figure's own color is then not used.
+   */
+  readonly parts?: readonly FigurePart[];
+}
+
+/** One commodity's line of a figure, colored as a figure is. */
+interface FigurePart {
+  readonly text: string;
+  readonly negative: boolean;
+  readonly tone?: "positive" | "negative" | "neutral";
 }
 
 export interface CardLine {
@@ -473,18 +490,52 @@ function totalsText(p: Posting, show: Presenter): string | undefined {
 }
 
 /** A figure's color: its tone's, else red when negative. */
-function toneClass(f: Figure): string {
+function toneClass(f: Pick<Figure, "tone" | "negative" | "colorBlind">): string {
   if (f.tone === undefined) return f.negative ? " hueke-negative" : "";
-  return ` hueke-tone-${f.tone}${f.colorBlind === true ? " is-color-blind" : ""}`;
+  return toneClasses(f.tone, f.colorBlind === true);
+}
+
+/**
+ * The classes of a tone, the heatmap's colors, blue and orange for the color-blind; none if
+ * neutral.
+ */
+export function toneClasses(
+  tone: "positive" | "negative" | "neutral",
+  colorBlind: boolean,
+): string {
+  return ` hueke-tone-${tone}${colorBlind ? " is-color-blind" : ""}`;
 }
 
 function figure(el: HTMLElement, f: Figure, cls: string): void {
   const span = createSpan(el, {
-    cls: `hueke-amount ${cls}${toneClass(f)}${f.derived === true ? " hueke-derived" : ""}`,
-    ...(f.lead === undefined && { text: f.text }),
-    ...(f.derived === true && { attr: { title: t("transaction.breakdown.derived") } }),
+    cls: `hueke-amount ${cls}${f.parts ? "" : toneClass(f)}${f.derived === true ? " hueke-derived" : ""}`,
+    ...((f.derived === true || f.exact !== undefined) && {
+      attr: {
+        title: [f.exact, f.derived === true ? t("transaction.breakdown.derived") : undefined]
+          .filter((x) => x !== undefined)
+          .join("\n"),
+      },
+    }),
   });
-  if (f.lead === undefined) return;
-  createSpan(span, { cls: "hueke-figure-lead", text: f.lead });
-  createSpan(span, { text: f.text });
+  // Amounts in several commodities, one per line, each in its own color when given as parts;
+  // fractions in small type.
+  const body = (el: HTMLElement): void => {
+    if (!f.parts) {
+      amountInto(el, f.text);
+      return;
+    }
+    for (const p of f.parts)
+      amountInto(
+        createSpan(el, {
+          cls: `hueke-figure-part${toneClass({ ...p, colorBlind: f.colorBlind === true })}`,
+        }),
+        p.text,
+      );
+  };
+  if (f.lead === undefined) {
+    body(span);
+    return;
+  }
+  amountInto(createSpan(span, { cls: "hueke-figure-lead" }), f.lead);
+  body(createSpan(span));
 }

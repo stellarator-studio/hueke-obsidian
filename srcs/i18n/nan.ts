@@ -50,6 +50,8 @@ export const nan: Bilingual = {
   "page.tab.obligations": { hani: "應收應付", latn: "Ìng-siu ìng-hù" },
   "page.tab.reports": { hani: "家己的統計", latn: "Ka-tī ê thóng-kè" },
   "page.tab.diagnostics": { hani: "診斷", latn: "Tsín-tuān" },
+  "number.decimals": { hani: "小數", latn: "Sió-sòo" },
+  "number.fractions": { hani: "分數", latn: "Hun-sòo" },
   "page.hideAmounts": { hani: "共金額藏起來", latn: "Kā kim-gia̍h tshàng--khí-lâi" },
   "page.showAmounts": { hani: "共金額顯示出來", latn: "Kā kim-gia̍h hián-sī--tshut-lâi" },
   "page.tab.query": { hani: "查詢", latn: "Tshâ-sûn" },
@@ -164,6 +166,15 @@ export const nan: Bilingual = {
   "status.pending": { hani: "猶未核對", latn: "Iáu-buē ha̍k-tuì" },
   "status.planned": { hani: "預計", latn: "Ī-kè" },
   "status.cancelled": { hani: "取消矣", latn: "Tshú-siau--ah" },
+  "settings.fractions": { hani: "四捨五入的金額", latn: "Sù-siá-ngóo-ji̍p ê kim-gia̍h" },
+  "settings.fractions.desc": {
+    hani: "揀分數就寫精確的值。",
+    latn: "Kíng hun-sòo tō siá tsing-khak ê ta̍t.",
+  },
+  "settings.hideAmounts.desc": {
+    hani: "金額攏寫做星號。",
+    latn: "Kim-gia̍h lóng siá-tsò tshenn-hō.",
+  },
 
   "settings.display": { hani: "顯示", latn: "Hián-sī" },
   "settings.language": { hani: "介面語言", latn: "Kài-bīn gí-giân" },
@@ -176,6 +187,13 @@ export const nan: Bilingual = {
     latn: "Tuè Obsidian ({language})",
   },
   "settings.loading": { hani: "載入", latn: "Tsài-ji̍p" },
+  "settings.bigNumbers": { hani: "大數字", latn: "Tuā sòo-jī" },
+  "settings.bigNumbers.desc": {
+    hani: "總覽卡片頂懸七位以上的數字按怎寫較短。指咧就看會著規个數字。",
+    latn: "Tsóng-lám khá-phìnn tíng-kuân tshit uī í-siōng ê sòo-jī án-tsuánn siá khah té. Kí--leh tō khuànn ē tio̍h kui ê sòo-jī.",
+  },
+  "settings.bigNumbers.auto": { hani: "綴介面的語言", latn: "Tuè kài-bīn ê gí-giân" },
+  "settings.bigNumbers.full": { hani: "寫規个", latn: "Siá kui ê" },
   "settings.flip": {
     hani: "共收入佮支出的正負號倒反",
     latn: "Kā siu-ji̍p kah tsi-tshut ê tsiànn-hū-hō tò-píng",

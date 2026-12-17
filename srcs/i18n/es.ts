@@ -34,6 +34,8 @@ export const es: Messages = {
   "page.tab.obligations": "Obligaciones",
   "page.tab.reports": "Informes personalizados",
   "page.tab.diagnostics": "Diagnósticos",
+  "number.decimals": "Decimales",
+  "number.fractions": "Fracciones",
   "page.hideAmounts": "Ocultar importes",
   "page.showAmounts": "Mostrar importes",
   "page.tab.query": "Consulta",
@@ -118,6 +120,11 @@ export const es: Messages = {
   "status.pending": "Sin conciliar",
   "status.planned": "Previsto",
   "status.cancelled": "Cancelado",
+  "settings.fractions": "Importes redondeados",
+  "settings.fractions.desc":
+    "Los importes se redondean al mostrarse; con fracciones, se escriben exactos.",
+  "settings.hideAmounts.desc":
+    "Escribe cada importe con asteriscos, por ejemplo cuando otros ven la pantalla.",
 
   "settings.display": "Visualización",
   "settings.language": "Idioma de la interfaz",
@@ -125,6 +132,11 @@ export const es: Messages = {
     "El idioma de las vistas y los ajustes de Hueke. Algunos nombres, como los de los comandos, cambian tras reiniciar.",
   "settings.language.auto": "Igual que Obsidian ({language})",
   "settings.loading": "Carga",
+  "settings.bigNumbers": "Cifras grandes",
+  "settings.bigNumbers.desc":
+    "Cómo se escribe en corto una cifra de siete dígitos o más en las tarjetas del resumen. Al pasar el puntero se ve entera.",
+  "settings.bigNumbers.auto": "Según el idioma de la interfaz",
+  "settings.bigNumbers.full": "Completas",
   "settings.flip": "Invertir el signo de ingresos y gastos",
   "settings.flip.desc":
     "En el libro, los ingresos son negativos y los gastos positivos. Invertidos, se muestran desde tu lado: ingresos positivos, gastos negativos.",

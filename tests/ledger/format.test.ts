@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { roundedValue, shownName } from "../../srcs/ledger/format";
+import { mixedParts, reducedFraction, roundedValue, shownName } from "../../srcs/ledger/format";
 import { diagnosticPlace } from "../../srcs/ledger/place";
 import { postingRows } from "../../srcs/ledger/rows";
 import { statusOf } from "../../srcs/ledger/status";
@@ -23,6 +23,32 @@ commodity EUR
 `),
     );
     expect(text({ value: "1234.5", commodity: "EUR" })).toBe("1.234,50");
+  });
+});
+
+describe("mixedParts", () => {
+  it("splits a fraction above one into its whole part and the fraction left", () => {
+    expect(mixedParts("1000/3")).toEqual({ whole: "333", rest: "1/3" });
+    expect(mixedParts("-155/6")).toEqual({ whole: "-25", rest: "5/6" });
+  });
+
+  it("has nothing for a decimal or a fraction below one", () => {
+    expect(mixedParts("12.5")).toBeUndefined();
+    expect(mixedParts("-1/6")).toBeUndefined();
+  });
+});
+
+describe("reducedFraction", () => {
+  it("writes decimals and fractions in lowest terms", () => {
+    expect(reducedFraction("-12.5")).toBe("-25/2");
+    expect(reducedFraction("2000/6")).toBe("1000/3");
+    expect(reducedFraction("12.00")).toBe("12");
+    expect(reducedFraction("-0")).toBe("0");
+  });
+
+  it("has nothing when the denominator is above the largest asked for", () => {
+    expect(reducedFraction("0.123", 100)).toBeUndefined();
+    expect(reducedFraction("0.125", 100)).toBe("1/8");
   });
 });
 

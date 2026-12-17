@@ -36,7 +36,13 @@ function ledgerOf(): Hueke {
 
 describe("withPrice", () => {
   const hueke = ledgerOf();
-  const show = presenter(hueke, { flipIncomeExpense: true, negative: "minus", hideAmounts: false });
+  const show = presenter(hueke, {
+    flipIncomeExpense: true,
+    negative: "minus",
+    hideAmounts: false,
+    fractions: false,
+    bigNumbers: "full",
+  });
   const posting = (id: string, account: string) => {
     const p = hueke.transactions
       .find((t) => t.id === id)

@@ -33,6 +33,8 @@ export const en = {
   "page.tab.obligations": "Obligations",
   "page.tab.reports": "Custom reports",
   "page.tab.diagnostics": "Diagnostics",
+  "number.decimals": "Decimals",
+  "number.fractions": "Fractions",
   "page.hideAmounts": "Hide amounts",
   "page.showAmounts": "Show amounts",
   "page.tab.query": "Query",
@@ -116,6 +118,11 @@ export const en = {
   "status.pending": "Not cleared",
   "status.planned": "Planned",
   "status.cancelled": "Cancelled",
+  "settings.fractions": "Rounded amounts",
+  "settings.fractions.desc":
+    "Amounts are rounded for display; with fractions, they are written exactly.",
+  "settings.hideAmounts.desc":
+    "Write every amount as asterisks, such as when others can see the screen.",
 
   "settings.display": "Display",
   "settings.language": "Interface language",
@@ -123,6 +130,11 @@ export const en = {
     "The language of Hueke's views and settings. Some names, such as those of commands, change after a restart.",
   "settings.language.auto": "Same as Obsidian ({language})",
   "settings.loading": "Loading",
+  "settings.bigNumbers": "Large figures",
+  "settings.bigNumbers.desc":
+    "How a figure of seven digits or more is written on the overview's cards, in short. Hovering shows it whole.",
+  "settings.bigNumbers.auto": "Same as the interface language",
+  "settings.bigNumbers.full": "In full",
   "settings.flip": "Flip the signs of income and expense",
   "settings.flip.desc":
     "In the ledger, income is negative and expense positive. Flipped, they are shown from your side: income positive, expense negative.",

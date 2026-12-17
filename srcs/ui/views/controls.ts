@@ -17,12 +17,10 @@ export function textField(
   value: string,
   placeholder: string,
   onChange: (value: string) => void,
-  options: { readonly list?: string } = {},
 ): HTMLInputElement {
   const field = createEl(parent, "label", { cls: "hueke-field" });
   createSpan(field, { text: label });
   const input = createEl(field, "input", { type: "text", value, placeholder });
-  if (options.list !== undefined) input.setAttribute("list", options.list);
   input.addEventListener("change", () => {
     onChange(input.value);
   });
@@ -136,9 +134,51 @@ export function amountsCell(
   return cell;
 }
 
+/** A fraction in amount text: a numerator and a denominator, each digits with any marks. */
+const FRACTION = /(\d[\d.,']*)\/(\d[\d.,']*)/g;
+
+/**
+ * A commodity code ending a line of amount text, after its value (a digit, a closing parenthesis,
+ * the asterisks of a hidden amount, or the unit of a large figure in short, such as `萬` or `M`):
+ * `NTD` in `-1,234 NTD` and in `1,234.6萬 NTD`. A commodity written through its format, such as
+ * `$1,234`, has none.
+ */
+const UNIT = /(?<=[\d)*KMBT萬億兆]) ([^\s\d()][^\s()]*)$/gmu;
+
+/**
+ * Writes amount text into `el`: each commodity code after a value small and muted, not in the
+ * amount's color, as a group ledger's table writes it; each fraction in small type, numerator
+ * over denominator, as `333 ¹⁄₃`; the rest as it is, line breaks included.
+ */
+export function amountInto(el: HTMLElement, text: string): void {
+  let at = 0;
+  for (const m of text.matchAll(UNIT)) {
+    fractionsInto(el, text.slice(at, m.index));
+    el.append(" ");
+    createSpan(el, { cls: "hueke-unit", text: m[1] ?? "" });
+    at = m.index + m[0].length;
+  }
+  fractionsInto(el, text.slice(at));
+}
+
+/** Writes text into `el`, each fraction in it in small type, numerator over denominator. */
+function fractionsInto(el: HTMLElement, text: string): void {
+  let at = 0;
+  for (const m of text.matchAll(FRACTION)) {
+    el.append(text.slice(at, m.index));
+    const f = createSpan(el, { cls: "hueke-fraction" });
+    createEl(f, "sup", { text: m[1] ?? "" });
+    f.append("⁄");
+    createEl(f, "sub", { text: m[2] ?? "" });
+    at = m.index + m[0].length;
+  }
+  el.append(text.slice(at));
+}
+
 /**
  * An amount shown as for `account`, marked when it reads as negative: a span, or a `div` on a
- * line of its own; `cls` adds classes, such as `hueke-amount`.
+ * line of its own; `cls` adds classes, such as `hueke-amount`. A rounded amount shows its exact
+ * value on hover.
  */
 export function amountText(
   parent: HTMLElement,
@@ -148,10 +188,13 @@ export function amountText(
   o: { readonly tag?: "span" | "div"; readonly cls?: string } = {},
 ): HTMLElement {
   const negative = show.negative(amount, account) ? "hueke-negative" : "";
-  return createEl(parent, o.tag ?? "span", {
+  const exact = show.exact(amount, account);
+  const el = createEl(parent, o.tag ?? "span", {
     cls: `${o.cls ?? ""} ${negative}`,
-    text: show.amount(amount, account),
+    ...(exact !== undefined && { attr: { title: exact } }),
   });
+  amountInto(el, show.amount(amount, account));
+  return el;
 }
 
 /** Adds label–value pairs to a definition list; a value can also be drawn by `fill`. */
@@ -162,7 +205,7 @@ export function factList(
     if (value === undefined && !fill) return;
     createEl(dl, "dt", { text: label });
     const dd = createEl(dl, "dd");
-    if (value !== undefined) dd.textContent = value;
+    if (value !== undefined) amountInto(dd, value);
     fill?.(dd);
   };
 }

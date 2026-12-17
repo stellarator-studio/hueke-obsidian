@@ -40,6 +40,56 @@ export function roundedValue(value: string, places: number): string {
   return `${negative ? "-" : ""}${whole}${fraction ? `.${fraction}` : ""}`;
 }
 
+/**
+ * A fraction above one, such as `"-1000/3"`, as its whole part and the proper fraction left,
+ * `{ whole: "-333", rest: "1/3" }`; undefined for a decimal or a fraction below one.
+ */
+export function mixedParts(value: string): { whole: string; rest: string } | undefined {
+  const match = /^(-?)(\d+)\/(\d+)$/.exec(value);
+  if (!match) return undefined;
+  const [, sign = "", n = "0", d = "1"] = match;
+  const numerator = BigInt(n);
+  const denominator = BigInt(d);
+  const whole = numerator / denominator;
+  if (whole === BigInt(0)) return undefined;
+  return {
+    whole: `${sign}${whole.toString()}`,
+    rest: `${(numerator % denominator).toString()}/${d}`,
+  };
+}
+
+/**
+ * An exact value, a decimal or a fraction, as a fraction in lowest terms: `"-12.5"` is
+ * `"-25/2"`, `"2000/6"` is `"1000/3"`, a whole number such as `"12"` stays as it is. With
+ * `maxDenominator`, undefined when the denominator is above it.
+ */
+export function reducedFraction(value: string, maxDenominator?: number): string | undefined {
+  const negative = value.startsWith("-");
+  const unsigned = negative ? value.slice(1) : value;
+  const slash = unsigned.indexOf("/");
+  let numerator: bigint;
+  let denominator: bigint;
+  if (slash >= 0) {
+    numerator = BigInt(unsigned.slice(0, slash));
+    denominator = BigInt(unsigned.slice(slash + 1));
+  } else {
+    const [whole = "0", fraction = ""] = unsigned.split(".");
+    numerator = BigInt(`${whole}${fraction}` || "0");
+    denominator = BigInt(10) ** BigInt(fraction.length);
+  }
+  let a = numerator;
+  let b = denominator;
+  while (b !== BigInt(0)) [a, b] = [b, a % b];
+  if (a > BigInt(1)) {
+    numerator /= a;
+    denominator /= a;
+  }
+  if (maxDenominator !== undefined && denominator > BigInt(maxDenominator)) return undefined;
+  const sign = negative && numerator !== BigInt(0) ? "-" : "";
+  if (denominator === BigInt(1)) return `${sign}${numerator.toString()}`;
+  return `${sign}${numerator.toString()}/${denominator.toString()}`;
+}
+
 /** The display name of an account or entity in place of its ID, when `names` is on. */
 export function shownName(
   ledger: Hueke,

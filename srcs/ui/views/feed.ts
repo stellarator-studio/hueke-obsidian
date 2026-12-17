@@ -12,6 +12,7 @@ import {
   type Transaction,
 } from "@hueke/hueke";
 import { t } from "../../i18n";
+import { exactOf } from "../../ledger/display";
 import { balanceLink, calendarLink, entityLink, postingLink, tagLink } from "../host";
 import {
   assertionDifference,
@@ -120,9 +121,17 @@ export function transactionCard(
     entities: entityChips(c, tx.refs),
     ...(first && {
       figure: {
-        text: top.amounts.map((x) => c.show.amount(x, top.account)).join(", "),
+        text: top.amounts.map((x) => c.show.amount(x, top.account)).join("\n"),
         negative: c.show.negative(first, top.account),
         tone: headlineTone(c, top.amounts, top.account, top.signed),
+        // In several commodities, each line in the color of its own sign.
+        ...(top.amounts.length > 1 && {
+          parts: top.amounts.map((x) => ({
+            text: c.show.amount(x, top.account),
+            negative: c.show.negative(x, top.account),
+            tone: amountTone(c, x, top.account, top.signed),
+          })),
+        }),
         ...(top.given && {
           lead: `${top.given.map((x) => c.show.amount(x)).join(", ")} →`,
         }),
@@ -180,7 +189,6 @@ function postingLines(
   current?: LinkedSubject,
 ): { lines: CardLine[]; more?: number } {
   const { ledger, show } = c;
-  const status = statusOf(tx);
   const postings = postingOrder(ledger, tx.postings);
   const group = groupOf(ledger, tx);
   const lines = postings.map((p): CardLine => ({
@@ -205,10 +213,10 @@ function postingLines(
     ...(obligationOf(ledger, p.account) !== undefined &&
       subjectMark(c, linkedSubject(ledger, tx, [p]), current)),
     ...withPrice(p, show, group !== undefined),
-    ...(statusOf(tx, p) !== status && { status: statusOf(tx, p) }),
     figure: {
       text: show.amount(p.amount, p.account),
       negative: show.negative(p.amount, p.account),
+      ...exactOf(show, p.amount, p.account),
     },
   }));
   const shown = arrowLines(postings, lines, top) ?? lines;
@@ -286,8 +294,14 @@ export function eventCard(
     ...(spent &&
       first && {
         figure: {
-          text: spent.amounts.map((x) => show.amount(x, spent.account)).join(", "),
+          text: spent.amounts.map((x) => show.amount(x, spent.account)).join("\n"),
           negative: show.negative(first, spent.account),
+          ...(spent.amounts.length > 1 && {
+            parts: spent.amounts.map((x) => ({
+              text: show.amount(x, spent.account),
+              negative: show.negative(x, spent.account),
+            })),
+          }),
         },
       }),
     lines: [],
@@ -526,10 +540,12 @@ export function assertionCard(
     figure: {
       text: show.amount(difference, b.account),
       negative: show.negative(difference, b.account),
+      ...exactOf(show, difference, b.account),
     },
     running: {
       text: show.amount(b.amount, b.account),
       negative: show.negative(b.amount, b.account),
+      ...exactOf(show, b.amount, b.account),
     },
     note: a.diagnostics.map((d) => d.message).join(" · "),
     ...(entity !== undefined && {
@@ -647,6 +663,7 @@ export function postingCard(
     figure: {
       text: show.amount(r.posting.amount, account),
       negative: show.negative(r.posting.amount, account),
+      ...exactOf(show, r.posting.amount, account),
       tone: amountTone(c, r.posting.amount, account, true),
       colorBlind: c.host.settings().colorBlind,
     },
@@ -654,6 +671,7 @@ export function postingCard(
       running: {
         text: show.amount(o.running, account),
         negative: show.negative(o.running, account),
+        ...exactOf(show, o.running, account),
       },
     }),
     onOpen: () => {

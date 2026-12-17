@@ -12,7 +12,7 @@ import {
   type LanguageChoice,
   type MessageKey,
 } from "../i18n";
-import { DEFAULT_DISPLAY, type NegativeStyle } from "../ledger/display";
+import { DEFAULT_DISPLAY, type BigNumbers, type NegativeStyle } from "../ledger/display";
 import { reportsFrom, type ReportDefinition } from "../ledger/reports";
 import { savedObject, savedText } from "../ledger/saved";
 import type { LoadSettings } from "../ledger/store";
@@ -25,6 +25,10 @@ export interface LedgerSettings extends LoadSettings {
   readonly negative: NegativeStyle;
   /** Write every amount as asterisks; toggled from the ledger page's menu. */
   readonly hideAmounts: boolean;
+  /** Write rounded amounts exactly, as fractions. */
+  readonly fractions: boolean;
+  /** How large figures are written in short, such as on the overview's cards. */
+  readonly bigNumbers: BigNumbers;
   /** Heatmap colors every kind of color vision tells apart: blue and orange for green and red. */
   readonly colorBlind: boolean;
   readonly reports: readonly ReportDefinition[];
@@ -44,6 +48,11 @@ const negativeFrom = (value: unknown): NegativeStyle =>
 
 const languageFrom = (value: unknown): LanguageChoice => LOCALES.find((l) => l === value) ?? "auto";
 
+const BIG_NUMBERS: readonly BigNumbers[] = ["auto", "full", "western", "eastern"];
+
+const bigNumbersFrom = (value: unknown): BigNumbers =>
+  BIG_NUMBERS.find((b) => b === value) ?? "auto";
+
 /** Settings read back from saved data; anything missing or unknown takes its default. */
 export function ledgerSettingsFrom(data: unknown): LedgerSettings {
   const d = savedObject(data);
@@ -54,6 +63,8 @@ export function ledgerSettingsFrom(data: unknown): LedgerSettings {
     flipIncomeExpense: d.flipIncomeExpense !== false,
     negative: negativeFrom(d.negative),
     hideAmounts: d.hideAmounts === true,
+    fractions: d.fractions === true,
+    bigNumbers: bigNumbersFrom(d.bigNumbers),
     colorBlind: d.colorBlind === true,
     reports: reportsFrom(d.reports),
   };
@@ -62,7 +73,10 @@ export function ledgerSettingsFrom(data: unknown): LedgerSettings {
 interface FieldBase {
   readonly name: MessageKey;
   readonly desc: MessageKey;
-  /** Whether a change reloads the ledgers, as one that changes which ledgers there are or how they load. */
+  /**
+   * Whether a change reloads the ledgers, as one that changes which ledgers there are or how they
+   * load.
+   */
   readonly reload: boolean;
 }
 
@@ -108,6 +122,32 @@ export const SHARED_SETTINGS: readonly SettingGroup[] = [
         set: (v) => ({ language: languageFrom(v) }),
       },
       {
+        kind: "choice",
+        name: "settings.fractions",
+        desc: "settings.fractions.desc",
+        reload: false,
+        options: () => [
+          ["decimals", `${t("number.decimals")}: 333.33`],
+          ["fractions", `${t("number.fractions")}: 333 1/3`],
+        ],
+        get: (s) => (s.fractions ? "fractions" : "decimals"),
+        set: (v) => ({ fractions: v === "fractions" }),
+      },
+      {
+        kind: "choice",
+        name: "settings.bigNumbers",
+        desc: "settings.bigNumbers.desc",
+        reload: false,
+        options: () => [
+          ["auto", t("settings.bigNumbers.auto")],
+          ["full", `${t("settings.bigNumbers.full")}: 12,345,678`],
+          ["western", "12.35M (K, M, B, T)"],
+          ["eastern", "1,234.6萬 (萬, 億, 兆)"],
+        ],
+        get: (s) => s.bigNumbers,
+        set: (v) => ({ bigNumbers: bigNumbersFrom(v) }),
+      },
+      {
         kind: "toggle",
         name: "settings.flip",
         desc: "settings.flip.desc",
@@ -134,6 +174,14 @@ export const SHARED_SETTINGS: readonly SettingGroup[] = [
         reload: false,
         get: (s) => s.colorBlind,
         set: (colorBlind) => ({ colorBlind }),
+      },
+      {
+        kind: "toggle",
+        name: "page.hideAmounts",
+        desc: "settings.hideAmounts.desc",
+        reload: false,
+        get: (s) => s.hideAmounts,
+        set: (hideAmounts) => ({ hideAmounts }),
       },
     ],
   },

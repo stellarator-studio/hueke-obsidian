@@ -106,12 +106,12 @@
   color: var(--text-faint);
 }
 
-/* A posting's cost and price, under its amount. */
+/* A posting's cost and price, under its amount, as written in the ledger: in its font. */
 .hueke-card-price {
   text-align: end;
-  font-size: var(--font-ui-smaller);
+  font-family: var(--font-monospace);
+  font-size: var(--hueke-number-small-size);
   color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
 }
 
 .hueke-card-chips {
@@ -234,7 +234,7 @@
 }
 
 .hueke-card-time {
-  font-family: var(--font-monospace);
+  font-variant-numeric: tabular-nums;
 }
 
 .hueke-card-running {
@@ -246,6 +246,20 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: var(--size-4-2);
+}
+
+/* The headline amount keeps its width: amounts in several commodities one per line, right-aligned,
+   and the title takes what is left. */
+.hueke-card-head > .hueke-amount {
+  flex: 0 0 auto;
+  white-space: pre;
+  text-align: right;
+  font-weight: var(--hueke-number-lead-weight);
+}
+
+/* One commodity's line of a figure in several, in the color of its own sign. */
+.hueke-figure-part {
+  display: block;
 }
 
 /* The rule under a headline amount, as wide as the amount, setting it off from the lines' amounts. */

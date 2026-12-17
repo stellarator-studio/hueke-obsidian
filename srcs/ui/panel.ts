@@ -229,7 +229,16 @@ export abstract class LedgerPanel {
 
   /** How amounts are shown in a ledger, by the display settings. */
   protected presenter(entry: LedgerEntry): Presenter {
-    return presenter(entry.ledger, this.host.settings());
+    const settings = this.host.settings();
+    // Large figures follow the interface language unless the setting says: 萬 and 億 for the
+    // languages of Taiwan, thousands and millions for the others.
+    const bigNumbers =
+      settings.bigNumbers !== "auto"
+        ? settings.bigNumbers
+        : formatLocale() === "zh-TW"
+          ? "eastern"
+          : "western";
+    return presenter(entry.ledger, { ...settings, bigNumbers });
   }
 
   /** How far the panel is scrolled down, in pixels. */
