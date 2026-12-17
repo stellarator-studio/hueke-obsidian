@@ -24,15 +24,17 @@ export type FileNode =
       readonly place: Place;
     };
 
+/** How many transactions a module writes. */
+export const countTransactions = (module: ModuleData): number =>
+  module.items.filter((i) => i.kind === "transaction").length;
+
 /** The root's tree, or none when the root was not loaded. */
 export const fileTree = perLedger((ledger: Hueke): readonly FileNode[] => {
   const seen = new Set<SourcePath>();
   const node = (path: SourcePath, module: ModuleData): FileNode => {
     seen.add(path);
     const children: FileNode[] = [];
-    let transactions = 0;
     for (const item of module.items) {
-      if (item.kind === "transaction") transactions++;
       if (item.kind !== "include") continue;
       const resolved = resolvePath(path, item.args[0] ?? "");
       if (!("path" in resolved)) continue;
@@ -45,7 +47,7 @@ export const fileTree = perLedger((ledger: Hueke): readonly FileNode[] => {
         });
       else if (!seen.has(resolved.path)) children.push(node(resolved.path, next));
     }
-    return { path, missing: false, transactions, children };
+    return { path, missing: false, transactions: countTransactions(module), children };
   };
   const root = ledger.data.get(ledger.root);
   return root === undefined ? [] : [node(ledger.root, root)];

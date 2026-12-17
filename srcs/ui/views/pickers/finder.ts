@@ -28,8 +28,8 @@ interface FinderOptions {
 
 /**
  * A list floating under its parent, to choose one item, with a search box on top when it is
- * searchable. A press outside the parent or Escape closes it. Returns what takes the focus first: the
- * search box, else the first item.
+ * searchable. A press outside the parent or Escape closes it. Returns what takes the focus first:
+ * the search box, else the first item.
  */
 export function finder(parent: HTMLElement, o: FinderOptions): HTMLElement {
   const s = searchList(parent, "hueke-finder", o);

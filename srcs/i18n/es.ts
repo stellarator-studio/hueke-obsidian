@@ -108,6 +108,7 @@ export const es: Messages = {
 
   "status.none": "Hueke: sin libro",
   "status.loading": "Hueke: cargando…",
+  "status.failed": "Hueke: error al cargar",
   "status.ok": "Hueke ✓",
   "status.problems": "Hueke: {errors} errores, {warnings} avisos",
 

@@ -107,6 +107,7 @@ export const hak: Messages = {
 
   "status.none": "Hueke：無數簿",
   "status.loading": "Hueke：載入中…",
+  "status.failed": "Hueke：載入失敗",
   "status.ok": "Hueke ✓",
   "status.problems": "Hueke：{errors} 隻錯誤、{warnings} 隻警告",
 

@@ -51,7 +51,7 @@ interface AccountState extends TimelineSaved {
    * The record to scroll to, a Balance assertion or a posting, as a link gives it; kept until the
    * view tried to scroll to it once, so the step of navigation carries it.
    */
-  readonly focus?: TimelineFocus;
+  readonly focus: TimelineFocus | null;
 }
 
 export class AccountTab implements PageTab<AccountState> {
@@ -91,7 +91,7 @@ export class AccountTab implements PageTab<AccountState> {
       mode: MODES.find((m) => m === s.mode) ?? "postings",
       commodity: savedText(s, "commodity", ""),
       reconcile: this.#reconcile.parse(s.reconcile),
-      ...focusFrom(s.focus),
+      focus: focusFrom(s.focus),
     };
   }
 
@@ -102,7 +102,8 @@ export class AccountTab implements PageTab<AccountState> {
       mode: this.#mode,
       commodity: this.#commodity,
       reconcile: this.#reconcile.save(),
-      ...(this.#focus !== undefined && { focus: this.#focus }),
+      // Always saved: a state without one, such as a link's, scrolls nowhere.
+      focus: this.#focus ?? null,
     };
   }
 
@@ -112,7 +113,7 @@ export class AccountTab implements PageTab<AccountState> {
     this.#mode = state.mode;
     this.#commodity = state.commodity;
     this.#reconcile.restore(state.reconcile);
-    this.#focus = state.focus;
+    this.#focus = state.focus ?? undefined;
     this.#crumbs.reset();
   }
 
@@ -206,11 +207,10 @@ export class AccountTab implements PageTab<AccountState> {
 }
 
 /** The record to scroll to, read back from saved state; anything else is none. */
-function focusFrom(state: unknown): { focus?: TimelineFocus } {
-  if (state === undefined) return {};
+function focusFrom(state: unknown): TimelineFocus | null {
+  if (state === undefined || state === null) return null;
   const s = savedObject(state);
-  if (typeof s.balance === "number" && Number.isInteger(s.balance))
-    return { focus: { balance: s.balance } };
-  if (typeof s.posting === "string" && s.posting !== "") return { focus: { posting: s.posting } };
-  return {};
+  if (typeof s.balance === "number" && Number.isInteger(s.balance)) return { balance: s.balance };
+  if (typeof s.posting === "string" && s.posting !== "") return { posting: s.posting };
+  return null;
 }

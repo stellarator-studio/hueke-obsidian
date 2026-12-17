@@ -149,6 +149,18 @@ export interface TabOrder {
   set(order: Order): void;
 }
 
+/** An order of dates held on its own, starting at `initial`; `changed` runs after each change. */
+export function orderCell(initial: Order, changed?: () => void): TabOrder {
+  let order = initial;
+  return {
+    get: () => order,
+    set: (value) => {
+      order = value;
+      changed?.();
+    },
+  };
+}
+
 /** An order read back from saved state; anything else is the default. */
 export function orderFrom(value: unknown, fallback: Order): Order {
   return value === "asc" || value === "desc" ? value : fallback;
@@ -168,7 +180,6 @@ export interface TimelineSaved {
  */
 export class TimelineState {
   #filters: Filters = NO_FILTERS;
-  #order: Order;
   readonly #defaultOrder: Order;
   #shown = 0;
 
@@ -176,7 +187,6 @@ export class TimelineState {
   readonly order: TabOrder;
 
   constructor(offered: readonly Condition[], defaultOrder: Order = "desc") {
-    this.#order = defaultOrder;
     this.#defaultOrder = defaultOrder;
     this.conditions = {
       offered,
@@ -186,13 +196,9 @@ export class TimelineState {
         this.#shown = 0;
       },
     };
-    this.order = {
-      get: () => this.#order,
-      set: (order) => {
-        this.#order = order;
-        this.#shown = 0;
-      },
-    };
+    this.order = orderCell(defaultOrder, () => {
+      this.#shown = 0;
+    });
   }
 
   get filters(): Filters {
@@ -224,12 +230,12 @@ export class TimelineState {
   }
 
   save(): TimelineSaved {
-    return { filters: this.#filters, order: this.#order, shown: this.#shown };
+    return { filters: this.#filters, order: this.order.get(), shown: this.#shown };
   }
 
   restore(state: TimelineSaved): void {
     this.#filters = state.filters;
-    this.#order = state.order;
+    this.order.set(state.order);
     this.#shown = state.shown;
   }
 }
@@ -692,7 +698,7 @@ function linkState(link: PageLink): Record<string, unknown> {
       filters: link.filters,
       mode: "postings",
       shown: 0,
-      ...(link.focus !== undefined && { focus: link.focus }),
+      focus: link.focus ?? null,
     };
   else if ("mode" in link) state.account = { mode: link.mode };
   else if ("filters" in link) state.query = { filters: link.filters, shown: 0 };

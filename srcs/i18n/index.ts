@@ -98,7 +98,9 @@ export function t(key: MessageKey, vars: Readonly<Record<string, string | number
   );
 }
 
-/** A month's short name in the current locale: "Nov", "nov", "11月", "11 gue̍h". `month` is 1 to 12. */
+/**
+ * A month's short name in the current locale: "Nov", "nov", "11月", "11 gue̍h". `month` is 1 to 12.
+ */
 export function monthName(month: number): string {
   const own = INFO[current].month;
   if (own !== undefined) return own(month);

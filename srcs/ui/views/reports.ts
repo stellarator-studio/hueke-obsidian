@@ -96,6 +96,8 @@ export class ReportsTab implements PageTab<ReportsState> {
 
   #current(): ReportDefinition | undefined {
     this.#draft ??= this.#saved().find((r) => r.id === this.#id) ?? this.#saved()[0];
+    // Falling back to the first, the tab is on it, so a saved state reopens that one.
+    if (this.#draft) this.#id = this.#draft.id;
     return this.#draft;
   }
 

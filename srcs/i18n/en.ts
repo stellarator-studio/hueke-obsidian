@@ -106,6 +106,7 @@ export const en = {
 
   "status.none": "Hueke: no ledger",
   "status.loading": "Hueke: loading…",
+  "status.failed": "Hueke: loading failed",
   "status.ok": "Hueke ✓",
   "status.problems": "Hueke: {errors} errors, {warnings} warnings",
 

@@ -40,8 +40,12 @@ export default class HuekePlugin extends Plugin {
   #status!: HTMLElement;
   /** The last .hueke file opened in an editor; views follow its ledger by default. */
   #lastFile: string | undefined;
-  /** The dashboard button in the header of editors showing a root. */
-  readonly #actions = new WeakMap<MarkdownView, HTMLElement>();
+  /**
+   * The dashboard button in the header of editors showing a root. Obsidian does not remove a
+   * header button when its plugin unloads, so they are kept here to be removed then; otherwise
+   * disabling and enabling the plugin, as an update does, left a second button.
+   */
+  readonly #actions = new Map<MarkdownView, HTMLElement>();
 
   override async onload(): Promise<void> {
     // The interface language comes before anything is named, such as the commands.
@@ -175,8 +179,9 @@ export default class HuekePlugin extends Plugin {
     );
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu, file) => {
-        const root = this.store.rootOf(file.path);
-        if (!(file instanceof TFile) || root === undefined) return;
+        // Only on a root file, as its header button.
+        if (!(file instanceof TFile) || !this.store.roots.has(file.path)) return;
+        const root = file.path;
         menu.addItem((item) =>
           item
             .setTitle(t("command.page"))
@@ -188,7 +193,7 @@ export default class HuekePlugin extends Plugin {
 
     this.#status = this.addStatusBarItem();
     this.#status.addClass("hueke-status", "mod-clickable");
-    this.#status.addEventListener("click", () => {
+    this.registerDomEvent(this.#status, "click", () => {
       this.#openTab({ tab: "diagnostics" });
     });
     this.register(
@@ -198,27 +203,30 @@ export default class HuekePlugin extends Plugin {
       }),
     );
 
-    const changed = (file: TAbstractFile): void => {
-      if (isLedgerPath(file.path)) this.store.schedule();
-    };
-    this.registerEvent(this.app.vault.on("create", changed));
-    this.registerEvent(this.app.vault.on("modify", changed));
-    this.registerEvent(this.app.vault.on("delete", changed));
-    this.registerEvent(
-      this.app.vault.on("rename", (file, old) => {
-        if (isLedgerPath(file.path) || isLedgerPath(old)) this.store.schedule();
-      }),
-    );
-
     this.addSettingTab(new HuekeSettingTab(this.app, this));
-    // The vault's files are known only once the layout is ready.
+    // The vault's files are known only once the layout is ready. File events are followed from
+    // then on: while the vault loads, Obsidian reports each file as created, which the first
+    // load reads anyway.
     this.app.workspace.onLayoutReady(() => {
+      const changed = (file: TAbstractFile): void => {
+        if (isLedgerPath(file.path)) this.store.schedule();
+      };
+      this.registerEvent(this.app.vault.on("create", changed));
+      this.registerEvent(this.app.vault.on("modify", changed));
+      this.registerEvent(this.app.vault.on("delete", changed));
+      this.registerEvent(
+        this.app.vault.on("rename", (file, old) => {
+          if (isLedgerPath(file.path) || isLedgerPath(old)) this.store.schedule();
+        }),
+      );
       void this.store.reload();
       void this.#ensureCatalog();
     });
   }
 
   override onunload(): void {
+    for (const action of this.#actions.values()) action.remove();
+    this.#actions.clear();
     hideTooltip();
     this.store.dispose();
   }
@@ -251,6 +259,8 @@ export default class HuekePlugin extends Plugin {
   async openView(type: string, state?: Record<string, unknown>): Promise<void> {
     const { workspace } = this.app;
     let leaf: WorkspaceLeaf | null = workspace.getLeavesOfType(type)[0] ?? null;
+    // A tab not shown since start-up holds a placeholder; loaded, its saved state is kept.
+    await leaf?.loadIfDeferred();
     if (leaf?.view instanceof PanelView && state) {
       leaf.view.navigate({ ...leaf.view.panel.getState(), ...state });
     } else if (!leaf || state) {
@@ -413,9 +423,11 @@ export default class HuekePlugin extends Plugin {
 
   /** A dashboard button in the header of every editor showing a ledger's root, and only there. */
   #updateActions(): void {
+    const shown = new Set<MarkdownView>();
     for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
       const view = leaf.view;
       if (!(view instanceof MarkdownView)) continue;
+      shown.add(view);
       const path = view.file?.path;
       const isRoot = path !== undefined && this.store.roots.has(path);
       const action = this.#actions.get(view);
@@ -432,6 +444,8 @@ export default class HuekePlugin extends Plugin {
         this.#actions.delete(view);
       }
     }
+    // A closed editor's button went with it.
+    for (const view of this.#actions.keys()) if (!shown.has(view)) this.#actions.delete(view);
   }
 
   /**
@@ -442,11 +456,15 @@ export default class HuekePlugin extends Plugin {
     const { store } = this;
     const root = this.activeRoot() ?? this.#pageRoot() ?? store.roots.keys().next().value;
     const entry = root === undefined ? undefined : store.ledgers.get(root);
+    if (root === undefined) this.#status.removeAttribute("aria-label");
+    else this.#status.setAttribute("aria-label", root);
     if (!entry) {
-      if (root !== undefined && !store.failures.has(root)) {
+      if (root === undefined) this.#status.setText(t("status.none"));
+      else if (store.failures.has(root)) this.#status.setText(t("status.failed"));
+      else {
         store.want(root);
         this.#status.setText(t("status.loading"));
-      } else this.#status.setText(t("status.none"));
+      }
       return;
     }
     const errors = entry.diagnostics.filter((d) => d.severity === "error").length;
@@ -454,7 +472,6 @@ export default class HuekePlugin extends Plugin {
     this.#status.setText(
       errors + warnings === 0 ? t("status.ok") : t("status.problems", { errors, warnings }),
     );
-    this.#status.setAttribute("aria-label", entry.root);
   }
 }
 

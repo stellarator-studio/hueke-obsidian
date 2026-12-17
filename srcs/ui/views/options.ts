@@ -240,7 +240,9 @@ export class LedgerOptions implements PopupContent {
     });
   }
 
-  /** A box for each kind; none checked removes the setting. Strict mode of the platform covers all. */
+  /**
+   * A box for each kind; none checked removes the setting. Strict mode of the platform covers all.
+   */
   #strict(c: PageContext, el: HTMLElement, set: (value: string | undefined) => void): void {
     const forced = c.host.settings().strict;
     const chosen = new Set<string>(c.ledger.settings.strict);
