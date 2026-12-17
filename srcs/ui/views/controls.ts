@@ -141,9 +141,10 @@ const FRACTION = /(\d[\d.,']*)\/(\d[\d.,']*)/g;
  * A commodity code ending a line of amount text, after its value (a digit, a closing parenthesis,
  * the asterisks of a hidden amount, or the unit of a large figure in short, such as `萬` or `M`):
  * `NTD` in `-1,234 NTD` and in `1,234.6萬 NTD`. A commodity written through its format, such as
- * `$1,234`, has none.
+ * `$1,234`, has none. The value's last character is matched as well, not looked behind at: iOS
+ * before 16.4 cannot read a lookbehind, and one keeps the whole plugin from loading.
  */
-const UNIT = /(?<=[\d)*KMBT萬億兆]) ([^\s\d()][^\s()]*)$/gmu;
+const UNIT = /([\d)*KMBT萬億兆]) ([^\s\d()][^\s()]*)$/gmu;
 
 /**
  * Writes amount text into `el`: each commodity code after a value small and muted, not in the
@@ -153,9 +154,10 @@ const UNIT = /(?<=[\d)*KMBT萬億兆]) ([^\s\d()][^\s()]*)$/gmu;
 export function amountInto(el: HTMLElement, text: string): void {
   let at = 0;
   for (const m of text.matchAll(UNIT)) {
-    fractionsInto(el, text.slice(at, m.index));
+    const [, last = "", unit = ""] = m;
+    fractionsInto(el, text.slice(at, m.index + last.length));
     el.append(" ");
-    createSpan(el, { cls: "hueke-unit", text: m[1] ?? "" });
+    createSpan(el, { cls: "hueke-unit", text: unit });
     at = m.index + m[0].length;
   }
   fractionsInto(el, text.slice(at));

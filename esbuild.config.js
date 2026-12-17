@@ -42,7 +42,9 @@ const context = await esbuild.context({
   outfile: "dist/main.js",
   format: "cjs",
   platform: "browser",
-  target: "es2022",
+  // Packages in the bundle use syntax that iOS reads only from 16.4, such as static blocks: one
+  // such place and the whole file does not load, so it is rewritten for older ones.
+  target: ["es2022", "ios15"],
   loader: { ".svg": "text" },
   external: ["obsidian", "@codemirror/*"],
   sourcemap: watch ? "inline" : false,
