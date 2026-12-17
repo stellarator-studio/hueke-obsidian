@@ -117,6 +117,19 @@ export function headline(ledger: Hueke, postings: readonly Posting[]): Headline 
 }
 
 /**
+ * The postings on the other side of one of a transaction's: where its money went when it is
+ * negative (`to`), else where it came from; in the cards' order.
+ */
+export function otherSide(
+  ledger: Hueke,
+  postings: readonly Posting[],
+  own: Posting,
+): { readonly to: boolean; readonly postings: readonly Posting[] } {
+  const to = isSource(own);
+  return { to, postings: postingOrder(ledger, postings).filter((p) => isSource(p) !== to) };
+}
+
+/**
  * Whether a posting keeps its amount in an arrow of several commodities: its commodity is not in
  * the headline, neither its amounts nor what was given for them. In a purchase priced in JPY and
  * paid in TWD, whose headline is the TWD paid, the JPY one keeps it; in an exchange, whose

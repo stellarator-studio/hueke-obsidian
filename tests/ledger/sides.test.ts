@@ -4,6 +4,7 @@ import {
   headline,
   isFundingAccount,
   keepsAmount,
+  otherSide,
   postingOrder,
 } from "../../srcs/ledger/sides";
 import { DECLARATIONS, ledger } from "../helpers";
@@ -237,5 +238,41 @@ describe("isFundingAccount", () => {
     expect(funding("Liabilities:Card")).toBe(true);
     expect(funding("Assets:Receivable:lunch-1011")).toBe(false);
     expect(funding("Expenses:Food")).toBe(false);
+  });
+});
+
+describe("otherSide", () => {
+  const other = (title: string, account: string) => {
+    const { postings } = tx(title);
+    const own = postings.find((p) => p.account === account);
+    if (!own) throw new Error(account);
+    const found = otherSide(hueke, postings, own);
+    return { to: found.to, accounts: found.postings.map((p) => p.account) };
+  };
+
+  it("is where the money of a posting went to, or came from", () => {
+    expect(other("Card bill", "Bank:Checking")).toEqual({
+      to: true,
+      accounts: ["Liabilities:Card"],
+    });
+    expect(other("Card bill", "Liabilities:Card")).toEqual({
+      to: false,
+      accounts: ["Bank:Checking"],
+    });
+  });
+
+  it("has every posting across, and none of those on its own side", () => {
+    expect(other("Split payment", "Expenses:Food")).toEqual({
+      to: false,
+      accounts: ["Assets:Cash", "Bank:Checking"],
+    });
+    expect(other("Split payment", "Assets:Cash")).toEqual({
+      to: true,
+      accounts: ["Expenses:Food"],
+    });
+  });
+
+  it("is empty when all are on one side", () => {
+    expect(other("Nothing", "Assets:Cash").accounts).toEqual([]);
   });
 });

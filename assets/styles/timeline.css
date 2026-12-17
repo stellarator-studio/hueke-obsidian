@@ -612,3 +612,23 @@
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
+
+/* On a posting's card, the other side of its transaction: an arrow, the account, and how many
+   postings more, faint after it. */
+.hueke-card-line.is-other {
+  justify-content: flex-start;
+}
+
+.hueke-card-line.is-other .hueke-card-account {
+  flex: 0 1 auto;
+}
+
+.hueke-card-line.is-other .hueke-card-arrow {
+  margin-inline-end: var(--size-4-1);
+}
+
+.hueke-card-others {
+  flex: 0 0 auto;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}

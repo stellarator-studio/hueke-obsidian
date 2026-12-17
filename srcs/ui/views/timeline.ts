@@ -1,8 +1,9 @@
 // A vertical timeline: day markers on a line, with cards for the transactions, postings or Balance
-// assertions of each day. A card's top line holds its state, or for a record such as a Balance
-// its kind as a chip, its time of day, the entities it names and, for a posting, the running
-// balance; then its description and amount, a posting's cost and price as written, the start of
-// its comments and chips such as breakdown names. A card opens the transaction's details; an
+// assertions of each day. A card's top line holds its state when planned or cancelled, or for a
+// record such as a Balance its kind as a chip, its time of day, the entities it names and, for a
+// posting, the running balance, and is not there with none of them; then its description and
+// amount, a posting's cost and price as written, the start of its comments and chips such as
+// breakdown names, its postings' lines and its tags. A card opens the transaction's details; an
 // entity opens the entity. A long timeline is drawn a few days at a time, the next ones as its end
 // comes into view.
 
@@ -182,6 +183,11 @@ export interface CardLine {
   readonly kind?: CardKind;
   /** Where the money went, under where it came from: indented after `→`. */
   readonly to?: true;
+  /**
+   * On a posting's card, the other side: where its money went, `→`, or came from, `←`, with how
+   * many more postings there are.
+   */
+  readonly other?: { readonly arrow: "→" | "←"; readonly more: number };
   /** A posting's cost and price as written: "@@ 67,340 NTD". */
   readonly price?: string;
   readonly status?: StatusKind;
@@ -284,6 +290,8 @@ export interface Card {
   /** Faint labels after the others, from elsewhere, with where they come from as a tooltip. */
   readonly borrowed?: readonly { readonly text: string; readonly title: string }[];
   readonly lines: readonly CardLine[];
+  /** Plain tags, as chips on the last row; each can open the tag. */
+  readonly tags?: readonly CardEntity[];
   /** Lines left out, after those drawn; said on a faint line of its own. */
   readonly more?: number;
   /** A faint last line, such as how many records an event gathers. */
@@ -329,6 +337,7 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
   for (const e of c.entities ?? []) entityChip(when, e);
   if (c.link) linkMark(when, c.link);
   if (c.running) figure(meta, c.running, "hueke-card-running");
+  else if (when.childElementCount === 0) meta.remove();
 
   const head = createDiv(box, { cls: "hueke-card-head" });
   // With no title, "(no description)", faint.
@@ -407,10 +416,19 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
         row.classList.add("is-to");
         createSpan(label, { cls: "hueke-card-arrow", text: "→" });
       }
+      if (line.other) {
+        row.classList.add("is-other");
+        createSpan(label, { cls: "hueke-card-arrow", text: line.other.arrow });
+      }
       if (line.marker !== undefined)
         createSpan(label, { cls: `hueke-tree-marker hueke-type-${line.marker}` });
       accountName(label, line.text, line.onOpen);
       if (line.kind) kindChip(label, line.kind, true);
+      if (line.other && line.other.more > 0)
+        createSpan(row, {
+          cls: "hueke-card-others",
+          text: t("card.morePostings", { count: line.other.more }),
+        });
     }
     if (line.link) {
       linkMark(label, line.link, true);
@@ -433,6 +451,11 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
   }
   if (c.more !== undefined && c.more > 0)
     createDiv(box, { cls: "hueke-card-more", text: t("card.morePostings", { count: c.more }) });
+  const tags = c.tags ?? [];
+  if (tags.length > 0) {
+    const row = createDiv(box, { cls: "hueke-card-chips" });
+    for (const x of tags) linkChip(row, x, "hueke-card-label");
+  }
   if (c.footer !== undefined) createDiv(box, { cls: "hueke-card-more", text: c.footer });
   return item;
 }
