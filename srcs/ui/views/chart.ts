@@ -319,7 +319,7 @@ function scrollingChart(
       if (!dragged()) options.onChoose?.(i);
     });
     hit.addEventListener("keydown", (e) => {
-      if (!(e instanceof KeyboardEvent) || (e.key !== "Enter" && e.key !== " ")) return;
+      if (e.key !== "Enter" && e.key !== " ") return;
       e.preventDefault();
       options.onChoose?.(i);
     });
@@ -604,7 +604,7 @@ export function heatmap(el: HTMLElement, o: HeatmapOptions): void {
   const hide = (): void => {
     outline.setAttribute("visibility", "hidden");
     tip.hidden = true;
-    svg.style.cursor = "";
+    svg.classList.remove("is-choosable");
   };
   let pending: PointerEvent | undefined;
   const hover = (): void => {
@@ -622,7 +622,7 @@ export function heatmap(el: HTMLElement, o: HeatmapOptions): void {
     outline.setAttribute("y", String(TOP + CELL_GAP + r * step));
     outline.setAttribute("visibility", "visible");
     const day = o.days.get(date);
-    svg.style.cursor = day && o.onChoose ? "pointer" : "";
+    svg.classList.toggle("is-choosable", day !== undefined && o.onChoose !== undefined);
     tip.textContent = day?.title ?? date;
     tip.hidden = false;
     // Beside the pointer, on its left when it would run past the chart's right edge.

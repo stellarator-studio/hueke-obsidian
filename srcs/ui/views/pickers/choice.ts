@@ -325,7 +325,7 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
       if (e.target !== search && search === picker.ownerDocument.activeElement) e.preventDefault();
     });
     field.addEventListener("click", (e) => {
-      if (e.target instanceof Node && chevron.contains(e.target)) setOpen(!open, true);
+      if (chevron.contains(e.target as Node)) setOpen(!open, true);
       else if (!open) setOpen(true);
       else search.focus();
     });
@@ -335,12 +335,12 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
     // Leaving the picker closes the list.
     if (!o.sheet)
       picker.addEventListener("focusout", (e) => {
-        if (!(e.relatedTarget instanceof Node && picker.contains(e.relatedTarget))) setOpen(false);
+        if (!picker.contains(e.relatedTarget as Node | null)) setOpen(false);
       });
   } else {
     // Tabbing to another control closes the list; a press elsewhere does through closeOnOutside.
     picker.addEventListener("focusout", (e) => {
-      if (open && e.relatedTarget instanceof Node && !picker.contains(e.relatedTarget))
+      if (open && e.relatedTarget !== null && !picker.contains(e.relatedTarget as Node))
         setOpen(false);
     });
     activatable(

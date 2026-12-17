@@ -115,7 +115,7 @@ export class FormFoot {
   #refresh: (() => void) | undefined;
   /** Reads the fields, and says why the whole cannot be written where no field does. */
   #read: (() => void) | undefined;
-  #reading: ReturnType<typeof setTimeout> | undefined;
+  #reading: number | undefined;
 
   get busy(): boolean {
     return this.#flow.busy;
@@ -130,7 +130,7 @@ export class FormFoot {
       const field = e.target as HTMLElement;
       // A read-only one, such as a date, opens a sheet: nothing is typed in it.
       if (!isTouch(form) || !field.matches("input:not([readonly]), textarea")) return;
-      setTimeout(() => {
+      window.setTimeout(() => {
         if (field.isConnected) field.scrollIntoView({ block: "center" });
       }, KEYBOARD_PAUSE);
     });
@@ -142,8 +142,8 @@ export class FormFoot {
     this.#flow.reset();
     this.#refresh?.();
     // Half-typed is no mistake yet: what is wrong is told once typing pauses.
-    clearTimeout(this.#reading);
-    this.#reading = setTimeout(() => {
+    window.clearTimeout(this.#reading);
+    this.#reading = window.setTimeout(() => {
       this.#read?.();
     }, READ_PAUSE);
   }

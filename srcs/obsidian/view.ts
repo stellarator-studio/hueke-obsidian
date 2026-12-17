@@ -56,12 +56,12 @@ export function addEntries(
  */
 function entryTitle(entry: MenuItem): string | DocumentFragment {
   if (entry.note === undefined) return entry.title;
-  const title = document.createDocumentFragment();
+  const title = createFragment();
   title.append(entry.title, " ");
-  const note = document.createElement("span");
-  note.className = entry.inline === true ? "hueke-menu-note is-inline" : "hueke-menu-note";
-  note.textContent = entry.note;
-  title.append(note);
+  title.createSpan({
+    cls: entry.inline === true ? "hueke-menu-note is-inline" : "hueke-menu-note",
+    text: entry.note,
+  });
   return title;
 }
 
@@ -133,7 +133,7 @@ export abstract class PanelView extends ItemView {
    */
   #drawHeader(): void {
     const parentEl = this.containerEl.querySelector(".view-header-title-parent");
-    if (parentEl instanceof HTMLElement) {
+    if (parentEl?.instanceOf(HTMLElement)) {
       parentEl.empty();
       for (const part of this.panel.titlePath()) {
         const crumb = parentEl.createSpan({ cls: "view-header-breadcrumb" });
@@ -159,7 +159,7 @@ export abstract class PanelView extends ItemView {
       }
     }
     const titleEl = this.containerEl.querySelector(".view-header-title");
-    if (titleEl instanceof HTMLElement) {
+    if (titleEl?.instanceOf(HTMLElement)) {
       titleEl.setText(this.getDisplayText());
       titleEl.toggleClass("hueke-title-menu", this.panel.titleMenu().length > 0);
     }
@@ -196,8 +196,9 @@ export abstract class PanelView extends ItemView {
     if (entries.length === 0) return;
     const menu = new Menu();
     addEntries(menu, entries);
-    if (e.currentTarget instanceof HTMLElement) {
-      const rect = e.currentTarget.getBoundingClientRect();
+    const title = e.currentTarget as HTMLElement | null;
+    if (title) {
+      const rect = title.getBoundingClientRect();
       menu.showAtPosition({ x: rect.left, y: rect.bottom });
     } else menu.showAtMouseEvent(e);
   }
@@ -240,7 +241,7 @@ export abstract class PanelView extends ItemView {
     this.register(this.panel.mount(this.contentEl, header));
     this.#drawHeader();
     const titleEl = this.containerEl.querySelector(".view-header-title");
-    if (titleEl instanceof HTMLElement)
+    if (titleEl?.instanceOf(HTMLElement))
       this.registerDomEvent(titleEl, "click", (e) => {
         this.#openTitleMenu(e);
       });

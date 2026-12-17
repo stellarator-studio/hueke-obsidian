@@ -755,7 +755,7 @@ export default class HuekePlugin extends Plugin {
   #updateNewTabs(): void {
     for (const leaf of this.app.workspace.getLeavesOfType("empty")) {
       const list = leaf.view.containerEl.querySelector(".empty-state-action-list");
-      if (!(list instanceof HTMLElement) || list.querySelector(`.${NEW_TAB_ACTION}`)) continue;
+      if (!list?.instanceOf(HTMLElement) || list.querySelector(`.${NEW_TAB_ACTION}`)) continue;
       const title = t("newLedger.title");
       const action = createDiv(`empty-state-action tappable ${NEW_TAB_ACTION}`);
       if (list.querySelector(".text-icon-button")) {
