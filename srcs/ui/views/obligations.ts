@@ -1,8 +1,9 @@
 // The obligations tab: obligations (`obligations`) grouped by entity, as a tree: each entity with
-// the total of its obligations' postings, opening to those postings; an obligation with several
+// the total left of its obligations, opening to them, one a row: when it began and what about, as
+// its first transaction says, whether it is settled, and what is left. An obligation with several
 // entities is under each; the most recent first. Its conditions: the accounts, the entities, the
-// date as of which, settled ones, and display names. A click on a posting opens its transaction; on
-// its title, its obligation's linked records.
+// date as of which, settled ones, and display names. A click on an obligation opens its linked
+// records, its payment history among them.
 
 import { t } from "../../i18n";
 import {
@@ -13,11 +14,10 @@ import {
   type Filters,
 } from "../../ledger/filters";
 import { shownName } from "../../ledger/format";
-import { obligationRows, obligationsByEntity } from "../../ledger/obligations";
-import { obligationOf } from "../../ledger/navigation";
+import { obligationRows, obligationsByEntity, type Obligation } from "../../ledger/obligations";
 import { linkedSubject } from "../../ledger/linked";
 import { savedObject } from "../../ledger/saved";
-import { dateOf, timeOf, zonesOf } from "../../ledger/timeline";
+import { dateOf, zonesOf } from "../../ledger/timeline";
 import { activatable, createDiv, createSpan } from "../dom";
 import { amountText, zoneChip } from "./controls";
 import { keptConditions } from "./conditions";
@@ -32,7 +32,7 @@ interface ObligationsState {
 }
 
 export class ObligationsTab implements PageTab<ObligationsState> {
-  /** The entities whose postings are shown; "" for obligations with no entity. Not saved. */
+  /** The entities whose obligations are shown; "" for obligations with no entity. Not saved. */
   readonly #open = new Set<string>();
 
   readonly conditions = keptConditions(CONDITIONS);
@@ -79,58 +79,21 @@ export class ObligationsTab implements PageTab<ObligationsState> {
       });
       createSpan(label, {
         cls: "hueke-catalog-note",
-        text: `(${String(g.postings.length)})`,
+        text: `(${String(g.obligations.length)})`,
       });
       const figures = createDiv(row, { cls: "hueke-tree-amounts" });
-      // The total and its postings in the ledger's signs alike, whichever root the obligation
+      // The total and what is left of each in the ledger's signs alike, whichever root the obligation
       // is under: what is owed to you is positive.
-      for (const a of g.total) amountText(figures, show, a, undefined, { tag: "div" });
-      // Opening or closing draws or removes only this entity's postings, so the view stays put.
+      for (const a of g.total)
+        amountText(figures, show, a, undefined, { tag: "div", cls: "hueke-amount" });
+      // Opening or closing draws or removes only this entity's obligations, so the view stays put.
       let children: HTMLElement | undefined;
       const draw = (): void => {
         const open = this.#open.has(key);
         drawTwisty(open);
         if (open && !children) {
           children = createDiv(wrap, { cls: "hueke-tree-children" });
-          for (const p of g.rows) {
-            const line = createDiv(children, {
-              cls: "hueke-tree-row hueke-obligation-posting is-clickable",
-            });
-            activatable(line, () => {
-              c.popup({ kind: "transaction", id: p.transaction.id });
-            });
-            const text = createDiv(line, { cls: "hueke-tree-label" });
-            // Its zone when not the ledger's, the date, and after it, smaller, the time when one
-            // is written.
-            for (const zone of zonesOf(p.date, c.ledger.settings.timezone)) zoneChip(text, zone);
-            const when = createSpan(text, { cls: "hueke-obligation-date", text: dateOf(p.date) });
-            const time = timeOf(p.date);
-            if (time !== undefined) createSpan(when, { cls: "hueke-obligation-time", text: time });
-            // The title opens the obligation's linked records, its payment history among them;
-            // the rest of the row, the transaction. The obligation's own name is never shown. A
-            // posting on the obligation account itself, which Core reports, is on no obligation:
-            // its title opens nothing more.
-            const obligation = obligationOf(ledger, p.posting.account);
-            const title = createSpan(text, {
-              cls: "hueke-obligation-description",
-              text: transactionTitle(ledger, p.transaction),
-            });
-            if (obligation !== undefined) {
-              title.classList.add("hueke-link");
-              title.setAttribute("title", t("obligation.history"));
-              title.addEventListener("click", (ev) => {
-                ev.stopPropagation();
-                c.popup({
-                  kind: "linked",
-                  subject: linkedSubject(ledger, p.transaction, [p.posting]),
-                });
-              });
-            }
-            amountText(line, show, p.posting.amount, undefined, {
-              tag: "div",
-              cls: "hueke-tree-amounts",
-            });
-          }
+          for (const o of g.obligations) obligationRow(c, children, o);
         } else if (!open && children) {
           children.remove();
           children = undefined;
@@ -148,4 +111,32 @@ export class ObligationsTab implements PageTab<ObligationsState> {
       draw();
     }
   }
+}
+
+/**
+ * One obligation, which opens its linked records. Its own name, the last part of its account, is
+ * never shown.
+ */
+function obligationRow(c: PageContext, el: HTMLElement, o: Obligation): void {
+  const { ledger, show } = c;
+  const { date, transaction, posting } = o.first;
+  const row = createDiv(el, { cls: "hueke-tree-row hueke-obligation-row is-clickable" });
+  activatable(row, () => {
+    c.popup({ kind: "linked", subject: linkedSubject(ledger, transaction, [posting]) });
+  });
+  const text = createDiv(row, { cls: "hueke-tree-label" });
+  for (const zone of zonesOf(date, ledger.settings.timezone)) zoneChip(text, zone);
+  createSpan(text, { cls: "hueke-obligation-date", text: dateOf(date) });
+  const title = transactionTitle(ledger, transaction);
+  createSpan(text, {
+    cls: `hueke-obligation-description${title === "" ? " is-untitled" : ""}`,
+    text: title || t("transaction.untitled"),
+  });
+  createSpan(text, {
+    cls: `hueke-chip hueke-obligation-state${o.settled ? " is-settled" : ""}`,
+    text: t(o.settled ? "obligation.settled" : "obligation.open"),
+  });
+  const figures = createDiv(row, { cls: "hueke-tree-amounts" });
+  for (const a of o.remaining)
+    amountText(figures, show, a, undefined, { tag: "div", cls: "hueke-amount" });
 }

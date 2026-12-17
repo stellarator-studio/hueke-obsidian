@@ -44,10 +44,23 @@ export function obligationRows(ledger: Hueke, c: ObligationConditions): Obligati
   return rows.filter((r) => kept.has(key(r)));
 }
 
-/** One entity's obligations: their postings, and their total. */
+/** One obligation, as a row under its entity. */
+export interface Obligation {
+  readonly account: Id;
+  /** Its first posting, with its transaction, which says what it is about. */
+  readonly first: PostingRow;
+  /** Whether it is settled, in every commodity listed. */
+  readonly settled: boolean;
+  /** What is left of it, one per commodity, in the ledger's signs as the total. */
+  readonly remaining: readonly Amount[];
+}
+
+/** One entity's obligations: each of them, their postings, and their total. */
 interface EntityObligations {
   /** null for obligations with no entity. */
   readonly entity: Id | null;
+  /** The one with the most recent posting first. */
+  readonly obligations: readonly Obligation[];
   /**
    * In the ledger's order; a posting of an obligation with several entities is in each group.
    */
@@ -76,6 +89,8 @@ export function obligationsByEntity(
   // The postings of several obligations together, in the order the ledger has them.
   const position = new Map([...index.keys()].map((id, i) => [id, i]));
   const ids = new Map<Id | null, Set<Id>>();
+  const progress = new Map<Id, ObligationProgress[]>();
+  for (const r of rows) progress.set(r.account, [...(progress.get(r.account) ?? []), r]);
   for (const r of rows)
     for (const entity of r.entities.length === 0 ? [null] : r.entities) {
       if (only.length > 0 && (entity === null || !only.includes(entity))) continue;
@@ -96,12 +111,38 @@ export function obligationsByEntity(
         .reverse();
       return {
         entity,
+        obligations: obligationsIn(rows, progress),
         postings,
         rows,
         total: sumAmounts(postings.map((p) => p.amount)),
       };
     })
     .sort((a, b) => compareLatest(b, a));
+}
+
+/** The obligations of an entity's postings, newest first, each where its newest one is. */
+function obligationsIn(
+  rows: readonly PostingRow[],
+  progress: ReadonlyMap<Id, readonly ObligationProgress[]>,
+): Obligation[] {
+  const byAccount = new Map<Id, PostingRow[]>();
+  for (const r of rows) {
+    const own = byAccount.get(r.posting.account);
+    if (own) own.push(r);
+    else byAccount.set(r.posting.account, [r]);
+  }
+  return [...byAccount].flatMap(([account, own]): Obligation[] => {
+    const first = own.at(-1);
+    if (!first) return [];
+    return [
+      {
+        account,
+        first,
+        settled: (progress.get(account) ?? []).every((r) => r.settled),
+        remaining: sumAmounts(own.map((r) => r.posting.amount)),
+      },
+    ];
+  });
 }
 
 /** A row's time on the effective axis, by which the rows are ordered. */

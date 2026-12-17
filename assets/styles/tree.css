@@ -145,7 +145,7 @@
   background-color: var(--nav-item-background-hover);
 }
 
-/* The obligations tab: entities as a tree, each opening to its postings. */
+/* The obligations tab: entities as a tree, each opening to its obligations. */
 .hueke-obligation-tree .hueke-tree-row.is-clickable {
   cursor: var(--cursor);
   border-radius: var(--radius-s);
@@ -155,35 +155,37 @@
   background-color: var(--background-modifier-hover);
 }
 
-.hueke-obligation-posting .hueke-tree-label {
+.hueke-obligation-row .hueke-tree-label {
   display: flex;
   align-items: center;
   gap: var(--size-4-2);
   min-width: 0;
 }
 
-/* The date, and after it, smaller, the time when one is written. */
+.hueke-obligation-row {
+  padding-block: var(--size-2-1);
+}
+
+/* As high as the row's text. */
+.hueke-obligation-row .hueke-chip {
+  flex: none;
+  padding-block: 0;
+}
+
 .hueke-obligation-date {
   flex: none;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.hueke-obligation-time {
-  margin-inline-start: var(--size-4-1);
-  font-size: var(--font-ui-smaller);
-  color: var(--text-faint);
-}
-
 .hueke-tree-label > .hueke-zone {
   margin-inline-end: var(--size-4-1);
 }
 
-/* A hovered posting changes as a whole: its date, time, title and amount, not just its title. */
-.hueke-obligation-posting:hover .hueke-obligation-date,
-.hueke-obligation-posting:hover .hueke-obligation-time,
-.hueke-obligation-posting:hover .hueke-obligation-description,
-.hueke-obligation-posting:hover .hueke-tree-amounts {
+/* A hovered obligation changes as a whole: its date, title and amount, not just its title. */
+.hueke-obligation-row:hover .hueke-obligation-date,
+.hueke-obligation-row:hover .hueke-obligation-description,
+.hueke-obligation-row:hover .hueke-tree-amounts {
   color: var(--text-accent);
 }
 
