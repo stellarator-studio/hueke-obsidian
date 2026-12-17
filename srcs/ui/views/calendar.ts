@@ -1,18 +1,21 @@
-// The calendar tab: a month of transactions on the txn-effective axis, in whole weeks, and the
-// chosen day's transactions below: those with a time of day on a timeline, and above it, in one
-// "All day" part, what has none: the transactions over several days and the events covering the
-// day, those written with a date only, and the day's Balance assertions. A day with a Balance
-// assertion has a dot in its top corner, on a phone in its bottom corner, as the bars run along
-// the top there. A statement's closing and due dates are lines of their own before the
-// transactions, and lead to the statement from the chosen day's list. The month is the pinned
-// title, with ‹ › beside it and a month picker under it. A click on a day chooses it, moving to its month when it is a day before or after; a card opens
-// the transaction. On a phone the descriptions give way to a dot whose size tells how busy the day
-// is compared with the rest of the ledger. The calendar is precise to the day: a transaction over
-// several days, such as a month's rent, and an event, a transaction with no postings, are bars
-// across their days, like a calendar's all-day events.
+// The calendar tab: a month of transactions on the txn-effective axis, in whole weeks, or only the
+// chosen day's week; under it what is waiting (todo.ts); and the chosen day's transactions below:
+// those with a time of day on a timeline, and above it, in one "All day" part, what has none: the
+// transactions over several days and the events covering the day, those written with a date only,
+// and the day's Balance assertions. A day with a Balance assertion has a dot in its top corner, on
+// a phone in its bottom corner, as the bars run along the top there. A statement's closing and due
+// dates are lines of their own before the transactions, and lead to the statement from the chosen
+// day's list. The month is the pinned title, with ‹ › beside it and a month picker under it; with
+// one week shown, ‹ › move by a week. A click on a day chooses it, moving to its month when it is a
+// day before or after; a card opens the transaction. Planned transactions are there too, faint. On
+// a phone the descriptions give way to a dot whose size tells how busy the day is compared with the
+// rest of the ledger. The calendar is precise to the day: a transaction over several days, such as
+// a month's rent, and an event, a transaction with no postings, are bars across their days, like a
+// calendar's all-day events.
 
 import { t } from "../../i18n";
 import {
+  addDays,
   dailyCounts,
   monthGrid,
   today,
@@ -49,6 +52,7 @@ import { iconButton } from "./controls";
 import { monthChooser } from "./pickers/date";
 import { floating } from "./pickers/floating";
 import { savedObject, savedText } from "../../ledger/saved";
+import { shortAccount, TodoList } from "./todo";
 
 /**
  * The lines a day's cell has room for under its number: lanes of bars, then transactions, then
@@ -63,11 +67,16 @@ interface CalendarState {
   readonly day: string; // "2026-11-03"
   /** The chosen day's transactions: earliest first by default. */
   readonly order: Order;
+  /** Whether only the chosen day's week is shown. */
+  readonly week: boolean;
 }
 
 export class CalendarTab implements PageTab<CalendarState> {
   #month = monthOf(today());
   #day = today();
+  /** Whether the grid is folded to the chosen day's week; the month is then that day's. */
+  #week = false;
+  readonly #todo = new TodoList();
   readonly order: TabOrder = orderCell("asc");
   /** Whether the month picker under the title is open. */
   #picking = false;
@@ -82,11 +91,12 @@ export class CalendarTab implements PageTab<CalendarState> {
       month: savedText(s, "month", monthOf(today()), /^\d{4}-\d{2}$/),
       day: savedText(s, "day", today(), /^\d{4}-\d{2}-\d{2}$/),
       order: orderFrom(s.order, "asc"),
+      week: s.week === true,
     };
   }
 
   save(): CalendarState {
-    return { month: this.#month, day: this.#day, order: this.order.get() };
+    return { month: this.#month, day: this.#day, order: this.order.get(), week: this.#week };
   }
 
   /** A new transaction is on the day chosen. */
@@ -96,9 +106,22 @@ export class CalendarTab implements PageTab<CalendarState> {
 
   restore(state: CalendarState): void {
     this.#picking = false;
-    this.#month = state.month;
+    this.#week = state.week;
     this.#day = state.day;
+    this.#month = state.week ? monthOf(state.day) : state.month;
     this.order.set(state.order);
+  }
+
+  /** Moves a month back or on, or, with one week shown, the chosen day a week. */
+  #move(by: 1 | -1): void {
+    if (this.#week) this.#choose(addDays(this.#day, 7 * by));
+    else this.#month = shiftMonth(this.#month, by);
+  }
+
+  /** Chooses a day, and shows its month. */
+  #choose(day: string): void {
+    this.#day = day;
+    this.#month = monthOf(day);
   }
 
   /** The month as the pinned title, ‹ › beside it; the title opens a month picker. */
@@ -109,8 +132,9 @@ export class CalendarTab implements PageTab<CalendarState> {
         c.redraw();
       });
     };
-    button(slots.left, "chevron-left", t("calendar.previous"), () => {
-      this.#month = shiftMonth(this.#month, -1);
+    const previous = t(this.#week ? "calendar.previousWeek" : "calendar.previous");
+    button(slots.left, "chevron-left", previous, () => {
+      this.#move(-1);
     });
     const [year = "", month = ""] = this.#month.split("-");
     clear(slots.title);
@@ -137,8 +161,7 @@ export class CalendarTab implements PageTab<CalendarState> {
       "calendar-check",
       t("date.today"),
       () => {
-        this.#month = monthOf(today());
-        this.#day = today();
+        this.#choose(today());
         this.#picking = false;
         c.redraw();
       },
@@ -149,9 +172,14 @@ export class CalendarTab implements PageTab<CalendarState> {
       now.disabled = true;
       now.setAttribute("aria-hidden", "true");
     }
-    button(slots.right, "chevron-right", t("calendar.next"), () => {
-      this.#month = shiftMonth(this.#month, 1);
-    });
+    button(
+      slots.right,
+      "chevron-right",
+      t(this.#week ? "calendar.nextWeek" : "calendar.next"),
+      () => {
+        this.#move(1);
+      },
+    );
     if (this.#picking) this.#picker(c, slots.title, title);
   }
 
@@ -175,6 +203,8 @@ export class CalendarTab implements PageTab<CalendarState> {
         this.#pickerYear = year;
       },
       onChoose: (month) => {
+        // One week is of the chosen day, which is then the month's first.
+        if (this.#week) this.#day = `${month}-01`;
         this.#month = month;
         this.#picking = false;
         c.redraw();
@@ -187,7 +217,9 @@ export class CalendarTab implements PageTab<CalendarState> {
     const { ledger } = c;
     // The ledger's own first day of the week, as Core numbers its weeks.
     const { weekStart } = c.ledger.settings;
-    const weeks = monthGrid(this.#month, weekStart);
+    const weeks = monthGrid(this.#month, weekStart).filter(
+      (week) => !this.#week || week.includes(this.#day),
+    );
     const first = weeks[0]?.[0] ?? `${this.#month}-01`;
     const last = weeks.at(-1)?.at(-1) ?? `${this.#month}-28`;
     const days = transactionsBetween(ledger, first, last);
@@ -259,12 +291,23 @@ export class CalendarTab implements PageTab<CalendarState> {
         const hidden = entries - fitting + hiddenBars;
         if (hidden > 0) createDiv(cell, { cls: "hueke-more", text: `+${String(hidden)}` });
         cell.addEventListener("click", () => {
-          this.#day = day;
-          this.#month = monthOf(day);
+          this.#choose(day);
           c.redraw();
         });
       }
     }
+    iconButton(
+      createDiv(el, { cls: "hueke-calendar-fold" }),
+      this.#week ? "chevron-down" : "chevron-up",
+      t(this.#week ? "calendar.unfold" : "calendar.fold"),
+      () => {
+        this.#week = !this.#week;
+        // The week is of the chosen day, whichever month was being looked at.
+        this.#month = monthOf(this.#day);
+        c.redraw();
+      },
+    ).setAttribute("aria-expanded", String(!this.#week));
+    this.#todo.render(c, el);
 
     // The chosen day's transactions; a day outside the month shown is looked up in its own month.
     // A pad's generated transaction is shown on its Balance's card.
@@ -325,7 +368,7 @@ export class CalendarTab implements PageTab<CalendarState> {
 
 /** A statement's closing or due date as a day's cell shows it: what it is and the account. */
 function markText(m: StatementMark): string {
-  const account = m.account.displayName ?? m.account.id.split(":").at(-1) ?? m.account.id;
+  const account = shortAccount(m.account);
   return t(m.kind === "closes" ? "calendar.closes" : "calendar.due", { account });
 }
 
@@ -345,8 +388,8 @@ function statementEntry(c: PageContext, el: HTMLElement, m: StatementMark): void
       text: t("statement.overdue"),
     });
   activatable(line, () => {
-    // A statement to come is listed only as of a day of its period: its closing date. So is the
-    // due date of a statement that has not closed yet.
+    // Core lists a statement only once the one before has closed, so one that has not closed yet
+    // is opened as of its closing date, from its due date too.
     const future = m.closes > today();
     c.open(statementLink(m.account.id, m.label, ...(future ? [m.closes] : [])));
   });

@@ -523,6 +523,12 @@ export const nan: Bilingual = {
 
   "calendar.previous": { hani: "頂個月", latn: "Tíng kò gue̍h" },
   "calendar.next": { hani: "後個月", latn: "Āu kò gue̍h" },
+  "calendar.previousWeek": { hani: "頂禮拜", latn: "Tíng lé-pài" },
+  "calendar.nextWeek": { hani: "後禮拜", latn: "Āu lé-pài" },
+  "calendar.fold": { hani: "干焦看一禮拜", latn: "Kan-na khuànn tsi̍t lé-pài" },
+  "calendar.unfold": { hani: "看規個月", latn: "Khuànn kui kò gue̍h" },
+  "calendar.todo": { hani: "愛處理", latn: "Ài tshú-lí" },
+  "calendar.todo.more": { hani: "猶有 {count} 筆", latn: "Iáu ū {count} pit" },
   "calendar.month": { hani: "{year} 年 {month} 月", latn: "{year} nî {month} gue̍h" },
   "period.year": { hani: "{year} 年", latn: "{year} nî" },
   "period.quarter": { hani: "{year} 年第 {quarter} 季", latn: "{year} nî tē {quarter} kuì" },

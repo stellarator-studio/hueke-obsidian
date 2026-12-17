@@ -385,6 +385,12 @@ export const es: Messages = {
 
   "calendar.previous": "Mes anterior",
   "calendar.next": "Mes siguiente",
+  "calendar.previousWeek": "Semana anterior",
+  "calendar.nextWeek": "Semana siguiente",
+  "calendar.fold": "Mostrar una semana",
+  "calendar.unfold": "Mostrar el mes",
+  "calendar.todo": "Por hacer",
+  "calendar.todo.more": "{count} más",
   "calendar.month": "{month}/{year}",
   "period.year": "{year}",
   "period.quarter": "T{quarter} {year}",

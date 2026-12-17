@@ -374,6 +374,12 @@ export const hak: Messages = {
 
   "calendar.previous": "上隻月",
   "calendar.next": "下隻月",
+  "calendar.previousWeek": "上禮拜",
+  "calendar.nextWeek": "下禮拜",
+  "calendar.fold": "淨看一禮拜",
+  "calendar.unfold": "看歸隻月",
+  "calendar.todo": "愛處理",
+  "calendar.todo.more": "還有 {count} 筆",
   "calendar.month": "{year} 年 {month} 月",
   "period.year": "{year} 年",
   "period.quarter": "{year} 年第 {quarter} 季",

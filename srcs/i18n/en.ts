@@ -381,6 +381,12 @@ export const en = {
 
   "calendar.previous": "Previous month",
   "calendar.next": "Next month",
+  "calendar.previousWeek": "Previous week",
+  "calendar.nextWeek": "Next week",
+  "calendar.fold": "Show one week",
+  "calendar.unfold": "Show the month",
+  "calendar.todo": "To do",
+  "calendar.todo.more": "{count} more",
   "calendar.month": "{year}-{month}",
   "period.year": "{year}",
   "period.quarter": "Q{quarter} {year}",

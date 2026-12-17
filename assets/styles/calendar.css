@@ -95,6 +95,11 @@
   background: color-mix(in srgb, var(--hueke-event) 25%, transparent);
 }
 
+/* Not occurred: as faint as the entries. */
+.hueke-bar.hueke-planned {
+  opacity: 0.6;
+}
+
 .hueke-bar.is-start {
   margin-left: 0;
   border-top-left-radius: var(--radius-s);
@@ -234,4 +239,72 @@
 
 .hueke-statement-entry-name {
   color: var(--text-muted);
+}
+
+/* Under the grid, in its middle: the button that folds it to one week. */
+.hueke-calendar-fold {
+  display: flex;
+  justify-content: center;
+}
+
+/* What is waiting: what it is over its day, the amount in the cards' type, and the button that
+   says it occurred. */
+.hueke-todo-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.hueke-todo-open {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-4);
+  min-width: 0;
+  padding: var(--size-4-1) var(--size-4-2);
+  border-radius: var(--radius-s);
+}
+
+.hueke-todo-open:hover {
+  background: var(--background-modifier-hover);
+}
+
+.hueke-todo-open > .hueke-amount {
+  flex: 0 0 auto;
+  white-space: pre;
+  text-align: right;
+  font-weight: var(--hueke-number-lead-weight);
+}
+
+.hueke-todo-what {
+  min-width: 0;
+}
+
+.hueke-todo-title {
+  overflow-wrap: anywhere;
+}
+
+.hueke-todo-title.is-untitled {
+  color: var(--text-faint);
+}
+
+.hueke-todo-note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+
+.hueke-todo-waiting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  padding: var(--size-4-1) var(--size-4-2) var(--size-4-2);
+}
+
+.hueke-todo-more {
+  width: fit-content;
+  padding: var(--size-4-1) var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
 }

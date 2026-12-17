@@ -204,6 +204,26 @@ function described(days: Map<string, Transaction[]>): Record<string, (string | u
   return Object.fromEntries([...days].map(([day, list]) => [day, list.map((t) => t.description)]));
 }
 
+describe("planned transactions", () => {
+  it("are on their days with those that occurred; cancelled ones are not", () => {
+    const hueke = ledger(`${DECLARATIONS}
+2026-11-02 * "Lunch"
+    Expenses:Food     100 NTD
+    Assets:Cash      -100 NTD
+2026-11-03 ! "Rent"
+    Expenses:Rent    9000 NTD
+    Assets:Cash     -9000 NTD
+2026-11-04 # "Concert"
+    Expenses:Fun      800 NTD
+    Assets:Cash      -800 NTD
+`);
+    expect(described(transactionsBetween(hueke, "2026-11-01", "2026-11-30"))).toEqual({
+      "2026-11-02": ["Lunch"],
+      "2026-11-03": ["Rent"],
+    });
+  });
+});
+
 describe("datesWithTransactions", () => {
   it("has the days, months and years of transactions of one day", () => {
     const hueke = ledger(`${DECLARATIONS}

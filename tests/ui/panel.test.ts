@@ -399,7 +399,7 @@ describe("LedgerPage menus", () => {
         },
       };
     };
-    calendar.restore({ month: "2025-03", day: "2025-03-30", order: "asc" });
+    calendar.restore({ month: "2025-03", day: "2025-03-30", order: "asc", week: false });
     const bar = draw();
     expect(bar.left).toEqual(["Previous month"]);
     expect(bar.title).toEqual([t("calendar.month", { year: "2025", month: "3" })]);

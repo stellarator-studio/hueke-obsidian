@@ -137,6 +137,12 @@ export function transactionCard(
 }
 
 /** A transaction's headline amount (`headline`) as its card shows it; none without amounts. */
+export const headlineFigure = (c: PageContext, written: Transaction): Figure | undefined =>
+  figureOf(
+    c,
+    headline(c.ledger, withPayment(c.ledger, shownTransaction(c.ledger, written)).postings),
+  );
+
 function figureOf(c: PageContext, top: Headline): Figure | undefined {
   const [first] = top.amounts;
   if (!first) return undefined;

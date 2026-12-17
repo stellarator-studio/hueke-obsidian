@@ -529,6 +529,11 @@ export function toneClasses(
   return ` hueke-tone-${tone}${colorBlind ? " is-color-blind" : ""}`;
 }
 
+/** Draws a figure in the cards' type of amounts. */
+export const drawFigure = (el: HTMLElement, f: Figure): void => {
+  figure(el, f, "");
+};
+
 function figure(el: HTMLElement, f: Figure, cls: string): void {
   const span = createSpan(el, {
     cls: `hueke-amount ${cls}${f.parts ? "" : toneClass(f)}${f.derived === true ? " hueke-derived" : ""}`,
