@@ -484,7 +484,8 @@ export function noteInput(
   const grow = (): void => {
     text.rows = Math.min(NOTE_LINES, Math.max(least, text.value.split("\n").length));
     if (!measured) return;
-    text.style.height = "auto";
+    // Without a height of its own it has the styles' (`auto`), and its text can be measured.
+    text.style.removeProperty("height");
     // Not drawn yet, it has no height.
     if (text.scrollHeight > 0) {
       const frame = text.offsetHeight - text.clientHeight;

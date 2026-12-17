@@ -48,7 +48,12 @@ export class HuekeSettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
+  /** How Obsidian draws the page: before 1.13 always, since then without setting definitions. */
   override display(): void {
+    this.#draw();
+  }
+
+  #draw(): void {
     const { containerEl } = this;
     containerEl.empty();
 
@@ -67,9 +72,7 @@ export class HuekeSettingTab extends PluginSettingTab {
         // Reload only when the text is committed, not on every key.
         text.inputEl.addEventListener("change", () => {
           void this.plugin.update({ scope: text.getValue() }, true).then(() => {
-            // getSettingDefinitions replaces display from Obsidian 1.13; older versions need this.
-            // eslint-disable-next-line @typescript-eslint/no-deprecated
-            this.display();
+            this.#draw();
           });
         });
       });
@@ -124,8 +127,7 @@ export class HuekeSettingTab extends PluginSettingTab {
       b.setButtonText(t("newLedger.title")).onClick(() => {
         openNewLedger(this.plugin.host, () => {
           // The list of ledgers found has the new one.
-          // eslint-disable-next-line @typescript-eslint/no-deprecated
-          this.display();
+          this.#draw();
         });
       }),
     );
@@ -150,8 +152,7 @@ export class HuekeSettingTab extends PluginSettingTab {
             const change = field.set(v);
             await this.plugin.update(change, field.reload);
             // The page itself is in the language just left.
-            // eslint-disable-next-line @typescript-eslint/no-deprecated
-            if (change.language !== undefined) this.display();
+            if (change.language !== undefined) this.#draw();
           });
         });
         break;
