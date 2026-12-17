@@ -22,6 +22,10 @@ describe("SHARED_SETTINGS", () => {
         expect(f.get({ ...DEFAULT_LEDGER_SETTINGS, ...change })).toBe(
           !f.get(DEFAULT_LEDGER_SETTINGS),
         );
+      } else if (f.kind === "text") {
+        const change = f.set(" NTD ");
+        expect(Object.keys(change)).toHaveLength(1);
+        expect(f.get({ ...DEFAULT_LEDGER_SETTINGS, ...change })).toBe("NTD");
       } else {
         const values = f.options().map(([v]) => v);
         expect(values).toContain(f.get(DEFAULT_LEDGER_SETTINGS));

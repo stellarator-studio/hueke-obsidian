@@ -12,6 +12,7 @@ import {
   type LanguageChoice,
   type MessageKey,
 } from "../i18n";
+import { compareText, compareValues, type PriceEntry } from "@hueke/hueke";
 import { DEFAULT_DISPLAY, type BigNumbers, type NegativeStyle } from "../ledger/display";
 import { reportsFrom, type ReportDefinition } from "../ledger/reports";
 import { savedObject, savedText } from "../ledger/saved";
@@ -32,6 +33,12 @@ export interface LedgerSettings extends LoadSettings {
   /** Heatmap colors every kind of color vision tells apart: blue and orange for green and red. */
   readonly colorBlind: boolean;
   readonly reports: readonly ReportDefinition[];
+  /** The commodity values are reported in; empty: the ledger's most used. */
+  readonly reportCommodity: string;
+  /** The file a price entered by hand is written to; empty: the root. */
+  readonly priceFile: string;
+  /** Prices used when a ledger has nothing to convert by, edited in the commodity dialog. */
+  readonly fallbackPrices: readonly PriceEntry[];
 }
 
 export const DEFAULT_LEDGER_SETTINGS: LedgerSettings = {
@@ -41,7 +48,41 @@ export const DEFAULT_LEDGER_SETTINGS: LedgerSettings = {
   ...DEFAULT_DISPLAY,
   colorBlind: false,
   reports: [],
+  reportCommodity: "",
+  priceFile: "",
+  fallbackPrices: [],
 };
+
+/**
+ * A saved fallback table, without rows that are not a positive price of two commodities, and with
+ * one row per pair, the first, either way round: Core refuses a table with two for one pair
+ * (hueke docs/core/valuation.md, "Price tables").
+ */
+function fallbackFrom(data: unknown): PriceEntry[] {
+  if (!Array.isArray(data)) return [];
+  const pairs = new Set<string>();
+  return data.flatMap((item: unknown) => {
+    const d = savedObject(item);
+    const commodity = savedText(d, "commodity", "");
+    const quote = savedText(d, "quote", "");
+    const unitPrice = savedText(d, "unitPrice", "");
+    if (commodity === "" || quote === "" || commodity === quote || !isPositive(unitPrice))
+      return [];
+    const pair = JSON.stringify([commodity, quote].sort(compareText));
+    if (pairs.has(pair)) return [];
+    pairs.add(pair);
+    return [{ commodity, quote, unitPrice }];
+  });
+}
+
+/** Whether text is a positive value, as Core's value arithmetic reads one. */
+export function isPositive(value: string): boolean {
+  try {
+    return compareValues(value, "0") > 0;
+  } catch {
+    return false;
+  }
+}
 
 const negativeFrom = (value: unknown): NegativeStyle =>
   value === "parentheses" ? "parentheses" : "minus";
@@ -67,6 +108,9 @@ export function ledgerSettingsFrom(data: unknown): LedgerSettings {
     bigNumbers: bigNumbersFrom(d.bigNumbers),
     colorBlind: d.colorBlind === true,
     reports: reportsFrom(d.reports),
+    reportCommodity: savedText(d, "reportCommodity", ""),
+    priceFile: savedText(d, "priceFile", ""),
+    fallbackPrices: fallbackFrom(d.fallbackPrices),
   };
 }
 
@@ -96,7 +140,15 @@ interface ChoiceSetting extends FieldBase {
   set(value: string): Partial<LedgerSettings>;
 }
 
-export type SettingField = ToggleSetting | ChoiceSetting;
+/** A setting written as one line of text, committed with Enter or on leaving it. */
+interface TextSetting extends FieldBase {
+  readonly kind: "text";
+  readonly placeholder: string;
+  get(settings: LedgerSettings): string;
+  set(value: string): Partial<LedgerSettings>;
+}
+
+export type SettingField = ToggleSetting | ChoiceSetting | TextSetting;
 
 interface SettingGroup {
   readonly title: MessageKey;
@@ -182,6 +234,29 @@ export const SHARED_SETTINGS: readonly SettingGroup[] = [
         reload: false,
         get: (s) => s.hideAmounts,
         set: (hideAmounts) => ({ hideAmounts }),
+      },
+    ],
+  },
+  {
+    title: "settings.valuation",
+    fields: [
+      {
+        kind: "text",
+        name: "settings.reportCommodity",
+        desc: "settings.reportCommodity.desc",
+        reload: false,
+        placeholder: "NTD",
+        get: (s) => s.reportCommodity,
+        set: (v) => ({ reportCommodity: v.trim() }),
+      },
+      {
+        kind: "text",
+        name: "settings.priceFile",
+        desc: "settings.priceFile.desc",
+        reload: false,
+        placeholder: "Finance/ledger/prices.hueke",
+        get: (s) => s.priceFile,
+        set: (v) => ({ priceFile: v.trim() }),
       },
     ],
   },

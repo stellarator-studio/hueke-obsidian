@@ -279,10 +279,13 @@ export function diagnosticLine(
   linkTo(line, host, diagnosticPlace(ledger, d));
 }
 
+/** A column's header: its text, or its text with a tooltip. */
+type Header = string | { readonly text: string; readonly title: string };
+
 /** A table with a header row; returns its body. */
 export function table(
   parent: HTMLElement,
-  headers: readonly string[],
+  headers: readonly Header[],
   cls = "",
   /** Columns of figures, by index: their headers are right-aligned like their cells. */
   figures: readonly number[] = [],
@@ -293,7 +296,12 @@ export function table(
   });
   const head = createEl(createEl(t, "thead"), "tr");
   headers.forEach((h, i) => {
-    createEl(head, "th", { text: h, cls: figures.includes(i) ? "hueke-figure-head" : "" });
+    const { text, title } = typeof h === "string" ? { text: h, title: undefined } : h;
+    createEl(head, "th", {
+      text,
+      cls: figures.includes(i) ? "hueke-figure-head" : "",
+      ...(title !== undefined && { attr: { title } }),
+    });
   });
   return createEl(t, "tbody");
 }
@@ -301,7 +309,8 @@ export function table(
 /**
  * The commodity a chart is drawn in, as a menu button over it that switches to another of
  * `choices`; none when there is only one. The button shows the code; the menu, each code with its
- * display name.
+ * display name, on one line. The button starts with a coins icon. A choice `named` names, such
+ * as every commodity converted, shows that name, and after it, small, its `sub`.
  */
 export function commodityMenu(
   host: Host,
@@ -310,18 +319,27 @@ export function commodityMenu(
   choices: readonly string[],
   current: string | undefined,
   onSwitch: (commodity: string) => void,
+  /** The name of a choice that is not a commodity, such as every commodity converted. */
+  named: (choice: string) => { readonly text: string; readonly sub?: string } | undefined = () =>
+    undefined,
 ): void {
   if (choices.length < 2 || current === undefined) return;
   const button = createEl(createDiv(el, { cls: "hueke-chart-commodity" }), "button", {
     cls: "hueke-menu-button",
-    text: current,
     attr: { "aria-label": t("page.commodity"), "aria-haspopup": "menu" },
   });
+  icon(createSpan(button, { cls: "hueke-menu-icon" }), "coins");
+  const name = named(current);
+  createSpan(button, { text: name?.text ?? current });
+  if (name?.sub !== undefined) createSpan(button, { cls: "hueke-unit", text: name.sub });
   icon(createSpan(button, { cls: "hueke-menu-chevron" }), "chevron-down");
   button.addEventListener("click", () => {
     host.showMenu(
       choices.map((x) => ({
-        title: commodityTitle(ledger, x),
+        title:
+          ((n) => (n ? [n.text, n.sub].filter((v) => v !== undefined).join(" · ") : undefined))(
+            named(x),
+          ) ?? commodityTitle(ledger, x),
         icon: "coins",
         checked: x === current,
         onClick: () => {

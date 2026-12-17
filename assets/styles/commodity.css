@@ -21,3 +21,18 @@ span.hueke-commodity-note {
 .hueke-commodity-format {
   font-family: var(--font-monospace);
 }
+
+/* The commodity dialog's prices: a unit price typed in with its buttons, and each fallback price
+   with its remove button, on one line that wraps on a narrow screen. */
+.hueke-price-adjust,
+.hueke-price-fallback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-1);
+}
+
+.hueke-price-adjust input {
+  width: 9em;
+}

@@ -119,6 +119,15 @@ export class HuekeSettingTab extends PluginSettingTab {
           });
         });
         break;
+      case "text":
+        setting.addText((text) => {
+          text.setPlaceholder(field.placeholder).setValue(field.get(settings));
+          // Saved only when the text is committed, not on every key.
+          text.inputEl.addEventListener("change", () => {
+            void this.plugin.update(field.set(text.getValue()), field.reload);
+          });
+        });
+        break;
     }
   }
 }
