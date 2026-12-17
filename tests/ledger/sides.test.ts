@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrow, headline, postingOrder } from "../../srcs/ledger/sides";
+import { arrow, headline, keepsAmount, postingOrder } from "../../srcs/ledger/sides";
 import { DECLARATIONS, ledger } from "../helpers";
 
 const hueke = ledger(`${DECLARATIONS}
@@ -39,6 +39,39 @@ const hueke = ledger(`${DECLARATIONS}
     Expenses:Gift          0 NTD
     Assets:Cash         -100 NTD
     Expenses:Food        100 NTD
+
+2026-10-18 * "Ramen"
+    Expenses:Food       1200 JPY @@ 260 NTD
+    Liabilities:Card    -260 NTD
+
+2026-10-19 * "Paid back" @NAT
+    Assets:Cash                    400 NTD
+    Assets:Receivable:lunch-1011  -400 NTD
+
+2026-10-20 * "Voucher"
+    Expenses:Food        100 NTD
+    Income:Gift         -100 NTD
+
+2026-10-21 * "Free transfer"
+    Assets:Cash         -100 NTD
+    Bank:Checking        100 NTD
+    Expenses:Fee           0 NTD
+
+2026-10-22 * "Paid abroad"
+    Bank:Checking     100.00 USD @@ 3000 NTD
+    Income:Salary      -3000 NTD
+
+2026-10-23 * "Mixed"
+    Expenses:Fee          10 NTD
+    Income:Gift         -100 NTD
+    Bank:Checking         40 NTD
+    Liabilities:Card    -200 NTD
+    Expenses:Food        200 NTD
+    Assets:Cash           50 NTD
+
+2026-10-24 * "Nothing"
+    Expenses:Food          0 NTD
+    Assets:Cash            0 NTD
 `);
 
 const tx = (title: string) => {
@@ -47,18 +80,18 @@ const tx = (title: string) => {
   return found;
 };
 const accounts = (title: string): string[] =>
-  postingOrder(tx(title).postings).map((p) => p.account);
+  postingOrder(hueke, tx(title).postings).map((p) => p.account);
 const sides = (title: string) => {
   const found = arrow(tx(title).postings);
   return found && { from: found.from.map((p) => p.account), to: found.to.map((p) => p.account) };
 };
 
 describe("postingOrder", () => {
-  it("puts the negative postings first, by sign rather than account type", () => {
+  it("puts the negative postings first, by sign before account type", () => {
     expect(accounts("Lunch")).toEqual([
       "Assets:Cash",
-      "Expenses:Food",
       "Assets:Receivable:lunch-1011",
+      "Expenses:Food",
     ]);
     expect(accounts("Salary")).toEqual(["Income:Salary", "Bank:Checking"]);
     expect(accounts("Refund")).toEqual(["Expenses:Food", "Assets:Cash"]);
@@ -69,29 +102,70 @@ describe("postingOrder", () => {
     expect(accounts("Exchange")).toEqual(["Bank:Checking", "Assets:Cash"]);
   });
 
+  it("orders each side by account type, then in the ledger's order", () => {
+    expect(accounts("Mixed")).toEqual([
+      "Liabilities:Card",
+      "Income:Gift",
+      "Bank:Checking",
+      "Assets:Cash",
+      "Expenses:Fee",
+      "Expenses:Food",
+    ]);
+  });
+
   it("puts a zero posting with the positive ones, in the ledger's order", () => {
     expect(accounts("Free gift")).toEqual(["Assets:Cash", "Expenses:Gift", "Expenses:Food"]);
   });
 });
 
 describe("headline", () => {
-  it("adds up where the money went, with the signs of its first account", () => {
+  const NTD = (value: string) => ({ value, commodity: "NTD" });
+
+  it("is what the funds changed by: negative when money went out, positive when it came in", () => {
     expect(headline(hueke, tx("Lunch").postings)).toEqual({
-      amounts: [{ value: "1000", commodity: "NTD" }],
-      account: "Expenses:Food",
+      amounts: [NTD("-1000")],
+      signed: true,
     });
     expect(headline(hueke, tx("Salary").postings)).toEqual({
-      amounts: [{ value: "-50000", commodity: "NTD" }],
-      account: "Income:Salary",
+      amounts: [NTD("50000")],
+      signed: true,
+    });
+    expect(headline(hueke, tx("Refund").postings)).toEqual({ amounts: [NTD("200")], signed: true });
+    expect(headline(hueke, tx("Paid back").postings)).toEqual({
+      amounts: [NTD("400")],
+      signed: true,
     });
   });
 
-  it("adds up the positive amounts when every posting is on one side", () => {
+  it("is what was paid, not the price's commodity", () => {
+    expect(headline(hueke, tx("Ramen").postings)).toEqual({ amounts: [NTD("-260")], signed: true });
+  });
+
+  it("is what left where it came from, unsigned, when every posting is a fund", () => {
     expect(headline(hueke, tx("Card bill").postings)).toEqual({
-      amounts: [{ value: "3000", commodity: "NTD" }],
+      amounts: [NTD("3000")],
+      signed: false,
     });
+    // Beside a posting of nothing, such as a fee of zero.
+    expect(headline(hueke, tx("Free transfer").postings)).toEqual({
+      amounts: [NTD("100")],
+      signed: false,
+    });
+  });
+
+  it("is what came in, with what was given for it, in an exchange", () => {
     expect(headline(hueke, tx("Exchange").postings)).toEqual({
       amounts: [{ value: "100", commodity: "USD" }],
+      signed: false,
+      given: [NTD("3000")],
+    });
+  });
+
+  it("is what the negative postings hold, with their account's signs, without funds", () => {
+    expect(headline(hueke, tx("Voucher").postings)).toEqual({
+      amounts: [NTD("-100")],
+      account: "Income:Gift",
+      signed: true,
     });
   });
 });
@@ -113,8 +187,39 @@ describe("arrow", () => {
     });
   });
 
-  it("does not read several postings to several, or a zero one", () => {
-    expect(sides("Swap")).toBeUndefined();
-    expect(sides("Free gift")).toBeUndefined();
+  it("reads several postings to several, and a zero one where the money went", () => {
+    expect(sides("Swap")).toEqual({
+      from: ["Assets:Cash", "Bank:Checking"],
+      to: ["Expenses:Food", "Expenses:Fee"],
+    });
+    expect(sides("Free gift")).toEqual({
+      from: ["Assets:Cash"],
+      to: ["Expenses:Gift", "Expenses:Food"],
+    });
+  });
+
+  it("does not read postings all on one side", () => {
+    expect(sides("Nothing")).toBeUndefined();
+  });
+});
+
+describe("keepsAmount", () => {
+  // Whether each posting keeps its amount, where the money came from first.
+  const keeps = (title: string): boolean[] => {
+    const { postings } = tx(title);
+    const top = headline(hueke, postings);
+    const sides = arrow(postingOrder(hueke, postings));
+    return [...(sides?.from ?? []), ...(sides?.to ?? [])].map((p) => keepsAmount(p, top));
+  };
+
+  it("keeps an amount in a commodity the headline does not show, on either side", () => {
+    // Priced in JPY, paid in NTD: the headline is the NTD paid.
+    expect(keeps("Ramen")).toEqual([false, true]);
+    // Paid in USD for work priced in NTD: the headline is the USD that came in.
+    expect(keeps("Paid abroad")).toEqual([true, false]);
+  });
+
+  it("leaves out both sides of an exchange, whose headline shows what was given and received", () => {
+    expect(keeps("Exchange")).toEqual([false, false]);
   });
 });

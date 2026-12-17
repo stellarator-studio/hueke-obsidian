@@ -376,7 +376,8 @@
   position: relative;
 }
 
-.hueke-heatmap.is-color-blind {
+.hueke-heatmap.is-color-blind,
+.hueke-amount.is-color-blind {
   --hueke-heat-positive: var(--color-blue);
   --hueke-heat-negative: var(--color-orange);
 }

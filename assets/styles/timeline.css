@@ -254,6 +254,13 @@
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
+/* What was given in an exchange, small over what was received. */
+.hueke-figure-lead {
+  display: block;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
 /* The description, at most two lines on a card. */
 .hueke-card-title {
   min-width: 0;
@@ -339,8 +346,9 @@
   margin-inline-end: var(--size-4-1);
 }
 
-/* An exchange on one line: the amount it came in after where it came from, a step smaller. On a
-   narrow card, where it went goes on a line of its own, indented after `↓`. */
+/* An exchange on one line: each side's amount, when the headline does not show its commodity,
+   after its account, a step smaller. On a narrow card, where it went goes on a line of its own,
+   indented after `↓`. */
 .hueke-card-half {
   display: flex;
   flex: 0 1 auto;

@@ -130,6 +130,15 @@ function scrollToItem(el: HTMLElement): void {
 export interface Figure {
   readonly text: string;
   readonly negative: boolean;
+  /**
+   * Whether money came in or went out, in the heatmap's colors, in place of `negative`'s:
+   * "positive" or "negative", or "neutral" for a figure with no sign; blue and orange with
+   * `colorBlind`.
+   */
+  readonly tone?: "positive" | "negative" | "neutral";
+  readonly colorBlind?: boolean;
+  /** Small text over the figure, such as what was given in an exchange. */
+  readonly lead?: string;
   /** Worked out rather than written, such as quantity × unit price; shown faint, with why. */
   readonly derived?: boolean;
 }
@@ -140,13 +149,15 @@ export interface CardLine {
   readonly marker?: string;
   /**
    * A second account, for a line that shows two postings: `text → pair`, from where the money
-   * came to where it went. In an exchange, the line's `figure`, the amount it came in, follows
-   * `text`, and on a narrow card the pair goes on a line of its own after `↓`.
+   * came to where it went. With `exchange`, each side's `figure`, if any, follows its account,
+   * and on a narrow card the pair goes on a line of its own after `↓`.
    */
   readonly pair?: {
     readonly text: string;
     readonly marker?: string;
     readonly exchange?: true;
+    /** With `exchange`, the amount it went in, when the headline does not show its commodity. */
+    readonly figure?: Figure;
     readonly onOpen?: () => void;
   };
   /** Where the money went, under where it came from: indented after `→`. */
@@ -232,6 +243,8 @@ export interface Card {
   readonly title: string;
   readonly cls?: string;
   readonly figure?: Figure;
+  /** A transaction's headline amount: a rule under `figure`, as under a total. */
+  readonly total?: true;
   readonly running?: Figure;
   /** A posting's cost and price as written, under its amount. */
   readonly price?: string;
@@ -295,9 +308,8 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
     cls: c.title === "" ? "hueke-card-title is-untitled" : "hueke-card-title",
     text: c.title || t("transaction.untitled"),
   });
-  // Over amounts on the lines, the headline amount has a rule under it, as a total does.
-  const ruled = c.lines.some((l) => l.figure && !l.pair?.exchange);
-  if (c.figure) figure(head, c.figure, ruled ? "hueke-card-total" : "");
+  // A transaction's headline amount has a rule under it, as a total does.
+  if (c.figure) figure(head, c.figure, c.total ? "hueke-card-total" : "");
   if (c.fields !== undefined && c.fields.length > 0) {
     // A value written on several lines is one line here.
     const text = c.fields.map((f) => `${f.key}: ${f.value.replace(/\s*\n\s*/g, " ")}`).join(" · ");
@@ -352,6 +364,7 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
         createSpan(arrow, { cls: "hueke-arrow-across", text: "→" });
         createSpan(arrow, { cls: "hueke-arrow-down", text: "↓" });
         name(line.pair.text, line.pair.marker, line.pair.onOpen, to);
+        if (line.pair.figure) figure(to, line.pair.figure, lineFigure);
       } else {
         name(line.text, line.marker, line.onOpen);
         createSpan(label, { cls: "hueke-card-arrow", text: "→" });
@@ -429,10 +442,19 @@ export function withPrice(p: Posting, show: Presenter): { readonly price?: strin
   return price === undefined ? {} : { price };
 }
 
+/** A figure's color: its tone's, else red when negative. */
+function toneClass(f: Figure): string {
+  if (f.tone === undefined) return f.negative ? " hueke-negative" : "";
+  return ` hueke-tone-${f.tone}${f.colorBlind === true ? " is-color-blind" : ""}`;
+}
+
 function figure(el: HTMLElement, f: Figure, cls: string): void {
-  createSpan(el, {
-    cls: `hueke-amount ${cls}${f.negative ? " hueke-negative" : ""}${f.derived === true ? " hueke-derived" : ""}`,
-    text: f.text,
+  const span = createSpan(el, {
+    cls: `hueke-amount ${cls}${toneClass(f)}${f.derived === true ? " hueke-derived" : ""}`,
+    ...(f.lead === undefined && { text: f.text }),
     ...(f.derived === true && { attr: { title: t("transaction.breakdown.derived") } }),
   });
+  if (f.lead === undefined) return;
+  createSpan(span, { cls: "hueke-figure-lead", text: f.lead });
+  createSpan(span, { text: f.text });
 }

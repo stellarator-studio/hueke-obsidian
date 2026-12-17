@@ -3,7 +3,14 @@
 // feed of transactions and postings on one timeline, newest days first, the older ones drawn as
 // it scrolls.
 
-import type { Amount, Hueke, Posting, Reference, Transaction } from "@hueke/hueke";
+import {
+  compareValues,
+  type Amount,
+  type Hueke,
+  type Posting,
+  type Reference,
+  type Transaction,
+} from "@hueke/hueke";
 import { t } from "../../i18n";
 import { balanceLink, calendarLink, entityLink, postingLink, tagLink } from "../host";
 import {
@@ -41,7 +48,7 @@ import {
   type FeedItem,
 } from "../../ledger/timeline";
 import { obligationOf, shownAccount } from "../../ledger/navigation";
-import { arrow, headline, postingOrder } from "../../ledger/sides";
+import { arrow, headline, keepsAmount, postingOrder, type Headline } from "../../ledger/sides";
 import { metaFields } from "../../ledger/account";
 import { accountType } from "../../ledger/tree";
 import type { Order, PageContext } from "./page";
@@ -63,9 +70,9 @@ const MAX_LINES = 4;
 /**
  * A transaction as a card: its entities, its headline amount (`headline`), then each posting's
  * account with the dot of its type, as in the account trees, and its cost and price as written
- * beside it (left out in an arrow); under it, its breakdown's names and the entities the posting
- * itself names. The postings go where the money came from first (`postingOrder`); plain ones
- * that read as an arrow are drawn as one (`arrowLines`), and beyond `MAX_LINES` the rest are
+ * beside it (left out in an arrow where the line has no amount); under it, its breakdown's names
+ * and the entities the posting itself names. The postings go where the money came from first
+ * (`postingOrder`), drawn as an arrow (`arrowLines`), and beyond `MAX_LINES` the rest are
  * counted.
  * An obligation is shown as its obligation account. A posting's state is
  * shown only where it differs from the transaction's. Its primary tag is a chip. A posting on an obligation has
@@ -105,9 +112,15 @@ export function transactionCard(
       figure: {
         text: top.amounts.map((x) => c.show.amount(x, top.account)).join(", "),
         negative: c.show.negative(first, top.account),
+        tone: headlineTone(c, top.amounts, top.account, top.signed),
+        ...(top.given && {
+          lead: `${top.given.map((x) => c.show.amount(x)).join(", ")} →`,
+        }),
+        colorBlind: c.host.settings().colorBlind,
       },
+      total: true as const,
     }),
-    ...postingLines(c, tx, current),
+    ...postingLines(c, tx, top, current),
     onOpen: () => {
       c.popup({ kind: "transaction", id: tx.id });
     },
@@ -115,21 +128,50 @@ export function transactionCard(
 }
 
 /**
+ * The color of an amount, or of a headline led by it: by its sign as shown, green or red as in the
+ * heatmap; neutral when it has no sign, is written as zero, or amounts are hidden.
+ */
+function amountTone(
+  c: PageContext,
+  amount: Amount,
+  account: string | undefined,
+  signed: boolean,
+): "positive" | "negative" | "neutral" {
+  if (!signed || c.show.hidden) return "neutral";
+  const sign = compareValues(c.show.shown(c.show.rounded(amount), account).value, "0");
+  return sign > 0 ? "positive" : sign < 0 ? "negative" : "neutral";
+}
+
+/** A headline's color: its amounts' when they agree, neutral when some go up and some down. */
+function headlineTone(
+  c: PageContext,
+  amounts: readonly Amount[],
+  account: string | undefined,
+  signed: boolean,
+): "positive" | "negative" | "neutral" {
+  const tones = new Set(amounts.map((a) => amountTone(c, a, account, signed)));
+  tones.delete("neutral");
+  const [only] = tones;
+  return tones.size === 1 && only !== undefined ? only : "neutral";
+}
+
+/**
  * A transaction's postings as a card's lines, where the money came from first (`postingOrder`):
  * each account with the dot of its type, its cost and price, its breakdown's names and the
- * entities the posting itself names; plain ones that read as an arrow drawn as one
- * (`arrowLines`), and beyond `MAX_LINES` the rest counted. Each account opens its account's tab,
+ * entities the posting itself names; drawn as an arrow (`arrowLines`) unless a side is empty,
+ * and beyond `MAX_LINES` the rest counted. Each account opens its account's tab,
  * scrolled to the posting; on an obligation, its linked records, unless they are within `current`,
  * which is shown.
  */
 function postingLines(
   c: PageContext,
   tx: Transaction,
+  top: Headline,
   current?: LinkedSubject,
 ): { lines: CardLine[]; more?: number } {
   const { ledger, show } = c;
   const status = statusOf(tx);
-  const postings = postingOrder(tx.postings);
+  const postings = postingOrder(ledger, tx.postings);
   const lines = postings.map((p): CardLine => ({
     text: shownAccount(ledger, p.account),
     chips: p.breakdown.map((x) => x.name),
@@ -157,11 +199,10 @@ function postingLines(
       negative: show.negative(p.amount, p.account),
     },
   }));
-  const arrowed = arrowLines(postings, lines);
-  if (arrowed) return { lines: arrowed };
+  const shown = arrowLines(postings, lines, top) ?? lines;
   // Many postings: the first ones, and how many more; the transaction's details list them all.
-  const cut = lines.length > MAX_LINES ? lines.slice(0, MAX_LINES - 1) : lines;
-  const more = lines.length - cut.length;
+  const cut = shown.length > MAX_LINES ? shown.slice(0, MAX_LINES - 1) : shown;
+  const more = shown.length - cut.length;
   return { lines: cut, ...(more > 0 && { more }) };
 }
 
@@ -242,52 +283,78 @@ export function eventCard(
 }
 
 /**
- * Postings that read as an arrow (`arrow`), when there are at most `MAX_LINES` and nothing else is
- * on their lines: no breakdown, entities, state of their own or mark. Their cost and price, such
- * as an exchange rate, are left out. Two postings are one line, `Assets:Cash → Expenses:Food`,
- * with no amount; more are where the money came from, then where it went indented after `→`,
- * with the amounts only on the side with several. In an exchange, postings in more than one
- * commodity, where the money came from keeps its amounts, so the commodity it was in shows:
- * `Assets:TWD −3,000 TWD → Assets:JPY`. `lines` are those of `postings`, in their order.
- * Undefined otherwise.
+ * Postings as an arrow (`arrow`): where the money came from, then where it went indented after
+ * `→`, each line with its breakdown, entities, state and mark. A line has its amount, and its
+ * cost and price, only on a side with several postings, or, with postings in more than one
+ * commodity, when the headline `top` does not show its commodity (`keepsAmount`): a purchase
+ * priced in JPY and paid in TWD is `Assets:Card → Expenses:Gift 8,063 JPY`. Two postings with
+ * nothing but entities on their lines are one line, `Assets:Cash → Expenses:Food`, with the
+ * entities of both under it. `lines` are those of `postings`, in their order. Undefined when a
+ * side is empty.
  */
 function arrowLines(
   postings: readonly Posting[],
   lines: readonly CardLine[],
+  top: Headline,
 ): CardLine[] | undefined {
   const sides = arrow(postings);
-  if (!sides || postings.length > MAX_LINES) return undefined;
-  const plain = (l: CardLine): boolean =>
-    (l.chips ?? []).length === 0 &&
-    (l.entities ?? []).length === 0 &&
-    l.status === undefined &&
-    l.link === undefined;
-  if (!lines.every(plain)) return undefined;
+  if (!sides) return undefined;
   const lineOf = (p: Posting): CardLine | undefined => lines[postings.indexOf(p)];
-  const bare = (l: CardLine): { text: string; marker?: string; onOpen?: () => void } => ({
-    text: l.text,
-    ...(l.marker !== undefined && { marker: l.marker }),
-    ...(l.onOpen !== undefined && { onOpen: l.onOpen }),
-  });
-  const from = sides.from.map(lineOf);
-  const to = sides.to.map(lineOf);
   const exchange = new Set(postings.map((p) => p.amount.commodity)).size > 1;
-  const [one] = from;
-  const [other] = to;
-  if (from.length === 1 && to.length === 1 && one && other)
+  // In an exchange, a posting in a commodity the headline does not show.
+  const kept = (p: Posting): boolean => exchange && keepsAmount(p, top);
+  const [onePosting] = sides.from;
+  const [otherPosting] = sides.to;
+  const one = onePosting && lineOf(onePosting);
+  const other = otherPosting && lineOf(otherPosting);
+  const plain = (l: CardLine): boolean =>
+    (l.chips ?? []).length === 0 && l.status === undefined && l.link === undefined;
+  if (
+    sides.from.length === 1 &&
+    sides.to.length === 1 &&
+    one &&
+    other &&
+    plain(one) &&
+    plain(other)
+  ) {
+    const bare = (l: CardLine): { text: string; marker?: string; onOpen?: () => void } => ({
+      text: l.text,
+      ...(l.marker !== undefined && { marker: l.marker }),
+      ...(l.onOpen !== undefined && { onOpen: l.onOpen }),
+    });
+    const entities = [...(one.entities ?? []), ...(other.entities ?? [])];
+    const oneFigure = kept(onePosting) ? one.figure : undefined;
+    const otherFigure = kept(otherPosting) ? other.figure : undefined;
     return [
-      exchange && one.figure !== undefined
-        ? { ...bare(one), figure: one.figure, pair: { ...bare(other), exchange: true } }
-        : { ...bare(one), pair: bare(other) },
+      {
+        ...bare(one),
+        ...(entities.length > 0 && { entities }),
+        ...(oneFigure !== undefined && { figure: oneFigure }),
+        pair: {
+          ...bare(other),
+          ...((oneFigure !== undefined || otherFigure !== undefined) && {
+            exchange: true as const,
+          }),
+          ...(otherFigure !== undefined && { figure: otherFigure }),
+        },
+      },
     ];
-  // Only the side with several keeps its amounts, and in an exchange where it came from.
-  const amounts = (l: CardLine, several: boolean): CardLine => ({
-    ...bare(l),
-    ...(several && l.figure !== undefined && { figure: l.figure }),
-  });
+  }
+  // Without its amount, a line has no cost and price either.
+  const line = (p: Posting, several: boolean): CardLine[] => {
+    const l = lineOf(p);
+    if (!l) return [];
+    if (several || kept(p)) return [l];
+    const rest: { -readonly [K in keyof CardLine]?: CardLine[K] } = { ...l };
+    delete rest.figure;
+    delete rest.price;
+    return [rest as CardLine];
+  };
   return [
-    ...from.flatMap((l) => (l ? [amounts(l, exchange || from.length > 1)] : [])),
-    ...to.flatMap((l) => (l ? [{ ...amounts(l, to.length > 1), to: true as const }] : [])),
+    ...sides.from.flatMap((p) => line(p, sides.from.length > 1)),
+    ...sides.to.flatMap((p) =>
+      line(p, sides.to.length > 1).map((l) => ({ ...l, to: true as const })),
+    ),
   ];
 }
 
@@ -456,7 +523,9 @@ export function assertionCard(
     }),
     chips: padding ? ["#system:balance"] : [],
     ...(padding
-      ? postingLines(c, padding)
+      ? // With a pad price in another commodity the pad is an exchange; the asserted account's
+        // commodity is the difference on top, so only the price's keeps its amount.
+        postingLines(c, padding, headline(c.ledger, padding.postings))
       : {
           lines: [
             {
@@ -485,7 +554,7 @@ export function assertionCard(
  */
 function borrowedNames(c: PageContext, r: PostingRow): { text: string; title: string }[] {
   const seen = new Set<string>();
-  return postingOrder(r.transaction.postings)
+  return postingOrder(c.ledger, r.transaction.postings)
     .filter((p) => p.id !== r.posting.id)
     .flatMap((p) => {
       const title = shownAccount(c.ledger, p.account);
@@ -548,9 +617,12 @@ export function postingCard(
       borrowed: borrowedNames(c, r),
     }),
     lines: [],
+    // Up or down as the account shows it, in the heatmap's colors.
     figure: {
       text: show.amount(r.posting.amount, account),
       negative: show.negative(r.posting.amount, account),
+      tone: amountTone(c, r.posting.amount, account, true),
+      colorBlind: c.host.settings().colorBlind,
     },
     ...(o.running && {
       running: {

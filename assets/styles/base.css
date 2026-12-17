@@ -27,6 +27,17 @@
   color: var(--hueke-negative);
 }
 
+/* Money in or out on a transaction's headline, and a posting raising or lowering its account, in
+   the heatmap's colors (charts.css, `.is-color-blind`); a move between one's own funds keeps the
+   text color. */
+.hueke-tone-positive {
+  color: var(--hueke-heat-positive);
+}
+
+.hueke-tone-negative {
+  color: var(--hueke-heat-negative);
+}
+
 .hueke-mark {
   font-family: var(--font-monospace);
   color: var(--text-muted);
