@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { chooseLanguage } from "../../srcs/i18n";
-import { periodName } from "../../srcs/ui/views/chart";
+import { labelName, periodName } from "../../srcs/ui/views/chart";
 
 afterEach(() => {
   chooseLanguage("en");
@@ -16,5 +16,17 @@ describe("periodName", () => {
     chooseLanguage("en");
     expect(periodName("quarter", "2026-Q3")).toBe("Q3 2026");
     expect(periodName("week", "2026-W46")).toBe("Week 46, 2026");
+  });
+});
+
+describe("labelName", () => {
+  it("names a cycle's period by its month, with its place there from the second on", () => {
+    chooseLanguage("hak");
+    expect(labelName("2026-03")).toBe("2026 年 3 月");
+    expect(labelName("2026-03/2")).toBe("2026 年 3 月第 2 期");
+    expect(labelName("2026-03/12")).toBe("2026 年 3 月第 12 期");
+    chooseLanguage("en");
+    expect(labelName("2026-03")).toBe("2026-3");
+    expect(labelName("2026-03/2")).toBe("2026-3 no. 2");
   });
 });

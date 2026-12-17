@@ -14,5 +14,6 @@ export default defineConfig({
       },
     },
   ],
-  test: { include: ["tests/**/*.test.ts"] },
+  // A form starts at the time of the device, in its zone: that of the tests' ledgers.
+  test: { include: ["tests/**/*.test.ts"], env: { TZ: "Asia/Taipei" } },
 });

@@ -1,14 +1,12 @@
-// What a ledger has, by kind: its accounts as a tree, its entities, the tags its records carry,
-// and its commodities, as a list and as a tree by code. No amounts: the catalog only says what
-// there is. The tags come from Core's grouping (hueke docs/core/query.md, "Grouping") over a
-// query with no clauses, so only tags on postings of occurred transactions are listed: not those
-// only on planned or cancelled ones.
+// What a ledger has, by kind: its accounts as a tree, its entities, its commodities, as a list and
+// as a tree by code, and its metadata keys. No amounts: the catalog only says what there is. The
+// tags are `tagList` (`tags.ts`).
 
-import { query, type AccountType, type Hueke, type Id } from "@hueke/hueke";
+import { compareText, type AccountType, type Hueke, type Id } from "@hueke/hueke";
 import { entityList } from "./entities";
-import { perLedger } from "./memo";
+import { accountIndex, perLedger } from "./memo";
 import { obligationAccounts } from "./navigation";
-import { compareText } from "./order";
+import { writtenCounts } from "./order";
 import { accountType } from "./tree";
 
 export interface AccountNode {
@@ -21,12 +19,7 @@ export interface AccountNode {
   readonly children: readonly AccountNode[];
 }
 
-export interface TagScope {
-  readonly scope: string;
-  readonly anchors: readonly string[];
-}
-
-export interface CommodityEntry {
+interface CommodityEntry {
   readonly id: Id;
   readonly item: boolean;
   readonly displayName?: string;
@@ -45,7 +38,7 @@ export interface CommodityNode {
 }
 
 /** A metadata key, with how many times it is written. */
-export interface MetadataKey {
+interface MetadataKey {
   readonly key: string;
   readonly count: number;
 }
@@ -53,8 +46,6 @@ export interface MetadataKey {
 export interface Catalog {
   readonly accounts: readonly AccountNode[];
   readonly entities: readonly { readonly id: Id; readonly name: string }[];
-  readonly tags: readonly TagScope[];
-  readonly primaryTags: readonly string[];
   /** In the ledger's order. */
   readonly commodities: readonly CommodityEntry[];
   readonly commodityTree: readonly CommodityNode[];
@@ -70,8 +61,6 @@ export const catalog = perLedger((ledger: Hueke): Catalog => {
   return {
     accounts: accountNodes(ledger),
     entities: entityList(ledger),
-    tags: tagScopes(ledger),
-    primaryTags: groupKeys(ledger, "primaryTag"),
     commodities,
     commodityTree: commodityNodes(commodities),
     metadata: metadataKeys(ledger),
@@ -81,18 +70,15 @@ export const catalog = perLedger((ledger: Hueke): Catalog => {
 /**
  * The metadata keys written in the ledger, sorted by code point, each with how many times it is
  * written: once for each transaction and each posting that has it (a posting's metadata is its
- * own). What Core generates, such as a pad's transaction, nobody wrote.
+ * own). What Core generates, such as a pad's transaction, nobody wrote; a transaction converted
+ * from a group ledger was written there, with its postings, and counts.
  */
 function metadataKeys(ledger: Hueke): MetadataKey[] {
-  const counts = new Map<string, number>();
-  const mark = (meta: Readonly<Record<string, string>>): void => {
-    for (const key of Object.keys(meta)) counts.set(key, (counts.get(key) ?? 0) + 1);
-  };
-  for (const tx of ledger.transactions) {
-    if (tx.origin === undefined) continue;
-    mark(tx.meta);
-    for (const p of tx.postings) if (p.origin !== undefined) mark(p.meta);
-  }
+  const counts = writtenCounts(
+    ledger,
+    (tx) => Object.keys(tx.meta),
+    (p) => Object.keys(p.meta),
+  );
   return [...counts].sort(([a], [b]) => compareText(a, b)).map(([key, count]) => ({ key, count }));
 }
 
@@ -101,7 +87,7 @@ function metadataKeys(ledger: Hueke): MetadataKey[] {
  * children. Roots follow the ledger's roots; the rest are sorted by code point.
  */
 function accountNodes(ledger: Hueke): AccountNode[] {
-  const accounts = new Map(ledger.accounts.map((a) => [a.id, a]));
+  const accounts = accountIndex(ledger);
   const ids = new Set<Id>();
   for (const a of ledger.accounts) {
     const parts = a.id.split(":");
@@ -171,29 +157,3 @@ export const accountsWithoutObligations = perLedger((ledger: Hueke): readonly Ac
     obligations.has(n.account) ? { ...n, children: [] } : { ...n, children: n.children.map(prune) };
   return catalog(ledger).accounts.map(prune);
 });
-
-/** The tags the ledger's postings carry, by scope; scopes and anchors sorted by code point. */
-function tagScopes(ledger: Hueke): TagScope[] {
-  const scopes = new Map<string, string[]>();
-  for (const key of groupKeys(ledger, "tag")) {
-    const at = key.indexOf(":");
-    const scope = key.slice(0, at);
-    const list = scopes.get(scope) ?? [];
-    list.push(key.slice(at + 1));
-    scopes.set(scope, list);
-  }
-  return [...scopes]
-    .sort(([a], [b]) => compareText(a, b))
-    .map(([scope, anchors]) => ({ scope, anchors: anchors.sort(compareText) }));
-}
-
-/** The values of one grouping key over every posting, without the "none" group. */
-function groupKeys(ledger: Hueke, key: "tag" | "primaryTag"): string[] {
-  return query(ledger)
-    .groupBy(key)
-    .count()
-    .flatMap((g) => {
-      const value = g.key[key];
-      return typeof value === "string" ? [value] : [];
-    });
-}

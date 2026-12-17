@@ -1,17 +1,23 @@
 // The commodity dialog: one commodity's settings as Core gives them (hueke
 // docs/core/commodities.md), read only, and how many transactions the query tab lists for it,
-// which opens that query. Its parent and the commodities under it open their own dialogs.
+// which opens that query. Its parent and the commodities under it open their own dialogs. Its
+// prices follow (`prices.ts`).
 
 import { t } from "../../i18n";
 import { commodityDetails, type CommodityDetails } from "../../ledger/commodity";
-import { diagnosticPlace, placeText } from "../../ledger/place";
+import { placeText } from "../../ledger/place";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { commodityLink } from "../host";
-import { factList, linkTo } from "./controls";
+import { diagnosticLine, factList, linkTo } from "./controls";
 import type { PageContext, PopupContent } from "./page";
+import { CommodityPrices } from "./prices";
 
 export class CommodityInfo implements PopupContent {
-  constructor(readonly id: string) {}
+  readonly #prices: CommodityPrices;
+
+  constructor(readonly id: string) {
+    this.#prices = new CommodityPrices(id);
+  }
 
   title(): string {
     return t("commodity.title");
@@ -86,11 +92,8 @@ export class CommodityInfo implements PopupContent {
       });
     });
 
-    for (const d of details.diagnostics) {
-      const line = createDiv(el, { cls: `hueke-option-diagnostic hueke-${d.severity}` });
-      line.textContent = `${d.code}: ${d.message}`;
-      linkTo(line, c.host, diagnosticPlace(c.ledger, d));
-    }
+    for (const d of details.diagnostics) diagnosticLine(el, c.host, c.ledger, d);
+    this.#prices.render(c, el);
   }
 
   /** The format as written, and below it an example amount written through it. */

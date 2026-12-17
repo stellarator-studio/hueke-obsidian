@@ -1,6 +1,6 @@
 import { balance, check } from "@hueke/hueke";
 import { describe, expect, it } from "vitest";
-import { load, type Read } from "../../srcs/ledger/load";
+import { collect, initLedger, type Read } from "../../srcs/ledger/load";
 
 const FILES: Readonly<Record<string, string>> = {
   "ledger/main.hueke": `option timezone Asia/Taipei
@@ -32,7 +32,18 @@ function reader(files: Readonly<Record<string, string>>): { read: Read; reads: s
   };
 }
 
-describe("load", () => {
+/** Collects `root` and initializes a ledger from it, as the store does. */
+async function load(
+  root: string,
+  read: Read,
+  options: { readonly strict?: boolean } = {},
+  previous?: Awaited<ReturnType<typeof collect>>,
+) {
+  const parsed = await collect(root, read, previous);
+  return { ledger: initLedger(root, parsed, options), parsed };
+}
+
+describe("collect and initLedger", () => {
   it("reads the root and every module it includes, as include paths resolve", async () => {
     const { read, reads } = reader(FILES);
     const { ledger, parsed } = await load("ledger/main.hueke", read);

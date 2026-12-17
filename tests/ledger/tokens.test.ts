@@ -42,6 +42,36 @@ describe("tokens", () => {
     expect(typed("    ;; memo: first line")).toEqual([[";; memo: first line", "meta"]]);
   });
 
+  it("colors a group ledger's declaration and the shared account's source", () => {
+    expect(typed('module shared "Tokyo trip"')).toEqual([
+      ["module", "keyword"],
+      ['"Tokyo trip"', "string"],
+    ]);
+    expect(typed("    source trips/tokyo.hueke as tokyo-trip")).toEqual([
+      ["source", "keyword"],
+      ["as", "keyword"],
+      ["tokyo-trip", "anchor"],
+    ]);
+    expect(typed('    source "trips/tokyo trip.hueke" as tokyo')).toEqual([
+      ["source", "keyword"],
+      ['"trips/tokyo trip.hueke"', "string"],
+      ["as", "keyword"],
+      ["tokyo", "anchor"],
+    ]);
+    expect(typed("    source trips/tokyo.hueke as ^tokyo-trip")).toEqual([
+      ["source", "keyword"],
+      ["as", "keyword"],
+      ["^tokyo-trip", "tag"],
+    ]);
+    expect(typed('2026-10-18 %shared:tokyo-trip "Tokyo trip" ^shared:tokyo-trip')).toEqual([
+      ["2026-10-18", "time"],
+      ["%shared:tokyo-trip", "anchor"],
+      ['"Tokyo trip"', "string"],
+      ["^shared:tokyo-trip", "tag"],
+    ]);
+    expect(typed("    display-name as")).toEqual([["display-name", "keyword"]]);
+  });
+
   it("keeps a semicolon inside a string", () => {
     expect(typed('2026-10-11 "a;b"')).toEqual([
       ["2026-10-11", "time"],

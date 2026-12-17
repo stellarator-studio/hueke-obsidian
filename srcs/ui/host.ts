@@ -1,19 +1,17 @@
 // What the views need from the platform they run on: the ledgers, the settings, and ways to open
 // things the views do not draw themselves, such as a ledger file at a line or another view.
 
-import type { TextPatch } from "@hueke/hueke";
+import type { Amount, TextPatch } from "@hueke/hueke";
 import { NO_FILTERS, type Filters } from "../ledger/filters";
 import type { LinkedSubject } from "../ledger/linked";
 import type { Place } from "../ledger/place";
 import type { LedgerSettings } from "./settings";
 import type { LedgerStore } from "../ledger/store";
+import type { FileEdit } from "../ledger/write";
 
 /** The tabs of the ledger page. */
 export type PageTabName =
-  "calendar" | "account" | "flow" | "obligations" | "reports" | "query" | "diagnostics";
-
-/** What the account tab shows: the account's postings, or its reconciliation. */
-export type AccountMode = "postings" | "reconcile";
+  "calendar" | "reconcile" | "flow" | "account" | "obligations" | "query" | "diagnostics";
 
 /**
  * A place on the ledger page: a tab, with what it shows. Views link to the page with it, and the
@@ -22,11 +20,11 @@ export type AccountMode = "postings" | "reconcile";
 export type PageLink =
   /** A tab as it was left. */
   | { readonly tab: PageTabName }
-  /** The account tab in a mode, as that mode was left. */
-  | { readonly tab: "account"; readonly mode: AccountMode }
+  /** The overview on the custom reports, as they were left. */
+  | { readonly tab: "flow"; readonly view: "reports" }
   /**
-   * The account tab on one account, with these conditions, in the postings mode; with `focus`,
-   * scrolled to that record on its timeline.
+   * The account tab on one account, with these conditions; with `focus`, scrolled to that record
+   * on its timeline.
    */
   | {
       readonly tab: "account";
@@ -34,8 +32,21 @@ export type PageLink =
       readonly filters: Filters;
       readonly focus?: TimelineFocus;
     }
+  /**
+   * The reconcile tab on one account, "" for the list of them all; on one with a billing cycle,
+   * on one statement: a period label or `n<number>`.
+   */
+  | {
+      readonly tab: "reconcile";
+      readonly account: string;
+      readonly statement?: string;
+      /** The date as of which, a local date; today without it. */
+      readonly at?: string;
+    }
   /** The query tab with these conditions. */
-  | { readonly tab: "query"; readonly filters: Filters };
+  | { readonly tab: "query"; readonly filters: Filters }
+  /** The calendar on one day, a local date, in its month. */
+  | { readonly tab: "calendar"; readonly day: string };
 
 /**
  * A record on the account tab's timeline to scroll to: a Balance assertion, by its place in the
@@ -46,7 +57,8 @@ export type TimelineFocus = { readonly balance: number } | { readonly posting: s
 /**
  * What a dialog over the ledger page shows: one transaction, one Balance assertion with no
  * transaction, by its place in the ledger's Balances, the records linked to a subject, the
- * ledger's settings, one commodity, or one account.
+ * ledger's settings, one commodity, one account, the form of a transaction, or the form of a
+ * Balance assertion.
  */
 export type PopupLink =
   | { readonly kind: "transaction"; readonly id: string }
@@ -54,7 +66,31 @@ export type PopupLink =
   | { readonly kind: "linked"; readonly subject: LinkedSubject }
   | { readonly kind: "options" }
   | { readonly kind: "commodity"; readonly id: string }
-  | { readonly kind: "account"; readonly id: string };
+  | { readonly kind: "account"; readonly id: string }
+  | { readonly kind: "form"; readonly seed: FormSeed }
+  | { readonly kind: "balanceForm"; readonly seed: BalanceSeed }
+  | { readonly kind: "accountForm"; readonly seed: AccountSeed };
+
+/**
+ * What the transaction form starts from: a new transaction, on a day and with a first account
+ * when given; a transaction to change, by ID; or one to copy into a new one, by ID.
+ */
+export type FormSeed =
+  | { readonly mode: "new"; readonly day?: string; readonly account?: string }
+  | { readonly mode: "edit"; readonly id: string }
+  | { readonly mode: "copy"; readonly id: string };
+
+/** What the form of a new account starts from: the account it goes under, when given. */
+export interface AccountSeed {
+  readonly parent?: string;
+}
+
+/** What the form of a Balance assertion starts from: the account, the day and the amount. */
+export interface BalanceSeed {
+  readonly account: string;
+  readonly day: string;
+  readonly amount: Amount;
+}
 
 /**
  * The account tab on one account, with the other conditions given; none without them. What the
@@ -62,6 +98,25 @@ export type PopupLink =
  */
 export function accountLink(account: string, filters: Filters = NO_FILTERS): PageLink {
   return { tab: "account", account, filters };
+}
+
+/**
+ * The reconciliation of an account with a billing cycle on one statement, `statement` being a
+ * period label or `n<number>`, as of `at`, a local date, or today. A statement Core lists only
+ * once its period has started, so a period to come needs a date in it, such as its closing date.
+ */
+export function statementLink(account: string, statement: string, at?: string): PageLink {
+  return { tab: "reconcile", account, statement, ...(at !== undefined && { at }) };
+}
+
+/** The reconciliation of an account, "" for the list of them all, as of `at`, or today. */
+export function reconcileLink(account: string, at?: string): PageLink {
+  return { tab: "reconcile", account, ...(at !== undefined && { at }) };
+}
+
+/** The calendar on the day `day`, a local date, with its month shown. */
+export function calendarLink(day: string): PageLink {
+  return { tab: "calendar", day };
 }
 
 /**
@@ -138,6 +193,11 @@ export interface Host {
    */
   openDialog(dialog: Dialog): () => void;
   /**
+   * Creates a file, with the folders it is in, and reloads the ledgers at once; "exists", and
+   * nothing is written, when there is one at the path. Rejects on a name the platform refuses.
+   */
+  createFile(path: string, text: string): Promise<"created" | "exists">;
+  /**
    * Applies Core's text patches to one ledger file and reloads the ledgers at once. "changed"
    * when the file's text is no longer `base`, the module's text they were made from: then none
    * is applied, and the ledgers reload all the same.
@@ -147,16 +207,24 @@ export interface Host {
     base: string,
     patches: readonly TextPatch[],
   ): Promise<"applied" | "changed">;
+  /**
+   * Applies Core's text patches to several ledger files as one write, and reloads the ledgers at
+   * once: none is applied when any file's text is no longer its `base`, and then "changed". Once
+   * applied, the platform says so with `done`, and offers to undo the write: each file goes back
+   * to its text before, while it is still as written.
+   */
+  applyEdits(edits: readonly FileEdit[], done: string): Promise<"applied" | "changed">;
 }
 
 /** What a dialog shows: a title, and a body the views draw. */
 export interface Dialog {
   readonly title: string;
   /**
-   * Draws the body, given the element the platform made for it, and the element of the title,
-   * which holds `title` and where the views may add to it.
+   * Draws the body, given the element the platform made for it; the element of the title, which
+   * holds `title` and where the views may add to it; and the one for buttons beside what closes
+   * the dialog, where the platform has room for them there.
    */
-  draw(el: HTMLElement, title: HTMLElement): void;
+  draw(el: HTMLElement, title: HTMLElement, tools?: HTMLElement): void;
   /** Called once it is closed, by the user or by the function `openDialog` returned. */
   onClose(): void;
 }
@@ -169,6 +237,10 @@ export interface TitlePart {
   readonly text: string;
   readonly title?: string;
   readonly onClick?: () => void;
+  /** An icon before the text. */
+  readonly icon?: string;
+  /** The entries it opens as a menu under it, in place of `onClick`. */
+  readonly menu?: () => readonly MenuItem[];
 }
 
 /** An entry of a view's own menu, such as the tabs of the ledger page. */
@@ -179,6 +251,13 @@ export interface MenuItem {
   readonly icon: string;
   readonly checked: boolean;
   readonly onClick: () => void;
+  /** `note` on the title's line, after it, rather than on a line of its own under it. */
+  readonly inline?: boolean;
+  /**
+   * For a button beside the panel's menu (`actions`): the entries it opens as a menu under it, in
+   * place of `onClick`.
+   */
+  readonly menu?: () => readonly MenuItem[];
   /**
    * The group the entry is in, a name of the panel's own. Entries of a group follow each other;
    * a platform sets each group apart from the one before, such as with a separator.

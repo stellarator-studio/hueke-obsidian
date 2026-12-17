@@ -13,8 +13,8 @@ An Obsidian plugin that reads plain-text Hueke ledgers (`.hueke` files) in the v
 - hueke is installed from npm as `@hueke/hueke` at an exact version and bundled into `main.js`. Core's API for the plugin is that version's, not `../hueke`'s current branch.
 - To try an unreleased Core, `pnpm hueke:link` links `../hueke` (and `pnpm core` then builds it); `pnpm hueke:unlink` goes back. Never commit while linked: `pnpm check` fails then. Code that needs an unreleased API is committed together with the version bump once Core releases it.
 - Core's documents (`../hueke/docs/`) are the specification for what the API returns. A change the plugin needs in Core follows Core's own workflow: change Core's docs first, then its code (see `../hueke/CLAUDE.md`).
-- What Core implements depends on its version; check the feature status in Core's docs at that version's tag (`v0.0.1`, …) before building on a feature. Features marked `specified` or `draft` there are not available.
-- The plugin writes ledger files only by applying Core's text patches, never by editing the text itself. So far it writes only a ledger's settings (`setOption`, the ledger settings dialog); other writing waits for Core's other text-patch functions (`assignIds`, `markStatus`, …).
+- What Core implements depends on its version; check the feature status in Core's docs at that version's tag (`0.0.1`, …) before building on a feature. Features marked `specified` or `draft` there are not available.
+- The plugin writes ledger files only by applying Core's text patches, never by editing the text itself: a ledger's settings (`setOption`), which a new ledger's file starts with too (`srcs/ledger/new.ts`), price records (`addPrice`), and transactions and Balances (`addTransaction`, `replaceTransaction`, `removeTransaction`, `markStatus`, `setOccurrence`, `addBalance`). Undoing a write puts back the whole file as it was before, and only while the file is still as written.
 - No Markdown code blocks: queries and reports in Obsidian come from the plugin's own views (product decision). Do not add a code-block processor.
 
 ## Layout
@@ -23,7 +23,7 @@ An Obsidian plugin that reads plain-text Hueke ledgers (`.hueke` files) in the v
 | --- | --- |
 | `srcs/ledger/` | Loading, finding roots, `store.ts` (the loaded ledgers), the files of a ledger as a tree of includes (`files.ts`), filters, formatting (`format.ts`), amounts added up by commodity (`amounts.ts`), places in files (`place.ts`), posting rows (`rows.ts`), the order of a transaction's postings and its headline amount (`sides.ts`), states (`status.ts`), dashboard data, reports, obligations, calendar, highlighting tokens, values kept per ledger (`memo.ts`), the order of names and dates in lists (`order.ts`), reading saved data (`saved.ts`). Draws nothing: no Obsidian, CodeMirror or `srcs/ui/` imports |
 | `srcs/i18n/` | Interface text: `en.ts` defines the keys, each other locale gives every key; `script.ts` has Taigi's two scripts and how they line up |
-| `srcs/ui/` | The views, independent of the platform: `panel.ts` (what every view shares), `views/` (one file per view or tab, plus shared controls; the account tab and its parts in `views/account/`, the query tab's parts in `views/query/`, the pickers in `views/pickers/`), `settings.ts` (the shared settings, and `SHARED_SETTINGS`, which every platform's settings page draws), `host.ts` (what the views need from the platform), `editor.ts` (the CodeMirror extension for `.hueke` files), `dom.ts`, `icons.ts` and `icon.ts` (Hueke's icon, from Core's `assets/hueke.svg`) |
+| `srcs/ui/` | The views, independent of the platform: `panel.ts` (what every view shares), `views/` (one file per view or tab, plus shared controls; the account tab and its parts in `views/account/`, the reconcile tab's in `views/reconcile/`, the query tab's parts in `views/query/`, the pickers in `views/pickers/`), `settings.ts` (the shared settings, and `SHARED_SETTINGS`, which every platform's settings page draws), `host.ts` (what the views need from the platform), `editor.ts` (the CodeMirror extension for `.hueke` files), `dom.ts`, `icons.ts` and `icon.ts` (Hueke's icon, from Core's `assets/hueke.svg`) |
 | `srcs/obsidian/` | The Obsidian plugin: `main.ts` (commands, vault and workspace events, the host), `view.ts` (an `ItemView` around a panel), `settings.ts` (the settings tab and Obsidian-only settings) |
 | `assets/` | The plugin's styles: `styles/` has one file per component; `styles.css` imports them in order, and the build inlines them into `dist/styles.css`. Hueke's icon is Core's (`@hueke/hueke/assets/hueke.svg`) |
 | `tests/` | Tests of `srcs/ledger/`, `srcs/i18n/` and `srcs/ui/` (what runs without a DOM), mirroring them; what they share (a ledger from text, common declarations, files in memory) is in `tests/helpers.ts` |
@@ -52,6 +52,10 @@ Ask before adding new top-level directories.
 
 - Work happens on `feature-mvp`. Merge into `dev` with `--no-ff` only when the user says a stage is done; `main` only on the user's word.
 - Commit or push only when the user asks.
+
+## Subagents
+
+- Reading or comparing documents (Core's `docs/`, `.work/spec.md`) uses few subagents: at most four, each covering several related documents, or none when the work fits in the main session. Do not start one per document.
 
 ## Checks
 

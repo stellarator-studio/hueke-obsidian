@@ -16,7 +16,7 @@ import { icon } from "../icons";
 /** Levels of an account tree open at first. */
 export const OPEN_DEPTH = 2;
 
-export interface TreeOptions {
+interface TreeOptions {
   readonly ledger: Hueke;
   readonly show: Presenter;
   /** Levels open at first; deeper accounts start collapsed. */
@@ -59,7 +59,7 @@ export function balanceTree(
   else treeView(el, tree, o);
 }
 
-export function treeView(el: HTMLElement, nodes: readonly TreeNode[], o: TreeOptions): void {
+function treeView(el: HTMLElement, nodes: readonly TreeNode[], o: TreeOptions): void {
   const tree = createDiv(el, { cls: "hueke-tree" });
   for (const root of nodes) node(tree, root, { ...o, type: accountType(o.ledger, root.account) });
 }

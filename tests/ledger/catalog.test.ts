@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Hueke, parse } from "@hueke/hueke";
 import {
   accountsWithoutObligations,
   catalog,
@@ -75,14 +76,6 @@ describe("catalog", () => {
     expect(c.entities).toEqual([{ id: "NAT", name: "Natalie" }]);
   });
 
-  it("lists tags by scope, and primary tags apart", () => {
-    expect(c.tags).toEqual([
-      { scope: "refund", anchors: ["lunch-1011"] },
-      { scope: "tag", anchors: ["claim", "travel"] },
-    ]);
-    expect(c.primaryTags).toEqual(["tokyo-trip"]);
-  });
-
   it("lists commodities and marks items", () => {
     expect(c.commodities).toEqual([
       { id: "NTD", item: false },
@@ -128,6 +121,36 @@ describe("catalog metadata", () => {
     expect(catalog(meta).metadata).toEqual([
       { key: "place", count: 2 },
       { key: "receipt", count: 1 },
+    ]);
+  });
+
+  it("counts what a group ledger writes on the transactions it converts", () => {
+    const hueke = new Hueke();
+    const files = {
+      "main.hueke": `account-root Shared shared
+account Shared:trip
+    source trip.hueke as tokyo
+    self @ME
+    map Expenses -> Expenses:Travel
+    map Pay -> Assets:Cash
+`,
+      "trip.hueke": `module shared "Tokyo"
+    share @ME 1
+    share @AMY 1
+account-root Pay asset
+
+2026-10-20 * "Dinner"
+    ;; place: Shinjuku
+    Expenses:Food   1000 TWD
+        ;; memo: ramen
+    Pay:Card       -1000 TWD @ME
+`,
+    };
+    for (const [path, text] of Object.entries(files)) hueke.load(path, parse(path, text));
+    hueke.init("main.hueke");
+    expect(catalog(hueke).metadata).toEqual([
+      { key: "memo", count: 1 },
+      { key: "place", count: 1 },
     ]);
   });
 });

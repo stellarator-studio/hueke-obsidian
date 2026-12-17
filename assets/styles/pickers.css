@@ -218,7 +218,14 @@
   box-shadow: none;
 }
 
+/* Days of the months around: half as strong, with or without transactions. */
 .hueke-date-days button.hueke-outside {
+  opacity: 0.5;
+}
+
+/* A year, month or day without transactions: faint text. */
+.hueke-picker-months button.hueke-date-empty:not(.mod-cta),
+.hueke-date-days button.hueke-date-empty:not(.mod-cta) {
   color: var(--text-faint);
 }
 
@@ -227,31 +234,10 @@
   font-weight: var(--font-semibold);
 }
 
-.hueke-picker-months button,
-.hueke-date-days button {
-  position: relative;
-}
-
 /* Inside a period being picked or written, between its ends. */
 .hueke-picker-months button.hueke-in-range,
 .hueke-date-days button.hueke-in-range {
   background: hsla(var(--interactive-accent-hsl), 0.2);
-}
-
-/* A year, month or day with transactions: a dot under its text. */
-.hueke-date-mark {
-  position: absolute;
-  bottom: 3px;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  margin-left: -2px;
-  border-radius: 50%;
-  background: var(--text-faint);
-}
-
-.mod-cta > .hueke-date-mark {
-  background: var(--text-on-accent);
 }
 
 /* Times in one press above the cells, such as this month, as small chips. */
@@ -298,9 +284,14 @@
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 0;
+  /* Above the keyboard: what the window says it covers, or what Obsidian's phone app does. */
+  --hueke-sheet-bottom: max(var(--hueke-sheet-below, 0px), var(--keyboard-height, 0px));
+  bottom: var(--hueke-sheet-bottom);
   z-index: var(--layer-modal);
-  max-height: 85vh;
+  max-height: min(
+    85vh,
+    100vh - var(--hueke-sheet-bottom) - env(safe-area-inset-top, 0px) - var(--size-4-2)
+  );
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--size-4-2) max(var(--size-4-4), env(safe-area-inset-right))
@@ -348,7 +339,51 @@
   padding-block: var(--size-4-2);
 }
 
-/* Under the cells, what the dot means. */
+/*
+ * A choice picker in a sheet: the search stays at the bottom, above the keyboard, and the list
+ * grows up from it, then scrolls.
+ */
+.hueke-sheet-picker {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.hueke-sheet-picker .hueke-picker {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column-reverse;
+  gap: var(--size-4-2);
+  min-height: 0;
+}
+
+.hueke-sheet-picker .hueke-picker-drop {
+  position: static;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  box-shadow: none;
+}
+
+.hueke-sheet-picker .hueke-picker-list {
+  max-height: none;
+}
+
+.hueke-sheet-picker .hueke-picker-field {
+  flex: 0 0 auto;
+}
+
+/* 16px, or an iPhone zooms in on the field. */
+.hueke-sheet-picker .hueke-picker-field input.hueke-picker-input {
+  font-size: 16px;
+}
+
+.hueke-sheet-picker .hueke-picker-chevron {
+  display: none;
+}
+
+/* Under the cells, what the faint cells mean. */
 .hueke-date-legend {
   display: flex;
   align-items: center;
@@ -358,10 +393,9 @@
   color: var(--text-muted);
 }
 
-.hueke-date-legend .hueke-date-mark {
-  position: static;
-  flex: none;
-  margin: 0;
+.hueke-date-legend-empty {
+  margin-inline-start: var(--size-4-2);
+  color: var(--text-faint);
 }
 
 .hueke-picker-note,

@@ -1,12 +1,8 @@
-// The order of names, IDs and dates in lists: by UTF-16 code unit, as `<` compares strings, the
-// same in every locale; and lists from the most to the least used.
+// The order of names, IDs and dates in lists: by Core's `compareText`, which compares code points,
+// the same in every locale; and lists from the most to the least used.
 
-import type { Hueke, Posting, Transaction } from "@hueke/hueke";
-
-/** Compares two strings for `sort`, by UTF-16 code unit. */
-export function compareText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
+import { compareText, type Hueke, type Posting, type Transaction } from "@hueke/hueke";
+import { groupOf } from "./groups";
 
 /** The text that occurs most often, the first by `compareText` among equals; undefined for none. */
 export function mostFrequent(texts: Iterable<string>): string | undefined {
@@ -31,21 +27,24 @@ export function byUse<T extends { readonly count: number }>(
 /**
  * How many times each key is written: once for each transaction whose own keys have it, and once
  * more for each posting whose own keys have it. A key twice in one place counts once there. What
- * Core generates, such as a pad's transaction, nobody wrote, so it does not count.
+ * Core generates, such as a pad's transaction, nobody wrote, so it does not count; a transaction
+ * converted from a group ledger was written there, with its postings, and counts, without what
+ * the conversion adds, which the callers leave out.
  */
 export function writtenCounts(
   ledger: Hueke,
   ofTransaction: (tx: Transaction) => Iterable<string>,
-  ofPosting: (p: Posting) => Iterable<string>,
+  ofPosting: (p: Posting, tx: Transaction) => Iterable<string>,
 ): Map<string, number> {
   const counts = new Map<string, number>();
   const mark = (keys: Iterable<string>): void => {
     for (const key of new Set(keys)) counts.set(key, (counts.get(key) ?? 0) + 1);
   };
   for (const tx of ledger.transactions) {
-    if (tx.origin === undefined) continue;
+    const converted = groupOf(ledger, tx) !== undefined;
+    if (tx.origin === undefined && !converted) continue;
     mark(ofTransaction(tx));
-    for (const p of tx.postings) if (p.origin !== undefined) mark(ofPosting(p));
+    for (const p of tx.postings) if (p.origin !== undefined || converted) mark(ofPosting(p, tx));
   }
   return counts;
 }

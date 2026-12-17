@@ -1,6 +1,7 @@
-// The custom reports tab: pick a saved report or make one, edit its grouping and how it is shown
-// above the result, and its accounts and filters as the tab's conditions; see the result as a
-// table or a bar chart. Definitions are saved in the settings; edits wait for "Save".
+// The custom reports, a view of the overview: pick a saved report or make one, edit its grouping
+// and how it is shown above the result, and its accounts and filters as the tab's conditions; see
+// the result as a table or a bar chart. Definitions are saved in the settings; edits wait for
+// "Save".
 
 import type { Amount } from "@hueke/hueke";
 import { t } from "../../i18n";
@@ -28,7 +29,7 @@ const OTHER = "meta:";
 /** A report's accounts and filters, as the tab's conditions set them. */
 const CONDITIONS: readonly Condition[] = ["accounts", "time", "axis", "who", "tag", "names"];
 
-interface ReportsState {
+export interface ReportsState {
   readonly report: string;
 }
 
@@ -96,6 +97,8 @@ export class ReportsTab implements PageTab<ReportsState> {
 
   #current(): ReportDefinition | undefined {
     this.#draft ??= this.#saved().find((r) => r.id === this.#id) ?? this.#saved()[0];
+    // Falling back to the first, the tab is on it, so a saved state reopens that one.
+    if (this.#draft) this.#id = this.#draft.id;
     return this.#draft;
   }
 

@@ -1,8 +1,8 @@
 // The entities of a ledger: with their display names, and how often each is written.
 
-import type { Hueke, Id } from "@hueke/hueke";
+import { compareText, type Hueke, type Id } from "@hueke/hueke";
 import { perLedger } from "./memo";
-import { byUse, compareText, writtenCounts } from "./order";
+import { byUse, writtenCounts } from "./order";
 
 /** The entities of the ledger with their display names, by ID. */
 export const entityList = perLedger(

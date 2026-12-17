@@ -10,6 +10,8 @@ import {
   getLanguage,
   MarkdownView,
   Menu,
+  normalizePath,
+  Notice,
   Platform,
   Plugin,
   setIcon,
@@ -19,18 +21,28 @@ import {
 } from "obsidian";
 import { chooseLanguage, setPlatformLanguage, t, type MessageKey } from "../i18n";
 import { applyPatches } from "../ledger/patch";
+import type { FileEdit } from "../ledger/write";
 import type { Place } from "../ledger/place";
+import { activatable } from "../ui/dom";
 import { ledgerEditor } from "../ui/editor";
 import type { Host, PageLink, PopupLink } from "../ui/host";
 import { ICON, ICON_SVG } from "../ui/icon";
 import { setIconDrawer } from "../ui/icons";
 import { isLedgerPath, LedgerStore } from "../ledger/store";
 import { CATALOG_VIEW, CatalogView } from "../ui/views/catalog";
+import { ModuleReader } from "../ui/views/module";
+import { openNewLedger } from "../ui/views/new-ledger";
 import { LEDGER_VIEW, LedgerPage, pageState } from "../ui/views/page";
 import { openDialog } from "./dialog";
 import { hideTooltip, showTooltip } from "./tooltip";
 import { DEFAULT_SETTINGS, HuekeSettingTab, settingsFrom, type HuekeSettings } from "./settings";
-import { addEntries, panelViews, PanelView } from "./view";
+import { addEntries, OWN_MENU_SECTIONS, panelViews, PanelView } from "./view";
+
+/** How long the notice of a write, with its undo button, stays, in milliseconds. */
+const UNDO_NOTICE_MS = 10_000;
+
+/** The class of the button added to Obsidian's empty tabs. */
+const NEW_TAB_ACTION = "hueke-new-tab";
 
 export default class HuekePlugin extends Plugin {
   override settings: HuekeSettings = DEFAULT_SETTINGS;
@@ -40,8 +52,16 @@ export default class HuekePlugin extends Plugin {
   #status!: HTMLElement;
   /** The last .hueke file opened in an editor; views follow its ledger by default. */
   #lastFile: string | undefined;
-  /** The dashboard button in the header of editors showing a root. */
-  readonly #actions = new WeakMap<MarkdownView, HTMLElement>();
+  /**
+   * The dashboard button in the header of editors showing a root. Obsidian does not remove a
+   * header button when its plugin unloads, so they are kept here to be removed then; otherwise
+   * disabling and enabling the plugin, as an update does, left a second button.
+   */
+  readonly #actions = new Map<MarkdownView, HTMLElement>();
+  /** The reading view drawn in each editor showing a .hueke file in reading mode. */
+  readonly #readers = new Map<MarkdownView, MountedReader>();
+  /** The file each editor showed when its opening mode was last applied. */
+  readonly #opened = new WeakMap<MarkdownView, string>();
 
   override async onload(): Promise<void> {
     // The interface language comes before anything is named, such as the commands.
@@ -76,14 +96,25 @@ export default class HuekePlugin extends Plugin {
       },
       showMenu: (entries, at) => {
         const menu = new Menu();
-        addEntries(menu, entries);
+        addEntries(menu, entries, OWN_MENU_SECTIONS);
         const rect = at.getBoundingClientRect();
         menu.showAtPosition({ x: rect.left, y: rect.bottom });
       },
       showTooltip,
       openDialog: (dialog) => openDialog(this.app, dialog),
       applyPatches: (path, base, patches) => this.#applyPatches(path, base, patches),
+      applyEdits: (edits, done) => this.#applyEdits(edits, done),
+      createFile: (path, text) => this.#createFile(path, text),
     };
+
+    // Before the views, which tell it of the ledger chosen in them.
+    this.#status = this.addStatusBarItem();
+    this.#status.addClass("hueke-status", "mod-clickable");
+    this.registerDomEvent(this.#status, "click", () => {
+      // The problems it tells of, unless the page shows a ledger of its own.
+      const root = this.#pageRoot() === undefined ? this.activeRoot() : undefined;
+      void this.openView(LEDGER_VIEW, pageState(root, { tab: "diagnostics" }));
+    });
 
     this.registerView(
       LEDGER_VIEW,
@@ -93,6 +124,7 @@ export default class HuekePlugin extends Plugin {
         () => new LedgerPage(this.host),
         () => {
           this.#refreshCatalog();
+          this.#showStatus();
         },
       ),
     );
@@ -103,15 +135,15 @@ export default class HuekePlugin extends Plugin {
       callback: () => void this.openView(LEDGER_VIEW),
     });
     // A command for each tab of the page, in the menu's order, so each can have a hotkey. The
-    // ids of the tabs that were views of their own once stay as they were; reconciling is now a
-    // mode of the account tab, so the account and reconcile commands each open one mode.
+    // ids of the tabs that were views of their own once stay as they were; the custom reports are
+    // now a view of the overview.
     const tabs: readonly (readonly [string, PageLink, MessageKey])[] = [
       ["calendar", { tab: "calendar" }, "command.calendar"],
-      ["account", { tab: "account", mode: "postings" }, "command.account"],
-      ["reconcile", { tab: "account", mode: "reconcile" }, "command.reconcile"],
+      ["reconcile", { tab: "reconcile" }, "command.reconcile"],
       ["flow", { tab: "flow" }, "command.flow"],
+      ["reports", { tab: "flow", view: "reports" }, "command.reports"],
+      ["account", { tab: "account" }, "command.account"],
       ["obligations", { tab: "obligations" }, "command.obligations"],
-      ["reports", { tab: "reports" }, "command.reports"],
       ["query", { tab: "query" }, "command.query"],
       ["diagnostics", { tab: "diagnostics" }, "command.diagnostics"],
     ];
@@ -134,9 +166,18 @@ export default class HuekePlugin extends Plugin {
       name: t("command.catalog"),
       callback: () => void this.openCatalog(),
     });
-    // The page keeps the ledger chosen in it; a new one follows the active file.
-    this.addRibbonIcon(ICON, t("command.page"), () => {
+    // The page keeps the ledger chosen in it; a new one has none chosen.
+    this.addRibbonIcon(ICON, t("open.page"), () => {
       void this.openView(LEDGER_VIEW);
+    });
+    // A new transaction is written in the page's ledger, so the page does not change ledger;
+    // without one chosen there, in the active file's.
+    this.addCommand({
+      id: "new-transaction",
+      name: t("command.newTransaction"),
+      callback: () => {
+        this.#newTransaction();
+      },
     });
     this.addCommand({
       id: "reload",
@@ -153,13 +194,15 @@ export default class HuekePlugin extends Plugin {
     this.registerEditorExtension(ledgerEditor(this.store, pathOf));
     this.registerEvent(
       this.app.workspace.on("file-open", (file) => {
+        // A tab that showed a ledger file's reading view may now show another file.
+        void this.#followModes();
         if (file?.extension !== "hueke") return;
         const before = this.activeRoot();
         this.#lastFile = file.path;
         // Its diagnostics are drawn in the editor once its ledger is loaded.
         const root = this.activeRoot();
         if (root !== undefined) this.store.want(root);
-        void this.#toSourceMode();
+        void this.#applyOpenMode();
         // Only the views that follow the active file's ledger change, and only when it moves.
         if (this.activeRoot() === before) return;
         this.#refreshViews();
@@ -169,28 +212,28 @@ export default class HuekePlugin extends Plugin {
     this.registerEvent(
       this.app.workspace.on("layout-change", () => {
         this.#updateActions();
+        // A switch between reading and editing is a change of layout.
+        void this.#followModes();
         // The ledger page may have opened or closed.
         this.#refreshCatalog();
+        this.#showStatus();
+        this.#updateNewTabs();
       }),
     );
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu, file) => {
-        const root = this.store.rootOf(file.path);
-        if (!(file instanceof TFile) || root === undefined) return;
+        // Only on a root file, as its header button.
+        if (!(file instanceof TFile) || !this.store.roots.has(file.path)) return;
+        const root = file.path;
         menu.addItem((item) =>
           item
-            .setTitle(t("command.page"))
+            .setTitle(t("open.page"))
             .setIcon(ICON)
             .onClick(() => void this.openView(LEDGER_VIEW, pageState(root))),
         );
       }),
     );
 
-    this.#status = this.addStatusBarItem();
-    this.#status.addClass("hueke-status", "mod-clickable");
-    this.#status.addEventListener("click", () => {
-      this.#openTab({ tab: "diagnostics" });
-    });
     this.register(
       this.store.on(() => {
         this.#showStatus();
@@ -198,27 +241,64 @@ export default class HuekePlugin extends Plugin {
       }),
     );
 
-    const changed = (file: TAbstractFile): void => {
-      if (isLedgerPath(file.path)) this.store.schedule();
-    };
-    this.registerEvent(this.app.vault.on("create", changed));
-    this.registerEvent(this.app.vault.on("modify", changed));
-    this.registerEvent(this.app.vault.on("delete", changed));
-    this.registerEvent(
-      this.app.vault.on("rename", (file, old) => {
-        if (isLedgerPath(file.path) || isLedgerPath(old)) this.store.schedule();
-      }),
-    );
-
     this.addSettingTab(new HuekeSettingTab(this.app, this));
-    // The vault's files are known only once the layout is ready.
+    // The vault's files are known only once the layout is ready. File events are followed from
+    // then on: while the vault loads, Obsidian reports each file as created, which the first
+    // load reads anyway.
     this.app.workspace.onLayoutReady(() => {
+      const changed = (file: TAbstractFile): void => {
+        if (isLedgerPath(file.path)) this.store.schedule();
+      };
+      this.registerEvent(this.app.vault.on("create", changed));
+      this.registerEvent(
+        this.app.vault.on("modify", (file) => {
+          changed(file);
+          this.#refreshReaders(file.path);
+        }),
+      );
+      this.registerEvent(this.app.vault.on("delete", changed));
+      this.registerEvent(
+        this.app.vault.on("rename", (file, old) => {
+          if (!isLedgerPath(file.path) && !isLedgerPath(old)) return;
+          this.store.schedule();
+          // A ledger hidden, or shown lately, is so under its new name.
+          const { hiddenLedgers, recentLedgers } = this.settings;
+          if (hiddenLedgers.includes(old) || recentLedgers.includes(old)) {
+            const renamed = (x: string): string => (x === old ? file.path : x);
+            // Nothing is drawn again until the store has found it there.
+            this.settings = {
+              ...this.settings,
+              hiddenLedgers: hiddenLedgers.map(renamed),
+              recentLedgers: recentLedgers.map(renamed),
+            };
+            void this.saveData(this.settings);
+          }
+          void this.#followLedger(old, file.path);
+          // An editor that showed the file under its old name still shows it.
+          for (const leaf of this.app.workspace.getLeavesOfType("markdown"))
+            if (leaf.view instanceof MarkdownView && this.#opened.get(leaf.view) === old)
+              this.#opened.set(leaf.view, file.path);
+          // A reading view follows its file to the new path.
+          void this.#followModes();
+        }),
+      );
       void this.store.reload();
       void this.#ensureCatalog();
+      this.#updateNewTabs();
+      // The tabs restored at start-up, or open when the plugin is enabled, stay as they were.
+      for (const leaf of this.app.workspace.getLeavesOfType("markdown"))
+        if (leaf.view instanceof MarkdownView && leaf.view.file?.extension === "hueke")
+          this.#opened.set(leaf.view, leaf.view.file.path);
+      void this.#followModes();
     });
   }
 
   override onunload(): void {
+    for (const action of this.#actions.values()) action.remove();
+    this.#actions.clear();
+    this.#clearNewTabs();
+    for (const mounted of this.#readers.values()) mounted.unmount();
+    this.#readers.clear();
     hideTooltip();
     this.store.dispose();
   }
@@ -234,6 +314,8 @@ export default class HuekePlugin extends Plugin {
         if (leaf.view instanceof PanelView) leaf.view.panel.rebuild();
       });
       this.#showStatus();
+      this.#clearNewTabs();
+      this.#updateNewTabs();
     }
     if (reload) await this.store.reload();
     else this.#refreshViews();
@@ -251,6 +333,8 @@ export default class HuekePlugin extends Plugin {
   async openView(type: string, state?: Record<string, unknown>): Promise<void> {
     const { workspace } = this.app;
     let leaf: WorkspaceLeaf | null = workspace.getLeavesOfType(type)[0] ?? null;
+    // A tab not shown since start-up holds a placeholder; loaded, its saved state is kept.
+    await leaf?.loadIfDeferred();
     if (leaf?.view instanceof PanelView && state) {
       leaf.view.navigate({ ...leaf.view.panel.getState(), ...state });
     } else if (!leaf || state) {
@@ -283,6 +367,19 @@ export default class HuekePlugin extends Plugin {
   }
 
   /**
+   * Opens the form for a new transaction over the ledger page; with no ledger to write it in, the
+   * page, where one is chosen or created.
+   */
+  #newTransaction(): void {
+    const root = this.#pageRoot() ?? this.activeRoot();
+    if (root === undefined) {
+      void this.openView(LEDGER_VIEW);
+      return;
+    }
+    void this.#openPopup(root, { kind: "form", seed: { mode: "new" } });
+  }
+
+  /**
    * On a phone the sidebars are drawers over the page: one left open, such as the catalog's after
    * choosing in it, would hide what was just opened.
    */
@@ -290,6 +387,19 @@ export default class HuekePlugin extends Plugin {
     if (!Platform.isMobile) return;
     this.app.workspace.leftSplit.collapse();
     this.app.workspace.rightSplit.collapse();
+  }
+
+  /** Creates a file and the folders it is in, then reloads, as a write does. */
+  async #createFile(path: string, text: string): Promise<"created" | "exists"> {
+    const { vault } = this.app;
+    const at = normalizePath(path);
+    // Asked of the disk: on one that ignores case, a name that differs only in it is the same file.
+    if (await vault.adapter.exists(at)) return "exists";
+    const folder = at.slice(0, Math.max(at.lastIndexOf("/"), 0));
+    if (folder !== "" && !(await vault.adapter.exists(folder))) await vault.createFolder(folder);
+    await vault.create(at, text);
+    await this.store.reload();
+    return "created";
   }
 
   /**
@@ -312,6 +422,102 @@ export default class HuekePlugin extends Plugin {
       });
     await this.store.reload();
     return outcome.applied ? "applied" : "changed";
+  }
+
+  /**
+   * Applies Core's patches to several files as one write: each file's text is read and checked
+   * first, and only when none has changed are they written, each again against its text at that
+   * moment. Then the ledgers reload at once, and a notice says what was written, with a button
+   * that puts each file back as it was, while it is still as written.
+   */
+  async #applyEdits(edits: readonly FileEdit[], done: string): Promise<"applied" | "changed"> {
+    const { vault } = this.app;
+    const files = edits.map((e) => ({ edit: e, file: vault.getFileByPath(e.path) }));
+    const ready: { file: TFile; edit: FileEdit; after: string }[] = [];
+    for (const { edit, file } of files) {
+      const text = file ? await vault.read(file) : undefined;
+      const after = text === undefined ? undefined : applyPatches(text, edit.base, edit.patches);
+      if (!file || after === undefined) {
+        await this.store.reload();
+        return "changed";
+      }
+      ready.push({ file, edit, after });
+    }
+    const written: { file: TFile; before: string; after: string }[] = [];
+    for (const { file, edit, after } of ready) {
+      if (!(await this.#replace(file, edit.base, after))) break;
+      written.push({ file, before: edit.base, after });
+    }
+    if (written.length < ready.length) {
+      // A file changed between the check and the write, or could not be written: what was
+      // written is put back before the ledgers reload.
+      await this.#restore(written);
+      return "changed";
+    }
+    await this.store.reload();
+    this.#undoNotice(done, written);
+    return "applied";
+  }
+
+  /**
+   * Writes a text over the one a file is expected to have; false when the file has another, or
+   * could not be written, unless the text got there all the same.
+   */
+  async #replace(file: TFile, before: string, after: string): Promise<boolean> {
+    const found: string[] = [];
+    try {
+      await this.app.vault.process(file, (text) => {
+        found.push(text);
+        return text === before ? after : text;
+      });
+      return found.at(-1) === before;
+    } catch {
+      return this.#reads(file, after);
+    }
+  }
+
+  /** Whether a file has a text now; not when it cannot be read, as once it is deleted. */
+  async #reads(file: TFile, text: string): Promise<boolean> {
+    try {
+      return (await this.app.vault.read(file)) === text;
+    } catch {
+      return false;
+    }
+  }
+
+  /** A notice of a write, with a button that undoes it. */
+  #undoNotice(
+    done: string,
+    written: readonly { file: TFile; before: string; after: string }[],
+  ): void {
+    const fragment = createFragment();
+    fragment.createSpan({ text: done });
+    const undo = fragment.createEl("button", { cls: "hueke-undo", text: t("write.undo") });
+    const notice = new Notice(fragment, UNDO_NOTICE_MS);
+    undo.addEventListener("click", (e) => {
+      e.stopPropagation();
+      notice.hide();
+      void this.#restore(written).then((all) => {
+        new Notice(t(all ? "write.undone" : "write.undoChanged"));
+      });
+    });
+  }
+
+  /**
+   * Puts files back as they were before a write, each only while it is still as written; true
+   * when every one was.
+   */
+  async #restore(
+    written: readonly { file: TFile; before: string; after: string }[],
+  ): Promise<boolean> {
+    // Every file is read first: they are put back only when all are still as written.
+    const now = await Promise.all(written.map(({ file, after }) => this.#reads(file, after)));
+    let all = now.every((same) => same);
+    if (all)
+      for (const { file, before, after } of written)
+        all = (await this.#replace(file, after, before)) && all;
+    await this.store.reload();
+    return all;
   }
 
   /**
@@ -350,11 +556,28 @@ export default class HuekePlugin extends Plugin {
       workspace.getLeaf("tab");
     if (!(leaf.view instanceof MarkdownView && leaf.view.file?.path === file.path))
       await leaf.openFile(file);
+    // Opened to be edited at a place: not as the opening mode says.
+    if (leaf.view instanceof MarkdownView) this.#opened.set(leaf.view, file.path);
     await workspace.revealLeaf(leaf);
     this.#closeDrawers();
     const view = leaf.view;
     if (!(view instanceof MarkdownView) || place.line === undefined) return;
-    const pos = { line: place.line - 1, ch: (place.column ?? 1) - 1 };
+    await this.#edit(view, place.line, place.column);
+  }
+
+  /**
+   * Edits the file an editor shows, leaving its reading view, at a line and column (1-based) when
+   * given. Except with Obsidian's way of opening files, editing is in source mode.
+   */
+  async #edit(view: MarkdownView, line?: number, column?: number): Promise<void> {
+    if (view.getMode() !== "source") {
+      const state = view.getState();
+      const source = this.settings.openMode === "default" ? state.source : true;
+      await view.setState({ ...state, mode: "source", source }, { history: false });
+      void this.#followModes();
+    }
+    if (line === undefined) return;
+    const pos = { line: line - 1, ch: (column ?? 1) - 1 };
     view.editor.setCursor(pos);
     view.editor.scrollIntoView({ from: pos, to: pos }, true);
     view.editor.focus();
@@ -362,7 +585,7 @@ export default class HuekePlugin extends Plugin {
 
   /**
    * Opens the ledger page at a tab, on the ledger chosen in it: an open page keeps its ledger, a
-   * new one follows the active file.
+   * new one has none chosen.
    */
   #openTab(link: PageLink): void {
     void this.openView(LEDGER_VIEW, pageState(undefined, link));
@@ -376,6 +599,15 @@ export default class HuekePlugin extends Plugin {
     // A page in a tab not shown since start-up is not loaded yet; its saved state has the ledger.
     const saved: unknown = leaf.getViewState().state?.ledger;
     return typeof saved === "string" && this.store.roots.has(saved) ? saved : undefined;
+  }
+
+  /** Keeps the ledger pages on a ledger whose file is renamed, also those not shown yet. */
+  async #followLedger(old: string, path: string): Promise<void> {
+    for (const leaf of this.app.workspace.getLeavesOfType(LEDGER_VIEW)) {
+      await leaf.loadIfDeferred();
+      if (leaf.view instanceof PanelView && leaf.view.panel.renamed(old, path))
+        void this.app.workspace.requestSaveLayout();
+    }
   }
 
   /** Redraws the catalog when the ledger it should show has moved. */
@@ -398,31 +630,182 @@ export default class HuekePlugin extends Plugin {
   /** Redraws the ledger views, for those that follow the active file's ledger. */
   #refreshViews(): void {
     this.app.workspace.iterateAllLeaves((leaf) => {
-      if (leaf.view instanceof PanelView) leaf.view.panel.refresh();
+      if (leaf.view instanceof PanelView) {
+        leaf.view.panel.refresh();
+        leaf.view.refreshHeader();
+      }
     });
+    for (const mounted of this.#readers.values()) mounted.reader.refresh();
   }
 
-  async #toSourceMode(): Promise<void> {
-    if (!this.settings.sourceMode) return;
+  /**
+   * Opens a .hueke file newly shown in the active editor as the setting says: in its reading view
+   * or in source mode, or as Obsidian opens it. An editor coming back to a file it already shows,
+   * such as on switching tabs, stays as it was left.
+   */
+  async #applyOpenMode(): Promise<void> {
     const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-    if (view?.file?.extension !== "hueke") return;
+    const path = view?.file?.extension === "hueke" ? view.file.path : undefined;
+    if (!view || path === undefined || this.#opened.get(view) === path) return;
+    this.#opened.set(view, path);
     const state = view.getState();
-    if (state.mode === "source" && state.source === true) return;
-    await view.setState({ ...state, mode: "source", source: true }, { history: false });
+    switch (this.settings.openMode) {
+      case "reading":
+        if (state.mode !== "preview")
+          await view.setState({ ...state, mode: "preview" }, { history: false });
+        break;
+      case "source":
+        if (state.mode !== "source" || state.source !== true)
+          await view.setState({ ...state, mode: "source", source: true }, { history: false });
+        break;
+      case "default":
+        break;
+    }
+    await this.#followModes();
+  }
+
+  /**
+   * Draws the reading view in every editor showing a .hueke file in reading mode, and only there;
+   * an editor of one in Live Preview goes to source mode, unless Obsidian's way is chosen.
+   */
+  async #followModes(): Promise<void> {
+    const shown = new Set<MarkdownView>();
+    const editing: MarkdownView[] = [];
+    for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
+      const view = leaf.view;
+      if (!(view instanceof MarkdownView) || view.file?.extension !== "hueke") continue;
+      const path = view.file.path;
+      if (view.getMode() !== "preview") {
+        if (this.settings.openMode !== "default" && view.getState().source !== true)
+          editing.push(view);
+        continue;
+      }
+      shown.add(view);
+      const mounted = this.#readers.get(view);
+      if (mounted?.path === path) continue;
+      mounted?.unmount();
+      this.#readers.set(view, this.#mountReader(view, path));
+    }
+    for (const [view, mounted] of this.#readers)
+      if (!shown.has(view)) {
+        mounted.unmount();
+        this.#readers.delete(view);
+      }
+    for (const view of editing)
+      await view.setState({ ...view.getState(), source: true }, { history: false });
+  }
+
+  /**
+   * Draws again the reading views of a file that changed. Obsidian gives the editor the new text
+   * after the change is reported, so they wait a moment; a file of a loaded ledger is drawn again
+   * by the reload as well.
+   */
+  #refreshReaders(path: string): void {
+    for (const mounted of this.#readers.values())
+      if (mounted.path === path)
+        window.setTimeout(() => {
+          mounted.reader.refresh();
+        }, 250);
+  }
+
+  /**
+   * The reading view of a .hueke file, over the Markdown Obsidian renders of it, which it hides.
+   * Obsidian reports a file as opened before its editor has the text (`data` is then null, though
+   * typed as a string): the file is then read here, and the view drawn once it is.
+   */
+  #mountReader(view: MarkdownView, path: string): MountedReader {
+    const preview = view.previewMode.containerEl;
+    preview.classList.add("hueke-reading");
+    // One left behind, as by a version of the plugin that failed, would take half of the page.
+    for (const left of preview.querySelectorAll(":scope > .hueke-reader")) left.remove();
+    const el = preview.createDiv();
+    let read: string | undefined;
+    const text = (): string | undefined => {
+      const data: unknown = view.data;
+      return typeof data === "string" ? data : read;
+    };
+    const reader = new ModuleReader(this.host, {
+      path,
+      text,
+      edit: (line) => void this.#edit(view, line),
+    });
+    const stop = reader.mount(el);
+    const file = this.app.vault.getFileByPath(path);
+    if (text() === undefined && file)
+      void this.app.vault.cachedRead(file).then((found) => {
+        read = found;
+        reader.refresh();
+      });
+    return {
+      path,
+      reader,
+      unmount: () => {
+        stop();
+        el.remove();
+        preview.classList.remove("hueke-reading");
+      },
+    };
+  }
+
+  /**
+   * A button that creates a ledger in every empty tab, among Obsidian's own, after the one that
+   * creates a note. The list they are in is not in the API; where it is missing there is no
+   * button. Newer versions draw them as buttons with an icon, older ones as lines of text.
+   */
+  #updateNewTabs(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType("empty")) {
+      const list = leaf.view.containerEl.querySelector(".empty-state-action-list");
+      if (!(list instanceof HTMLElement) || list.querySelector(`.${NEW_TAB_ACTION}`)) continue;
+      const title = t("newLedger.title");
+      const action = createDiv(`empty-state-action tappable ${NEW_TAB_ACTION}`);
+      if (list.querySelector(".text-icon-button")) {
+        action.addClass("text-icon-button", "mod-pill");
+        setIcon(action.createSpan("text-button-icon"), ICON);
+        action.createSpan({ cls: "text-button-label", text: title });
+      } else action.setText(title);
+      activatable(
+        action,
+        () => {
+          openNewLedger(this.host, (path) => void this.#openNew(leaf, path));
+        },
+        "button",
+      );
+      list.insertBefore(action, list.children[1] ?? null);
+    }
+  }
+
+  /** Opens a ledger just created: on the ledger page if one is open, else in the empty tab. */
+  async #openNew(leaf: WorkspaceLeaf, path: string): Promise<void> {
+    if (this.app.workspace.getLeavesOfType(LEDGER_VIEW).length === 0) {
+      await leaf.setViewState({ type: LEDGER_VIEW, active: true, state: pageState(path) });
+      return;
+    }
+    await this.openView(LEDGER_VIEW);
+    // As choosing it there does: without the conditions set for the ledger before.
+    const view = this.app.workspace.getLeavesOfType(LEDGER_VIEW)[0]?.view;
+    if (view instanceof PanelView && view.panel instanceof LedgerPage)
+      view.panel.chooseLedger(path);
+  }
+
+  #clearNewTabs(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType("empty"))
+      for (const el of leaf.view.containerEl.querySelectorAll(`.${NEW_TAB_ACTION}`)) el.remove();
   }
 
   /** A dashboard button in the header of every editor showing a ledger's root, and only there. */
   #updateActions(): void {
+    const shown = new Set<MarkdownView>();
     for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
       const view = leaf.view;
       if (!(view instanceof MarkdownView)) continue;
+      shown.add(view);
       const path = view.file?.path;
       const isRoot = path !== undefined && this.store.roots.has(path);
       const action = this.#actions.get(view);
       if (isRoot && !action)
         this.#actions.set(
           view,
-          view.addAction(ICON, t("command.page"), () => {
+          view.addAction(ICON, t("open.page"), () => {
             const root = view.file?.path;
             if (root !== undefined) void this.openView(LEDGER_VIEW, pageState(root));
           }),
@@ -432,21 +815,36 @@ export default class HuekePlugin extends Plugin {
         this.#actions.delete(view);
       }
     }
+    // A closed editor's button went with it.
+    for (const view of this.#actions.keys()) if (!shown.has(view)) this.#actions.delete(view);
   }
 
   /**
-   * The status of the active file's ledger, else the page's, else the first; one not loaded yet is
-   * asked for, and shown as loading meanwhile.
+   * The status of the active file's ledger, else the page's; one not loaded yet is asked for, and
+   * shown as loading meanwhile. Without either, that none is chosen, or that there is none.
    */
   #showStatus(): void {
     const { store } = this;
-    const root = this.activeRoot() ?? this.#pageRoot() ?? store.roots.keys().next().value;
+    const root = this.activeRoot() ?? this.#pageRoot();
     const entry = root === undefined ? undefined : store.ledgers.get(root);
+    if (root === undefined) this.#status.removeAttribute("aria-label");
+    else this.#status.setAttribute("aria-label", root);
     if (!entry) {
-      if (root !== undefined && !store.failures.has(root)) {
+      if (root === undefined)
+        this.#status.setText(
+          t(
+            store.problem?.kind === "loading"
+              ? "status.loading"
+              : store.roots.size > 0
+                ? "status.unchosen"
+                : "status.none",
+          ),
+        );
+      else if (store.failures.has(root)) this.#status.setText(t("status.failed"));
+      else {
         store.want(root);
         this.#status.setText(t("status.loading"));
-      } else this.#status.setText(t("status.none"));
+      }
       return;
     }
     const errors = entry.diagnostics.filter((d) => d.severity === "error").length;
@@ -454,7 +852,6 @@ export default class HuekePlugin extends Plugin {
     this.#status.setText(
       errors + warnings === 0 ? t("status.ok") : t("status.problems", { errors, warnings }),
     );
-    this.#status.setAttribute("aria-label", entry.root);
   }
 }
 
@@ -462,4 +859,11 @@ export default class HuekePlugin extends Plugin {
 function pathOf(view: EditorView): string | undefined {
   const file = view.state.field(editorInfoField, false)?.file;
   return file?.extension === "hueke" ? file.path : undefined;
+}
+
+/** A reading view drawn in an editor: the file it shows, and what takes it away. */
+interface MountedReader {
+  readonly path: string;
+  readonly reader: ModuleReader;
+  readonly unmount: () => void;
 }

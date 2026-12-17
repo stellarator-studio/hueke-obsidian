@@ -5,6 +5,7 @@
 // for display.
 
 import {
+  compareText,
   multiplyValues,
   query,
   type Breakdown,
@@ -14,7 +15,7 @@ import {
 import { sumByCommodity } from "./amounts";
 import type { Presenter } from "./display";
 import { perLedger } from "./memo";
-import { byUse, compareText } from "./order";
+import { byUse } from "./order";
 
 export interface BreakdownName {
   readonly name: string;
@@ -23,14 +24,14 @@ export interface BreakdownName {
 }
 
 /** A line's total: as written, else quantity × unit price, marked as derived. */
-export interface LineTotal {
+interface LineTotal {
   readonly value: string;
   readonly commodity?: string;
   readonly derived: boolean;
 }
 
 /** A sum of line totals in one commodity; none for totals written without one. */
-export interface CommodityTotal {
+interface CommodityTotal {
   readonly value: string;
   readonly commodity?: string;
 }

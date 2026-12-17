@@ -16,6 +16,8 @@ body {
   --hueke-refund: var(--color-purple);
   /* Events, transactions with no postings: the kind chip and the calendar's bars. */
   --hueke-event: var(--color-cyan);
+  /* Transactions converted from a group ledger: the "Shared" chip on the shared account. */
+  --hueke-group: var(--text-muted);
   /* The note on a day before or after an event's days, such as a flight booked early. */
   --hueke-outside-event: var(--color-orange);
 
@@ -25,6 +27,7 @@ body {
   --hueke-equity: var(--color-purple);
   --hueke-income: var(--color-green);
   --hueke-expense: var(--color-red);
+  --hueke-shared: var(--color-yellow);
 
   /* States. */
   --hueke-cleared: var(--color-green);
@@ -47,6 +50,16 @@ body {
      which every kind of color vision tells apart (charts.css, `.is-color-blind`). */
   --hueke-heat-positive: var(--color-green);
   --hueke-heat-negative: var(--color-red);
+
+  /* Numbers: in the interface font with figures of one width, so digits line up; the monospace
+     font is only for what is written as the ledger writes it. Four tiers: the leading figure of a
+     card over the chart, a figure that stands for its card or chart (a headline, a donut's total,
+     what is left of an obligation), figures in tables, trees and legends, and figures that make
+     up another, under it. */
+  --hueke-number-hero-size: 1.6em;
+  --hueke-number-hero-weight: var(--font-bold);
+  --hueke-number-lead-weight: var(--font-semibold);
+  --hueke-number-small-size: var(--font-ui-smaller);
 
   /* The editor's other tokens. */
   --hueke-syntax-string: var(--color-green);

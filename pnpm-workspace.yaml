@@ -1,4 +1,4 @@
 allowBuilds:
   esbuild: true
 minimumReleaseAgeExclude:
-  - '@hueke/hueke@0.0.4'
+  - '@hueke/hueke@0.1.0'

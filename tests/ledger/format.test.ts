@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { formatted, roundedValue, shownName, valueText } from "../../srcs/ledger/format";
+import { mixedParts, reducedFraction, roundedValue, shownName } from "../../srcs/ledger/format";
 import { diagnosticPlace } from "../../srcs/ledger/place";
 import { postingRows } from "../../srcs/ledger/rows";
 import { statusOf } from "../../srcs/ledger/status";
-import { check, query, type Commodity, type Hueke } from "@hueke/hueke";
+import { check, formatText, query, valueText, type Commodity, type Hueke } from "@hueke/hueke";
 import { DECLARATIONS, ledger } from "../helpers";
 
 describe("valueText", () => {
@@ -23,6 +23,32 @@ commodity EUR
 `),
     );
     expect(text({ value: "1234.5", commodity: "EUR" })).toBe("1.234,50");
+  });
+});
+
+describe("mixedParts", () => {
+  it("splits a fraction above one into its whole part and the fraction left", () => {
+    expect(mixedParts("1000/3")).toEqual({ whole: "333", rest: "1/3" });
+    expect(mixedParts("-155/6")).toEqual({ whole: "-25", rest: "5/6" });
+  });
+
+  it("has nothing for a decimal or a fraction below one", () => {
+    expect(mixedParts("12.5")).toBeUndefined();
+    expect(mixedParts("-1/6")).toBeUndefined();
+  });
+});
+
+describe("reducedFraction", () => {
+  it("writes decimals and fractions in lowest terms", () => {
+    expect(reducedFraction("-12.5")).toBe("-25/2");
+    expect(reducedFraction("2000/6")).toBe("1000/3");
+    expect(reducedFraction("12.00")).toBe("12");
+    expect(reducedFraction("-0")).toBe("0");
+  });
+
+  it("has nothing when the denominator is above the largest asked for", () => {
+    expect(reducedFraction("0.123", 100)).toBeUndefined();
+    expect(reducedFraction("0.125", 100)).toBe("1/8");
   });
 });
 
@@ -121,15 +147,15 @@ function commodityOf(hueke: Hueke, id: string): Commodity {
   return commodity;
 }
 
-describe("formatted", () => {
-  it("replaces every placeholder, as often as it is written", () => {
+describe("formatText", () => {
+  it("replaces every placeholder, as often as it is written, with the sign before the text", () => {
     const hueke = ledger(`${DECLARATIONS}
 commodity TWSE:0050
     display-name "Yuanta Taiwan 50"
     format {name} {amount} {code}/{leaf} {leaf}
 `);
-    expect(formatted(commodityOf(hueke, "TWSE:0050"), "-12.5")).toBe(
-      "Yuanta Taiwan 50 -12.5 TWSE:0050/0050 0050",
+    expect(formatText(commodityOf(hueke, "TWSE:0050"), "-12.5")).toBe(
+      "-Yuanta Taiwan 50 12.5 TWSE:0050/0050 0050",
     );
   });
 
@@ -138,10 +164,10 @@ commodity TWSE:0050
 commodity GOLD
     format {amount} of {name}
 `);
-    expect(formatted(commodityOf(hueke, "GOLD"), "3")).toBe("3 of GOLD");
+    expect(formatText(commodityOf(hueke, "GOLD"), "3")).toBe("3 of GOLD");
   });
 
   it("writes the amount and then the code without a format", () => {
-    expect(formatted(commodityOf(ledger(DECLARATIONS), "USD"), "1,234.00")).toBe("1,234.00 USD");
+    expect(formatText(commodityOf(ledger(DECLARATIONS), "USD"), "1,234.00")).toBe("1,234.00 USD");
   });
 });

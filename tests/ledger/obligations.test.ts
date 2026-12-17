@@ -93,6 +93,33 @@ account Liabilities:Payable
     ]);
   });
 
+  it("has a row for each obligation, the newest first, with what it is about and what is left", () => {
+    const [nat] = obligationsByEntity(
+      hueke,
+      obligationRows(hueke, {
+        accounts: [],
+        entities: ["NAT"],
+        at: "",
+        all: true,
+      }),
+      ["NAT"],
+    );
+    expect(
+      nat?.obligations.map((o) => [o.account, o.first.transaction.description, o.settled]),
+    ).toEqual([["Assets:Receivable:lunch-1011", "Lunch", true]]);
+    const [both] = obligationsByEntity(shared, rows, ["NAT"]);
+    expect(
+      both?.obligations.map((o) => [
+        o.first.transaction.description,
+        o.settled,
+        o.remaining.map((a) => a.value),
+      ]),
+    ).toEqual([
+      ["Dinner", false, ["-500"]],
+      ["Lunch for two", false, ["400"]],
+    ]);
+  });
+
   it("keeps only the entities asked for", () => {
     expect(obligationsByEntity(shared, rows, ["AMY"]).map((g) => g.entity)).toEqual(["AMY"]);
   });

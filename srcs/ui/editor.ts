@@ -77,23 +77,33 @@ export function ledgerEditor(
   class Ledger implements PluginValue {
     highlight: DecorationSet;
     diagnostics: DecorationSet;
-    readonly #path: string | undefined;
+    /** The ledger file shown, followed on every update: an editor may move to another file. */
+    #path: string | undefined;
     readonly #unsubscribe: () => void;
 
     constructor(view: EditorView) {
       this.#path = pathOf(view);
       this.highlight = this.#path ? highlight(view) : Decoration.none;
       this.diagnostics = this.#path ? diagnostics(view, store, this.#path) : Decoration.none;
+      // Only an editor showing a ledger file reacts to a reload.
       this.#unsubscribe = store.on(() => {
-        view.dispatch({ effects: reloaded.of(null) });
+        if (pathOf(view) !== undefined) view.dispatch({ effects: reloaded.of(null) });
       });
     }
 
     update(u: ViewUpdate): void {
-      if (!this.#path) return;
+      const path = pathOf(u.view);
+      if (path !== this.#path) {
+        // Another file: drawn anew, or nothing for a file that is not a ledger's.
+        this.#path = path;
+        this.highlight = path ? highlight(u.view) : Decoration.none;
+        this.diagnostics = path ? diagnostics(u.view, store, path) : Decoration.none;
+        return;
+      }
+      if (!path) return;
       if (u.docChanged || u.viewportChanged) this.highlight = highlight(u.view);
       if (u.transactions.some((t) => t.effects.some((e) => e.is(reloaded))))
-        this.diagnostics = diagnostics(u.view, store, this.#path);
+        this.diagnostics = diagnostics(u.view, store, path);
       else if (u.docChanged) this.diagnostics = this.diagnostics.map(u.changes);
     }
 

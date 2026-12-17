@@ -11,20 +11,15 @@ export interface Parsed {
   readonly module: ModuleData;
 }
 
-export interface Loaded {
-  readonly ledger: Hueke;
-  /** Every module read, by logical path; reused by the next load while its text is unchanged. */
-  readonly parsed: ReadonlyMap<SourcePath, Parsed>;
-}
-
-export interface LoadOptions {
+interface LoadOptions {
   readonly strict?: boolean;
 }
 
 /**
  * Reads `root` and every module it includes, as parsed modules by logical path, without loading
- * them into a ledger; a module that cannot be read is left out. `reads` gets the text of every
- * path asked for, undefined for one that could not be read.
+ * them into a ledger; a module that cannot be read is left out. `read` gets the text of every
+ * path asked for, undefined for one that could not be read. A module in `previous` whose text is
+ * unchanged keeps its parse.
  */
 export async function collect(
   root: SourcePath,
@@ -59,18 +54,4 @@ export function initLedger(
   for (const [path, x] of parsed) ledger.load(path, x.module);
   ledger.init(root);
   return ledger;
-}
-
-/**
- * Reads `root` and every module it includes, then initializes a new ledger. A module that cannot
- * be read is left out; Core reports module.missing, also for the root.
- */
-export async function load(
-  root: SourcePath,
-  read: Read,
-  options: LoadOptions = {},
-  previous: ReadonlyMap<SourcePath, Parsed> = new Map(),
-): Promise<Loaded> {
-  const parsed = await collect(root, read, previous);
-  return { ledger: initLedger(root, parsed, options), parsed };
 }

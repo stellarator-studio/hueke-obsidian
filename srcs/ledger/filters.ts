@@ -1,12 +1,18 @@
 // The filters the views share, turned into one query the way the CLI's filter options are
 // (hueke docs/cli.md, "Filters"). Empty text means the filter is not set.
 
-import { query, type Axis, type Hueke, type Query, type Transaction } from "@hueke/hueke";
+import {
+  compareText,
+  query,
+  type Axis,
+  type Hueke,
+  type Query,
+  type Transaction,
+} from "@hueke/hueke";
 import { savedObject, savedText } from "./saved";
 import { isEvent } from "./events";
-import { compareText } from "./order";
-import { keyOfTag, PLAIN, tagKey, taggedOrPrimary } from "./tags";
-import { dateOf, feed, type FeedItem } from "./timeline";
+import { keyOfPrimary, keyOfTag, primaryOfKey, tagKey, taggedOrPrimary } from "./tags";
+import { dateOf, feed, transactionTime, type FeedItem } from "./timeline";
 
 export interface Filters {
   readonly accounts: string; // account arguments, comma-separated
@@ -222,18 +228,18 @@ function untagged(ledger: Hueke, f: Filters, accounts: readonly string[]): Query
 
 /** Whether a transaction's primary tag is one of the tags `keys`. */
 export function hasPrimaryTag(tx: Transaction, keys: readonly string[]): boolean {
-  return tx.primaryTag !== undefined && keys.includes(`${PLAIN}${tx.primaryTag}`);
+  return tx.primaryTag !== undefined && keys.includes(keyOfPrimary(tx.primaryTag));
 }
 
 /**
- * What the filters match as one feed, in Core's order, dated on their axis. With no account
- * chosen, a transaction that itself names one of the entities chosen and carries one of the tags
- * chosen, or has one as its primary tag (each only when that condition is set), is one entry, with all its postings; so is every
- * transaction matched under time or commodity alone. The other postings matched, and every
- * posting under accounts, stay postings. Only entries in the commodities chosen. An event, a
- * transaction with no postings, has no postings to match: Core matches it as one empty posting,
- * which no account, commodity or breakdown condition matches, so it is an entry of its own, first
- * on its day, only without those conditions. Throws on time text the API cannot read.
+ * What the filters match as one feed, in Core's order, dated on their axis. With no account chosen,
+ * a transaction that itself names one of the entities chosen and carries one of the tags chosen, or
+ * has one as its primary tag (each only when that condition is set), is one entry, with all its
+ * postings; so is every transaction matched under time or commodity alone. The other postings
+ * matched, and every posting under accounts, stay postings. Only entries in the commodities chosen.
+ * An event, a transaction with no postings, has no postings to match: Core matches it as one empty
+ * posting, which no account, commodity or breakdown condition matches, so it is an entry of its
+ * own, first on its day, only without those conditions. Throws on time text the API cannot read.
  */
 export function queryFeed(ledger: Hueke, f: Filters): FeedItem[] {
   const accounts = list(f.accounts);
@@ -244,12 +250,8 @@ export function queryFeed(ledger: Hueke, f: Filters): FeedItem[] {
     (who.length === 0 || tx.refs.some((r) => who.includes(r.entity))) &&
     (tags.length === 0 || tx.tags.some((x) => tags.includes(tagKey(x))) || hasPrimaryTag(tx, tags));
   const chosen = inCommodities(f);
-  const items = feed(
-    ledger,
-    filtered(ledger, f).postings(),
-    whole,
-    f.axis === "" ? "effective" : f.axis,
-  ).filter((x) =>
+  const axis = f.axis === "" ? "effective" : f.axis;
+  const items = feed(ledger, filtered(ledger, f).postings(), whole, axis).filter((x) =>
     x.kind === "transaction"
       ? x.transaction.postings.some((p) => chosen(p.amount.commodity))
       : chosen(x.row.posting.amount.commodity),
@@ -257,9 +259,11 @@ export function queryFeed(ledger: Hueke, f: Filters): FeedItem[] {
   if (accounts.length > 0 || list(f.commodity).length > 0 || lines(f.breakdown).length > 0)
     return items;
   for (const tx of matchedEvents(ledger, f, tags)) {
-    const date = dateOf(tx.effective.literal);
+    const time = transactionTime(tx, axis);
+    const literal = time.literal;
+    const date = dateOf(literal);
     const at = items.findIndex((x) => compareText(dateOf(x.date), date) >= 0);
-    const entry: FeedItem = { kind: "transaction", date: tx.effective.literal, transaction: tx };
+    const entry: FeedItem = { kind: "transaction", date: literal, time, transaction: tx };
     if (at < 0) items.push(entry);
     else items.splice(at, 0, entry);
   }
@@ -273,7 +277,7 @@ export function queryFeed(ledger: Hueke, f: Filters): FeedItem[] {
 function matchedEvents(ledger: Hueke, f: Filters, tags: readonly string[]): Transaction[] {
   const q = untagged(ledger, f, []);
   if (tags.length === 0) return [...q].filter(isEvent);
-  const primaries = tags.flatMap((k) => (k.startsWith(PLAIN) ? [k.slice(PLAIN.length)] : []));
+  const primaries = tags.flatMap((k) => primaryOfKey(k) ?? []);
   const found = new Set<Transaction>([...q.tags(...tags)]);
   for (const anchor of primaries) for (const tx of q.primaryTag(anchor)) found.add(tx);
   return [...q].filter((tx) => isEvent(tx) && found.has(tx));

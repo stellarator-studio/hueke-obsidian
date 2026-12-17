@@ -5,6 +5,12 @@
   padding-top: var(--size-4-2);
 }
 
+/* The first section of a tab sits right under the tabs, with no rule over it. */
+.hueke-dashboard-section.is-first {
+  border-top: none;
+  padding-top: 0;
+}
+
 .hueke-chart {
   margin: var(--size-4-2) 0 var(--size-4-4);
 }
@@ -45,6 +51,7 @@
 
 .hueke-chart-svg {
   display: block;
+  font-variant-numeric: tabular-nums;
   margin-left: auto;
 }
 
@@ -68,7 +75,8 @@
   font-weight: 600;
 }
 
-.hueke-period-label {
+.hueke-period-label,
+.hueke-share-title {
   font-weight: var(--font-semibold);
 }
 
@@ -186,10 +194,20 @@
 }
 
 .hueke-donut-total {
-  font-weight: var(--font-semibold);
-  font-size: var(--font-ui-small);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--hueke-number-lead-weight);
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+}
+
+/* The side's name in the hole, cut short rather than wider than the hole. */
+.hueke-donut-hole > .hueke-sub {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hueke-donut-legend {
@@ -231,46 +249,245 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The balance sheet's change beside income and expense, row by row: assets with income,
-   liabilities with expense; under a rule, net worth with the net, then equity. Two sides of a
-   name and an amount each, the second set apart. */
-.hueke-share-totals {
+/* The chosen period's figures over the chart, as cards side by side, one under the other when
+   narrow: a name, a large amount at the right, and under a rule what it is made of, a name and
+   an amount a row. The cards share their rows, so the rules line up. */
+.hueke-kpis {
   display: grid;
-  grid-template-columns: auto auto auto auto;
-  justify-content: end;
-  justify-items: end;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  grid-template-rows: auto auto auto auto;
+  grid-auto-rows: auto;
+  gap: 0 var(--size-4-2);
+  margin-bottom: var(--size-4-3);
+}
+
+.hueke-kpi {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: var(--size-2-2);
+  min-width: 0;
+  margin-bottom: var(--size-4-2);
+  padding: var(--size-4-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+
+.hueke-kpi-label {
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  color: var(--text-muted);
+}
+
+.hueke-kpi-value {
+  align-self: end;
+  text-align: end;
+  font-size: var(--hueke-number-hero-size);
+  font-weight: var(--hueke-number-hero-weight);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.hueke-kpi-value .hueke-unit {
+  font-size: 0.6em;
+}
+
+/* How much the leading figure differs from the period before, small under it at the right. */
+.hueke-kpi-versus {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: var(--size-2-2);
+  font-size: var(--hueke-number-small-size);
+}
+
+.hueke-kpi-parts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  align-items: baseline;
+  gap: var(--size-2-1) var(--size-4-2);
+  padding-top: var(--size-2-3);
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: var(--hueke-number-small-size);
+}
+
+.hueke-kpi-caption {
+  grid-column: 2;
+  justify-self: end;
+  color: var(--text-faint);
+}
+
+.hueke-kpi-name {
+  color: var(--text-muted);
+}
+
+.hueke-kpi-part {
+  justify-self: end;
+}
+
+/* A treemap of one side's shares: over it the way down from the side, each step back up a link;
+   tiles in the slice colors, softened so the text reads on them in either theme. */
+/* The way down a treemap, as the section's title: the same as the other sections' titles. */
+.hueke-treemap-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-2-2);
+}
+
+.hueke-treemap-sep {
+  color: var(--text-faint);
+}
+
+.hueke-treemap-crumbs .clickable-icon {
+  padding: var(--size-2-1);
+}
+
+.hueke-treemap {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+}
+
+/* A tile's color: a rise's or a fall's mixed with the background, deeper the larger the change;
+   no change is gray. */
+.hueke-tile.is-positive {
+  --hueke-treemap-hue: var(--hueke-heat-positive);
+}
+
+.hueke-tile.is-negative {
+  --hueke-treemap-hue: var(--hueke-heat-negative);
+}
+
+.hueke-tile.is-neutral {
+  --hueke-treemap-hue: var(--text-faint);
+  --hueke-tile-mix: 30%;
+}
+
+.hueke-tile {
+  background: color-mix(
+    in oklab,
+    var(--hueke-treemap-hue) var(--hueke-tile-mix, 50%),
+    var(--background-primary)
+  );
+}
+
+.hueke-tile {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  /* A gap of the background around each tile, so the blocks stand apart. */
+  border: 2px solid var(--background-primary);
+  color: var(--text-normal);
+}
+
+.hueke-tile[role="button"] {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* By touch a tap chooses the tile, which its own outline shows: no hover or focus ring. */
+@media (hover: hover) {
+  .hueke-tile[role="button"]:hover {
+    filter: brightness(1.08);
+  }
+}
+
+.hueke-tile:focus {
+  outline: none;
+}
+
+.hueke-tile:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+/* What a tile is made of: a thin line around each part, in the tile's own color, under the
+   name, so a tile reads as one block. */
+.hueke-tile-part {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in oklab, var(--background-primary) 45%, transparent);
+  pointer-events: none;
+}
+
+/* The tile's name and its rate of change under it, centered over its parts, as large as the tile
+   allows. Over parts of several colors, a halo of the background keeps them readable. */
+.hueke-tile-label {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 92%;
+  line-height: 1.15;
+  text-shadow:
+    0 0 3px var(--background-primary),
+    0 0 6px var(--background-primary);
+  pointer-events: none;
+}
+
+.hueke-tile-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--font-semibold);
+}
+
+.hueke-tile-rate {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+/* Over the treemap: the tile pointed at or chosen, its name and figures; a hint while none is. */
+.hueke-treemap-info {
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--size-2-2) var(--size-4-2);
-  margin-top: var(--size-4-2);
-  padding-bottom: var(--size-4-2);
-  border-bottom: 1px solid var(--background-modifier-border);
-  font-size: var(--font-ui-small);
-}
-
-.hueke-share-totals > .is-second {
-  margin-inline-start: var(--size-4-6);
-}
-
-/* The net worth at the period's end, on a line of its own over the table, at the left. */
-.hueke-share-worth {
-  display: flex;
-  align-items: baseline;
-  gap: var(--size-4-2);
-  margin-top: var(--size-4-2);
-  font-size: var(--font-ui-small);
-}
-
-.hueke-share-totals-title {
-  grid-column: span 2;
-  justify-self: start;
+  min-height: 1.6em;
+  margin-bottom: var(--size-2-3);
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
 }
 
-.hueke-share-totals-rule {
-  grid-column: 1 / -1;
-  justify-self: stretch;
-  border-top: 1px solid var(--background-modifier-border);
+.hueke-treemap-info-name {
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+
+/* The change and its rate, at the right of the line. */
+.hueke-treemap-info-change {
+  display: inline-flex;
+  gap: var(--size-4-2);
+  margin-left: auto;
+}
+
+/* The tile chosen by a tap. */
+.hueke-tile.is-chosen {
+  outline: 2px solid var(--text-normal);
+  outline-offset: -2px;
+  z-index: 1;
+}
+
+/* The line between the groups of a treemap, such as what is owned and what is owed. */
+.hueke-treemap-split {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--background-primary);
+  pointer-events: none;
 }
 
 /* Slice colors, in a fixed order from the largest share; the theme's own hues. */
@@ -325,6 +542,73 @@
   color: var(--text-muted);
 }
 
+/* The net worth by commodity: one row each, its columns lined up with the other rows': the
+   commodity, a bar, the share and the change, narrow enough for a phone. */
+.hueke-worth {
+  display: grid;
+  grid-template-columns: auto minmax(48px, 1fr) auto auto;
+  font-size: var(--font-ui-small);
+}
+
+.hueke-worth-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  column-gap: var(--size-4-3);
+  align-items: center;
+  padding: var(--size-2-2) var(--size-2-1);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+/* The row chosen by a tap, as a tile of the treemap is. */
+.hueke-worth-row.is-chosen {
+  outline: 2px solid var(--text-normal);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .hueke-worth-row:hover {
+    background: var(--background-modifier-hover);
+  }
+}
+
+.hueke-worth-name {
+  font-weight: var(--font-semibold);
+}
+
+.hueke-worth-bar {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-border);
+}
+
+/* A commodity held in the color of an asset, one owed in the color of a liability. */
+.hueke-worth-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-s);
+  background: var(--hueke-asset);
+}
+
+.hueke-worth-fill.is-negative {
+  background: var(--hueke-liability);
+}
+
+.hueke-worth-share,
+.hueke-worth-trend {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.hueke-worth-share,
+.hueke-worth-trend.is-flat {
+  color: var(--text-muted);
+}
+
 @container hueke (max-width: 420px) {
   .hueke-donut {
     justify-content: center;
@@ -376,7 +660,8 @@
   position: relative;
 }
 
-.hueke-heatmap.is-color-blind {
+.hueke-heatmap.is-color-blind,
+.hueke-amount.is-color-blind {
   --hueke-heat-positive: var(--color-blue);
   --hueke-heat-negative: var(--color-orange);
 }
@@ -405,6 +690,7 @@
 
 .hueke-heat-tip {
   position: absolute;
+  font-variant-numeric: tabular-nums;
   z-index: var(--layer-tooltip, 40);
   padding: var(--size-2-1) var(--size-4-2);
   border: 1px solid var(--background-modifier-border);
@@ -450,30 +736,80 @@
   background: var(--hueke-heat);
 }
 
-@container hueke (max-width: 420px) {
-  .hueke-share-totals {
-    column-gap: var(--size-4-1);
-  }
-
-  .hueke-share-totals > .is-second {
-    margin-inline-start: var(--size-4-3);
-  }
-}
-
-/* The commodity the overview's chart is drawn in, as a menu button over the chart. */
-.hueke-chart-commodity {
+/* Over the figures, at the right: the button to what the chart counts, and the commodity. */
+.hueke-kpis-bar {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  gap: var(--size-2-2);
   margin-bottom: var(--size-2-2);
+}
+
+.hueke-kpis-bar .clickable-icon.is-active {
+  color: var(--text-accent);
+}
+
+/* What the chart counts, under the bar once opened. */
+.hueke-kpis-about {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-1);
+  margin-bottom: var(--size-4-2);
+  padding: var(--size-2-3) var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.hueke-kpis-about[hidden] {
+  display: none;
+}
+
+/* The commodity the overview follows, as a button with a list floating under it, at the right. */
+.hueke-chart-commodity {
+  position: relative;
+  display: flex;
+}
+
+.hueke-chart-commodity > .hueke-floating {
+  top: calc(100% + var(--size-2-2));
+  right: 0;
+  width: min(18em, 90vw);
+  font-size: var(--font-ui-small);
 }
 
 .hueke-chart-commodity .hueke-menu-button {
   font-size: var(--font-ui-small);
+  gap: var(--size-2-2);
+  white-space: nowrap;
+}
+
+/* The coins icon the button starts with, and the commodity every one is converted to, small. */
+.hueke-chart-commodity .hueke-menu-icon {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.hueke-chart-commodity .hueke-menu-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.hueke-chart-commodity .hueke-unit {
+  font-size: var(--font-ui-smaller);
+}
+
+/* In the pinned header, after the overview's tabs, at the right. */
+.hueke-mode-bar > .hueke-chart-commodity {
+  order: 1;
+  margin-inline-start: auto;
 }
 
 /* A chart's tooltip: Obsidian's own, placed by the plugin, one line per entry, left-aligned. */
 .tooltip.hueke-tooltip {
   position: fixed;
+  font-variant-numeric: tabular-nums;
   text-align: start;
   white-space: nowrap;
   max-width: none;
@@ -485,5 +821,43 @@
 @keyframes hueke-tooltip-in {
   from {
     opacity: 0;
+  }
+}
+
+/* The bars and the treemaps in blue and orange for the color-blind, as the figures' colors are. */
+.hueke-dashboard-section.is-color-blind {
+  --hueke-chart-income: var(--color-blue);
+  --hueke-chart-expense: var(--color-orange);
+  --hueke-heat-positive: var(--color-blue);
+  --hueke-heat-negative: var(--color-orange);
+}
+
+/* On a narrow screen the two cards stay side by side, smaller: the leading figure, the change
+   and the parts in smaller type and closer together. */
+@container hueke (max-width: 480px) {
+  .hueke-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--size-2-3);
+  }
+
+  .hueke-kpi {
+    row-gap: var(--size-2-1);
+    padding: var(--size-2-3) var(--size-4-2);
+  }
+
+  .hueke-kpi-value {
+    font-size: 1.2em;
+  }
+
+  .hueke-kpi-parts {
+    column-gap: var(--size-2-2);
+  }
+
+  .hueke-kpi-caption {
+    display: none;
+  }
+
+  .hueke-kpi-versus .hueke-sub {
+    display: none;
   }
 }

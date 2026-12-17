@@ -9,10 +9,12 @@ import { NO_FILTERS } from "../../ledger/filters";
 import { shownAccount } from "../../ledger/navigation";
 import { placeOf } from "../../ledger/place";
 import { createDiv, createEl, createSpan } from "../dom";
-import { balanceLink, entityLink } from "../host";
-import { amountText, entityChip, factList } from "./controls";
+import { balanceLink } from "../host";
+import { accountType } from "../../ledger/tree";
+import { amountText } from "./controls";
 import type { PageContext, PopupContent } from "./page";
-import { notes, sourceLink } from "./transaction";
+import { inlineFacts, noteBlock, readForm, readRow, timeInto } from "./read-form";
+import { entityTexts, sourceLink } from "./transaction";
 
 export class BalanceDetails implements PopupContent {
   /** `index` is the Balance's place in the ledger's Balances. */
@@ -45,53 +47,64 @@ export class BalanceDetails implements PopupContent {
     }
     const { show } = c;
     const failed = a.diagnostics.some((d) => d.severity !== "info");
+    const { ledger } = c;
+    const form = readForm(el);
     // What Core reported reads as the explanation, under the title.
-    notes(
-      el,
+    noteBlock(
+      form,
       a.diagnostics.map((d) => d.message),
     );
-    const fact = factList(createEl(el, "dl", { cls: "hueke-facts" }));
-    fact(t("transaction.effective"), b.effective.literal);
-    if (b.accounting !== undefined && b.accounting.literal !== b.effective.literal)
-      fact(t("transaction.accounting"), b.accounting.literal);
-    fact(t("transaction.status"), undefined, (dd) => {
-      createSpan(dd, {
+    readRow(form, (field) => {
+      timeInto(field(t("filter.time")), b.effective, ledger);
+      const { accounting } = b;
+      if (accounting !== undefined && accounting.literal !== b.effective.literal)
+        timeInto(field(t("transaction.accounting")), accounting, ledger);
+    });
+    readRow(form, (field) => {
+      createSpan(field(t("transaction.status")), {
         cls: `hueke-chip hueke-kind hueke-kind-balance${failed ? " is-failed" : ""}`,
         text: t(failed ? "assertion.failed" : "assertion.holds"),
       });
     });
     const { entity } = b;
     if (entity !== undefined)
-      fact(t("transaction.entities"), undefined, (dd) => {
-        entityChip(dd, `@${entity}`, () => {
-          c.open(entityLink(entity));
-        });
+      readRow(form, (field) => {
+        entityTexts(c, field(t("transaction.entities")), [{ role: "person", entity }]);
       });
-    for (const [key, value] of Object.entries(b.meta)) fact(key, value);
-    const place = placeOf(c.ledger, b.source, b.span);
-    if (place)
-      fact(t("transaction.source"), undefined, (dd) => {
-        sourceLink(c, dd, place);
+    const meta = Object.entries(b.meta);
+    if (meta.length > 0)
+      readRow(form, (field) => {
+        const facts = inlineFacts(field(t("form.meta")));
+        for (const [key, value] of meta) facts.text(key, value);
       });
 
     // No postings: the asserted account in their place, opening it at this Balance.
-    createEl(el, "h4", { text: t("transaction.postings") });
-    createDiv(el, { cls: "hueke-empty", text: t("event.noPostings") });
-    const list = createDiv(el, { cls: "hueke-postings" });
-    const box = createDiv(list, { cls: "hueke-posting" });
+    createEl(form, "h4", { text: t("transaction.postings") });
+    createDiv(form, { cls: "hueke-empty", text: t("event.noPostings") });
+    const box = createDiv(createDiv(form, { cls: "hueke-postings" }), { cls: "hueke-posting" });
     const head = createDiv(box, { cls: "hueke-card-head" });
-    const account = shownAccount(c.ledger, b.account);
-    const name = createDiv(head, { cls: "hueke-card-title hueke-link", text: account });
+    const account = shownAccount(ledger, b.account);
+    const name = createDiv(head, { cls: "hueke-card-title hueke-link" });
+    createSpan(name, {
+      cls: `hueke-tree-marker hueke-type-${accountType(ledger, b.account) ?? "none"}`,
+    });
+    name.append(account);
     name.addEventListener("click", () => {
       c.open(balanceLink(account, NO_FILTERS, this.index));
     });
     amountText(head, show, b.amount, b.account, { tag: "div", cls: "hueke-amount" });
-    const facts = factList(createEl(box, "dl", { cls: "hueke-facts hueke-posting-facts" }));
-    facts(t("reconcile.asserted"), undefined, (dd) => {
-      amountText(dd, show, b.amount, b.account);
-    });
-    facts(t("reconcile.difference"), undefined, (dd) => {
-      amountText(dd, show, assertionDifference(c.ledger, a), b.account);
-    });
+    const facts = inlineFacts(box);
+    amountText(facts.fact(t("reconcile.asserted")), show, b.amount, b.account);
+    amountText(
+      facts.fact(t("reconcile.difference")),
+      show,
+      assertionDifference(ledger, a),
+      b.account,
+    );
+
+    const place = placeOf(ledger, b.source, b.span);
+    if (!place) return;
+    createEl(form, "h4", { text: t("transaction.other") });
+    sourceLink(c, inlineFacts(form).fact(t("transaction.source")), place);
   }
 }
