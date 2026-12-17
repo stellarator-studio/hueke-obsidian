@@ -418,20 +418,18 @@ export function primaryTagShares(
 }
 
 /**
- * The commodities of the income and expense postings in the transactions whose primary tag is
+ * The commodities of the income or expense postings in the transactions whose primary tag is
  * `anchor`, the most used first, only those in `chosen` when some are; none when they have no
  * such postings.
  */
 export function primaryTagCommodities(
   ledger: Hueke,
   anchor: string,
+  type: "income" | "expense",
   chosen: readonly string[],
 ): string[] {
-  const postings = (["income", "expense"] as const).flatMap(
-    (type) => primarySideQueries(ledger, anchor)[type]?.postings() ?? [],
-  );
   return byFrequency(
-    postings
+    (primarySideQueries(ledger, anchor)[type]?.postings() ?? [])
       .map((p) => p.amount.commodity)
       .filter((x) => chosen.length === 0 || chosen.includes(x)),
   );

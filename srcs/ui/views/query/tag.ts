@@ -2,7 +2,7 @@
 // that defines the tag's anchor, such as `%travel` on a transaction, as its transaction's card.
 // When that record is an event, a transaction with no postings, it is the event's summary: its
 // card, and what its members add up to by account type and commodity. For a primary tag, its
-// members' income and expense by category, as two donuts.
+// members' income or expense by category, a donut for each commodity.
 
 import type { Transaction } from "@hueke/hueke";
 import { t } from "../../../i18n";
@@ -13,7 +13,7 @@ import { list, type Filters } from "../../../ledger/filters";
 import { anchorOfKey, tagList, tagTarget } from "../../../ledger/tags";
 import { createDiv, createEl, createSpan } from "../../dom";
 import { accountLink } from "../../host";
-import { commodityMenu, factList } from "../controls";
+import { factList, tabStrip } from "../controls";
 import { shareDonut } from "../shares";
 import { eventCard, transactionCard, type Period } from "../feed";
 import type { PageContext } from "../page";
@@ -75,41 +75,65 @@ function eventSummary(c: PageContext, el: HTMLElement, tx: Transaction, key: str
   return { first: tx.effective.localDate, last: tx.effective.localEnd };
 }
 
+/** A side of the flows: income or expense. */
+export type Side = "income" | "expense";
+
 /**
- * For a tag some transaction has as its primary tag, those transactions' income and expense by
- * category, whatever the other conditions; what carries the tag otherwise is not counted. A donut
- * for each side, one above the other, with its total in the hole, in one commodity: the one
- * switched to, while they have it, else the one seen most, among those chosen when some are.
- * With several, a menu over the donuts switches with `onSwitch`. A category opens its account
- * under the query's conditions. Nothing for another tag, or when they have neither side.
+ * For a tag some transaction has as its primary tag, those transactions' income or expense by
+ * category, whatever the other conditions; what carries the tag otherwise is not counted. Tabs
+ * choose the side, one for each side they have: the one switched to, while they have it, else
+ * expense when they have it; `onSwitch` switches. Under the tabs, a donut for each commodity of
+ * that side, the most used first, among those chosen when some are, each with its total in the
+ * hole. A category opens its account under the query's conditions. Nothing for another tag, or
+ * when they have neither side.
  */
 export function tagDonuts(
   c: PageContext,
   el: HTMLElement,
   key: string,
   f: Filters,
-  switched: string | undefined,
-  onSwitch: (commodity: string) => void,
+  switched: Side | undefined,
+  onSwitch: (side: Side) => void,
 ): void {
   const { ledger } = c;
   if (!tagList(ledger).some((x) => x.key === key && x.primary)) return;
   const anchor = anchorOfKey(key);
-  const choices = primaryTagCommodities(ledger, anchor, list(f.commodity));
-  const commodity = switched !== undefined && choices.includes(switched) ? switched : choices[0];
-  if (commodity === undefined) return;
+  const chosen = list(f.commodity);
+  // Each side with its donuts, a commodity whose categories add up to nothing left out.
+  const sides = (["expense", "income"] as const)
+    .map((side) => ({
+      side,
+      donuts: primaryTagCommodities(ledger, anchor, side, chosen)
+        .map((commodity) => ({
+          commodity,
+          shares: primaryTagShares(ledger, anchor, side, commodity),
+        }))
+        .filter((d) => d.shares.length > 0),
+    }))
+    .filter((x) => x.donuts.length > 0);
+  const shown = sides.find((x) => x.side === switched) ?? sides[0];
+  if (!shown) return;
   const roots = flowRoots(ledger);
   const box = createDiv(el, { cls: "hueke-section hueke-share hueke-tag-shares" });
-  commodityMenu(c.host, ledger, box, choices, commodity, onSwitch);
+  // Income first, as the overview's table and donuts have it.
+  tabStrip(
+    box,
+    [...sides].reverse().map((x) => [x.side, t(`col.${x.side}`)] as const),
+    shown.side,
+    (x) => {
+      onSwitch(x === "income" ? "income" : "expense");
+    },
+  );
   // What carries the tag without it as the primary tag is in the timeline, not here.
   createDiv(box, { cls: "hueke-note", text: t("event.primaryOnly", { tag: `^${anchor}` }) });
-  for (const side of ["income", "expense"] as const)
+  for (const { commodity, shares } of shown.donuts)
     shareDonut(
       c,
       createDiv(box, { cls: "hueke-share-part" }),
-      primaryTagShares(ledger, anchor, side, commodity),
-      side,
+      shares,
+      shown.side,
       commodity,
-      roots[side],
+      roots[shown.side],
       (s) => {
         c.open(accountLink(s.account, f));
       },

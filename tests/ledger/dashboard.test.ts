@@ -474,10 +474,12 @@ describe("primaryTagShares", () => {
     expect(shares("expense", "USD")).toEqual([["Expenses:Transport", "2"]]);
   });
 
-  it("lists their commodities, the most used first, among those chosen", () => {
-    expect(primaryTagCommodities(hueke, "trip", [])).toEqual(["NTD", "USD"]);
-    expect(primaryTagCommodities(hueke, "trip", ["USD"])).toEqual(["USD"]);
-    expect(primaryTagCommodities(hueke, "trip", ["JPY"])).toEqual([]);
-    expect(primaryTagCommodities(hueke, "none", [])).toEqual([]);
+  it("lists each side's commodities, the most used first, among those chosen", () => {
+    expect(primaryTagCommodities(hueke, "trip", "expense", [])).toEqual(["NTD", "USD"]);
+    expect(primaryTagCommodities(hueke, "trip", "income", [])).toEqual(["NTD"]);
+    expect(primaryTagCommodities(hueke, "trip", "expense", ["USD"])).toEqual(["USD"]);
+    expect(primaryTagCommodities(hueke, "trip", "income", ["USD"])).toEqual([]);
+    expect(primaryTagCommodities(hueke, "trip", "expense", ["JPY"])).toEqual([]);
+    expect(primaryTagCommodities(hueke, "none", "expense", [])).toEqual([]);
   });
 });
