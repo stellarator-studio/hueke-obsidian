@@ -11,6 +11,7 @@
 
 import {
   compareValues,
+  markStatus,
   type Amount,
   type Hueke,
   type Id,
@@ -36,7 +37,9 @@ import { statusOf } from "../../../ledger/status";
 import { activatable, createDiv, createEl, createSpan } from "../../dom";
 import { icon } from "../../icons";
 import { labelName } from "../chart";
-import { amountsCell, amountText, iconButton, table, tabStrip } from "../controls";
+import { amountsCell, amountText, button, iconButton, table, tabStrip } from "../controls";
+import { isWritable } from "../../../ledger/write";
+import { WriteFlow } from "../write";
 import { orderCell, orderFrom, type Order, type PageContext, type TabOrder } from "../page";
 import { keptConditions } from "../conditions";
 import { statusIcon } from "../status";
@@ -68,6 +71,8 @@ interface Shown {
 }
 
 export class Reconciliation {
+  /** Marking a posting cleared or not. */
+  readonly #flow = new WriteFlow();
   #commodity = "";
   #statement = "";
   #statementOf = "";
@@ -162,6 +167,7 @@ export class Reconciliation {
       return;
     }
     const section = createDiv(el, { cls: "hueke-section" });
+    this.#flow.draw(section);
     if (shown.statements && shown.statement)
       this.#statementHead(c, section, shown.statements, shown.statement, v);
     else
@@ -218,13 +224,21 @@ export class Reconciliation {
       const row = createEl(body, "tr", { cls: cleared ? "" : "hueke-uncleared" });
       opens(row, p);
       createEl(row, "td", { text: p.date });
-      statusIcon(createEl(row, "td", { cls: "hueke-mark" }), statusOf(p.transaction, p.posting));
+      this.#mark(c, createEl(row, "td", { cls: "hueke-mark" }), p);
       createEl(row, "td", { text: p.transaction.description ?? "" });
       amountsCell(row, show, [p.posting.amount], account);
       amountsCell(row, show, [after], account);
     }
     if (desc) opening();
     else closing();
+    // The balance the account closes with, as a Balance assertion to write.
+    const balance = button(section, t("reconcile.writeBalance"), () => {
+      c.popup({
+        kind: "balanceForm",
+        seed: { account: v.account, day: v.range.until.literal, amount: v.closing },
+      });
+    });
+    balance.classList.add("hueke-reconcile-balance");
 
     const uncleared = postingRows(ledger, pick(v.uncleared), "effective");
     if (uncleared.length === 0) return;
@@ -234,10 +248,40 @@ export class Reconciliation {
       const row = createEl(rest, "tr");
       opens(row, p);
       createEl(row, "td", { text: p.date });
-      statusIcon(createEl(row, "td", { cls: "hueke-mark" }), statusOf(p.transaction, p.posting));
+      this.#mark(c, createEl(row, "td", { cls: "hueke-mark" }), p);
       createEl(row, "td", { text: p.transaction.description ?? "" });
       amountsCell(row, show, [p.posting.amount], account);
     }
+  }
+
+  /**
+   * A posting's state; for a posting written in the ledger, a button that marks it cleared, or
+   * not, without opening its transaction. While a mark is written, every one is disabled.
+   */
+  #mark(c: PageContext, cell: HTMLElement, p: PostingRow): void {
+    const state = statusOf(p.transaction, p.posting);
+    if (!p.posting.origin || !isWritable(c.ledger, p.transaction)) {
+      statusIcon(cell, state);
+      return;
+    }
+    const cleared = state === "cleared";
+    const toggle = createEl(cell, "button", {
+      cls: "clickable-icon hueke-mark-toggle",
+      attr: {
+        "aria-label": t(cleared ? "transaction.unmark" : "transaction.mark"),
+        "aria-pressed": String(cleared),
+      },
+    });
+    statusIcon(toggle, state);
+    toggle.disabled = this.#flow.busy;
+    toggle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      void this.#flow.run(
+        c,
+        () => markStatus(c.ledger, { ids: [p.posting.id], status: cleared ? "none" : "cleared" }),
+        { check: false },
+      );
+    });
   }
 
   /**

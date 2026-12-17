@@ -23,7 +23,7 @@ const MENU_SECTIONS = ["view", "system"] as const;
  * The sections of a menu of the panel's own, such as a button's, which has no entries of
  * Obsidian's: more groups, each set apart, in the order Obsidian sorts these sections.
  */
-const OWN_MENU_SECTIONS = ["open", "action", "view", "system"] as const;
+export const OWN_MENU_SECTIONS = ["open", "action", "view", "system"] as const;
 
 /**
  * Adds a panel's entries to a menu. Obsidian sorts a menu by section and draws a separator only
@@ -183,6 +183,11 @@ export abstract class PanelView extends ItemView {
       button.toggleClass("is-active", entry.checked);
       return button;
     });
+  }
+
+  /** Draws the header again, such as after a setting its buttons show changed. */
+  refreshHeader(): void {
+    this.#drawHeader();
   }
 
   /** Opens the panel's title menu under the title, if it has one. */

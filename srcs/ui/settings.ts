@@ -37,6 +37,8 @@ export interface LedgerSettings extends LoadSettings {
   readonly reportCommodity: string;
   /** The file a price entered by hand is written to; empty: the root. */
   readonly priceFile: string;
+  /** The file new transactions and Balances are written to; empty: the root. */
+  readonly transactionFile: string;
   /** Prices used when a ledger has nothing to convert by, edited in the commodity dialog. */
   readonly fallbackPrices: readonly PriceEntry[];
   /** A ledger file's reading view shows every directive's text, not only one line for each. */
@@ -52,6 +54,7 @@ export const DEFAULT_LEDGER_SETTINGS: LedgerSettings = {
   reports: [],
   reportCommodity: "",
   priceFile: "",
+  transactionFile: "",
   fallbackPrices: [],
   readerText: false,
 };
@@ -113,6 +116,7 @@ export function ledgerSettingsFrom(data: unknown): LedgerSettings {
     reports: reportsFrom(d.reports),
     reportCommodity: savedText(d, "reportCommodity", ""),
     priceFile: savedText(d, "priceFile", ""),
+    transactionFile: savedText(d, "transactionFile", ""),
     fallbackPrices: fallbackFrom(d.fallbackPrices),
     readerText: d.readerText === true,
   };
@@ -269,6 +273,20 @@ export const SHARED_SETTINGS: readonly SettingGroup[] = [
         placeholder: "Finance/ledger/prices.hueke",
         get: (s) => s.priceFile,
         set: (v) => ({ priceFile: v.trim() }),
+      },
+    ],
+  },
+  {
+    title: "settings.writing",
+    fields: [
+      {
+        kind: "text",
+        name: "settings.transactionFile",
+        desc: "settings.transactionFile.desc",
+        reload: false,
+        placeholder: "Finance/ledger/2026.hueke",
+        get: (s) => s.transactionFile,
+        set: (v) => ({ transactionFile: v.trim() }),
       },
     ],
   },

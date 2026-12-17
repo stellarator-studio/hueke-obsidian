@@ -83,6 +83,16 @@ export class AccountTab implements PageTab<AccountState> {
     return this.#mode === "reconcile";
   }
 
+  /** A new transaction starts with a posting on the account shown, if one is. */
+  newTransaction(): { readonly account?: string } {
+    return this.#account === "" ? {} : { account: this.#account };
+  }
+
+  /** A new account goes under the account shown. */
+  newAccount(): { readonly parent?: string } {
+    return this.#account === "" ? {} : { parent: this.#account };
+  }
+
   parse(state: unknown): AccountState {
     const s = savedObject(state);
     return {

@@ -17,14 +17,15 @@ import { shownAccount } from "./navigation";
 import { accountType } from "./tree";
 
 /**
- * Whether a posting funds the headline by account type: an asset or liability that is not an
- * obligation. The order and the arrow go by sign instead (`isSource`).
+ * Whether a posting funds the headline by its account. The order and the arrow go by sign instead
+ * (`isSource`).
  */
-function isFunding(ledger: Hueke, p: Posting): boolean {
-  const type = accountType(ledger, p.account);
-  return (
-    (type === "asset" || type === "liability") && shownAccount(ledger, p.account) === p.account
-  );
+const isFunding = (ledger: Hueke, p: Posting): boolean => isFundingAccount(ledger, p.account);
+
+/** Whether an account holds one's own funds: an asset or liability that is not an obligation. */
+export function isFundingAccount(ledger: Hueke, account: string): boolean {
+  const type = accountType(ledger, account);
+  return (type === "asset" || type === "liability") && shownAccount(ledger, account) === account;
 }
 
 /** Whether a posting's quantity is negative: money came from it. */

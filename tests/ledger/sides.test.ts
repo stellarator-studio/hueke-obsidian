@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { arrow, headline, keepsAmount, postingOrder } from "../../srcs/ledger/sides";
+import {
+  arrow,
+  headline,
+  isFundingAccount,
+  keepsAmount,
+  postingOrder,
+} from "../../srcs/ledger/sides";
 import { DECLARATIONS, ledger } from "../helpers";
 
 const hueke = ledger(`${DECLARATIONS}
@@ -221,5 +227,15 @@ describe("keepsAmount", () => {
 
   it("leaves out both sides of an exchange, whose headline shows what was given and received", () => {
     expect(keeps("Exchange")).toEqual([false, false]);
+  });
+});
+
+describe("isFundingAccount", () => {
+  it("is an asset or a liability that is no receivable or payable", () => {
+    const funding = (account: string): boolean => isFundingAccount(hueke, account);
+    expect(funding("Assets:Cash")).toBe(true);
+    expect(funding("Liabilities:Card")).toBe(true);
+    expect(funding("Assets:Receivable:lunch-1011")).toBe(false);
+    expect(funding("Expenses:Food")).toBe(false);
   });
 });

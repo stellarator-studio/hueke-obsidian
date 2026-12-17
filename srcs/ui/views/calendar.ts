@@ -89,6 +89,11 @@ export class CalendarTab implements PageTab<CalendarState> {
     return { month: this.#month, day: this.#day, order: this.order.get() };
   }
 
+  /** A new transaction is on the day chosen. */
+  newTransaction(): { readonly day: string } {
+    return { day: this.#day };
+  }
+
   restore(state: CalendarState): void {
     this.#picking = false;
     this.#month = state.month;

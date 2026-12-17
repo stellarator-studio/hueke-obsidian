@@ -17,7 +17,10 @@ class DialogModal extends Modal {
     this.modalEl.addClass("hueke-dialog");
     this.titleEl.setText(this.dialog.title);
     this.contentEl.addClass("hueke-view");
-    this.dialog.draw(this.contentEl, this.titleEl);
+    // Before the content, as the modal's own ×: in the order they are seen, for the Tab key.
+    const tools = createDiv("hueke-dialog-tools");
+    this.modalEl.insertBefore(tools, this.contentEl);
+    this.dialog.draw(this.contentEl, this.titleEl, tools);
   }
 
   override onClose(): void {

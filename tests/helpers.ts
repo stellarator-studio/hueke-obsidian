@@ -1,10 +1,15 @@
 // What the tests share: a ledger from one text, loaded through the parser; declarations most
-// ledgers start with; ledger files kept in memory; a stand-in document for the views to draw in.
+// ledgers start with; ledger files kept in memory; a stand-in document for the views to draw in;
+// the context a view is drawn with, on a ledger.
 
-import { Hueke, parse, type TransactionData } from "@hueke/hueke";
+import { check, Hueke, parse, type TransactionData } from "@hueke/hueke";
+import { presenter } from "../srcs/ledger/display";
+import { applyPatches } from "../srcs/ledger/patch";
 import { LedgerStore, type LedgerFiles } from "../srcs/ledger/store";
-import type { Host } from "../srcs/ui/host";
-import { DEFAULT_LEDGER_SETTINGS } from "../srcs/ui/settings";
+import type { FileEdit } from "../srcs/ledger/write";
+import type { Host, MenuItem, PageLink, PopupLink } from "../srcs/ui/host";
+import { DEFAULT_LEDGER_SETTINGS, type LedgerSettings } from "../srcs/ui/settings";
+import type { PageContext } from "../srcs/ui/views/page";
 
 export function ledger(text: string): Hueke {
   const hueke = new Hueke();
@@ -66,6 +71,7 @@ export function hostOf(own: Partial<Host> = {}): Host {
     showMenu: () => undefined,
     openDialog: () => () => undefined,
     applyPatches: () => Promise.resolve("applied"),
+    applyEdits: () => Promise.resolve("applied"),
     ...own,
   };
 }
@@ -474,3 +480,95 @@ export function listed(input: FakeElement): string[] {
 
 /** The element with the focus. */
 export const focused = (el: FakeElement): FakeElement | null => el.ownerDocument.activeElement;
+
+/**
+ * A view's context on a ledger, with a host that records what is written, the menus shown and
+ * the dialogs asked for; `reload` swaps the ledger, as the platform does after a file changed.
+ */
+export function contextOf(
+  first: Hueke,
+  o: {
+    readonly settings?: Partial<LedgerSettings>;
+    readonly applyEdits?: (edits: readonly FileEdit[]) => Promise<"applied" | "changed">;
+  } = {},
+) {
+  const written: { edits: readonly FileEdit[]; done: string }[] = [];
+  const menus: (readonly MenuItem[])[] = [];
+  const popups: PopupLink[] = [];
+  const opened: PageLink[] = [];
+  const settings = { ...DEFAULT_LEDGER_SETTINGS, ...o.settings };
+  const host = hostOf({
+    settings: () => settings,
+    showMenu: (entries) => {
+      menus.push(entries);
+    },
+    applyEdits: (edits, done) => {
+      written.push({ edits, done });
+      return o.applyEdits ? o.applyEdits(edits) : Promise.resolve("applied");
+    },
+  });
+  const counts = { redraws: 0, closed: 0 };
+  let redraw = (): void => undefined;
+  let hueke = first;
+  let diagnostics = check(first);
+  let show = presenter(first, settings);
+  const c: PageContext = {
+    host,
+    get root() {
+      return hueke.root;
+    },
+    get ledger() {
+      return hueke;
+    },
+    get diagnostics() {
+      return diagnostics;
+    },
+    get show() {
+      return show;
+    },
+    open: (link) => {
+      opened.push(link);
+    },
+    popup: (link) => {
+      popups.push(link);
+    },
+    redraw: () => {
+      counts.redraws++;
+      redraw();
+    },
+    navigate: (change) => {
+      change();
+    },
+    close: () => {
+      counts.closed++;
+    },
+  };
+  return {
+    c,
+    written,
+    menus,
+    popups,
+    opened,
+    counts,
+    /** Draws again into a fresh element on every redraw, as a dialog does. */
+    redrawWith(draw: () => void): void {
+      redraw = draw;
+    },
+    /** Swaps in a ledger loaded again, and draws again. */
+    reload(next: Hueke): void {
+      hueke = next;
+      diagnostics = check(next);
+      show = presenter(next, settings);
+      c.redraw();
+    },
+  };
+}
+
+/** Lets a write under way finish: the check waits for one turn of timers first. */
+export const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 10));
+
+/** The text of a file once one write's edits to it are applied. */
+export function after(edits: readonly FileEdit[], path: string): string | undefined {
+  const edit = edits.find((e) => e.path === path);
+  return edit && applyPatches(edit.base, edit.base, edit.patches);
+}

@@ -10,6 +10,7 @@ import {
   getLanguage,
   MarkdownView,
   Menu,
+  Notice,
   Platform,
   Plugin,
   setIcon,
@@ -19,6 +20,7 @@ import {
 } from "obsidian";
 import { chooseLanguage, setPlatformLanguage, t, type MessageKey } from "../i18n";
 import { applyPatches } from "../ledger/patch";
+import type { FileEdit } from "../ledger/write";
 import type { Place } from "../ledger/place";
 import { ledgerEditor } from "../ui/editor";
 import type { Host, PageLink, PopupLink } from "../ui/host";
@@ -31,7 +33,10 @@ import { LEDGER_VIEW, LedgerPage, pageState } from "../ui/views/page";
 import { openDialog } from "./dialog";
 import { hideTooltip, showTooltip } from "./tooltip";
 import { DEFAULT_SETTINGS, HuekeSettingTab, settingsFrom, type HuekeSettings } from "./settings";
-import { addEntries, panelViews, PanelView } from "./view";
+import { addEntries, OWN_MENU_SECTIONS, panelViews, PanelView } from "./view";
+
+/** How long the notice of a write, with its undo button, stays, in milliseconds. */
+const UNDO_NOTICE_MS = 10_000;
 
 export default class HuekePlugin extends Plugin {
   override settings: HuekeSettings = DEFAULT_SETTINGS;
@@ -85,13 +90,14 @@ export default class HuekePlugin extends Plugin {
       },
       showMenu: (entries, at) => {
         const menu = new Menu();
-        addEntries(menu, entries);
+        addEntries(menu, entries, OWN_MENU_SECTIONS);
         const rect = at.getBoundingClientRect();
         menu.showAtPosition({ x: rect.left, y: rect.bottom });
       },
       showTooltip,
       openDialog: (dialog) => openDialog(this.app, dialog),
       applyPatches: (path, base, patches) => this.#applyPatches(path, base, patches),
+      applyEdits: (edits, done) => this.#applyEdits(edits, done),
     };
 
     this.registerView(
@@ -146,6 +152,15 @@ export default class HuekePlugin extends Plugin {
     // The page keeps the ledger chosen in it; a new one follows the active file.
     this.addRibbonIcon(ICON, t("open.page"), () => {
       void this.openView(LEDGER_VIEW);
+    });
+    // A new transaction is written in the page's ledger, so the page does not change ledger;
+    // without one open, in the active file's.
+    this.addCommand({
+      id: "new-transaction",
+      name: t("command.newTransaction"),
+      callback: () => {
+        this.#newTransaction();
+      },
     });
     this.addCommand({
       id: "reload",
@@ -320,6 +335,16 @@ export default class HuekePlugin extends Plugin {
     if (shown?.shownRoot() === root) shown.popup(link);
   }
 
+  /** Opens the form for a new transaction over the ledger page. */
+  #newTransaction(): void {
+    const root = this.#pageRoot() ?? this.activeRoot() ?? this.store.roots.keys().next().value;
+    if (root === undefined) {
+      new Notice(t("status.none"));
+      return;
+    }
+    void this.#openPopup(root, { kind: "form", seed: { mode: "new" } });
+  }
+
   /**
    * On a phone the sidebars are drawers over the page: one left open, such as the catalog's after
    * choosing in it, would hide what was just opened.
@@ -350,6 +375,102 @@ export default class HuekePlugin extends Plugin {
       });
     await this.store.reload();
     return outcome.applied ? "applied" : "changed";
+  }
+
+  /**
+   * Applies Core's patches to several files as one write: each file's text is read and checked
+   * first, and only when none has changed are they written, each again against its text at that
+   * moment. Then the ledgers reload at once, and a notice says what was written, with a button
+   * that puts each file back as it was, while it is still as written.
+   */
+  async #applyEdits(edits: readonly FileEdit[], done: string): Promise<"applied" | "changed"> {
+    const { vault } = this.app;
+    const files = edits.map((e) => ({ edit: e, file: vault.getFileByPath(e.path) }));
+    const ready: { file: TFile; edit: FileEdit; after: string }[] = [];
+    for (const { edit, file } of files) {
+      const text = file ? await vault.read(file) : undefined;
+      const after = text === undefined ? undefined : applyPatches(text, edit.base, edit.patches);
+      if (!file || after === undefined) {
+        await this.store.reload();
+        return "changed";
+      }
+      ready.push({ file, edit, after });
+    }
+    const written: { file: TFile; before: string; after: string }[] = [];
+    for (const { file, edit, after } of ready) {
+      if (!(await this.#replace(file, edit.base, after))) break;
+      written.push({ file, before: edit.base, after });
+    }
+    if (written.length < ready.length) {
+      // A file changed between the check and the write, or could not be written: what was
+      // written is put back before the ledgers reload.
+      await this.#restore(written);
+      return "changed";
+    }
+    await this.store.reload();
+    this.#undoNotice(done, written);
+    return "applied";
+  }
+
+  /**
+   * Writes a text over the one a file is expected to have; false when the file has another, or
+   * could not be written, unless the text got there all the same.
+   */
+  async #replace(file: TFile, before: string, after: string): Promise<boolean> {
+    const found: string[] = [];
+    try {
+      await this.app.vault.process(file, (text) => {
+        found.push(text);
+        return text === before ? after : text;
+      });
+      return found.at(-1) === before;
+    } catch {
+      return this.#reads(file, after);
+    }
+  }
+
+  /** Whether a file has a text now; not when it cannot be read, as once it is deleted. */
+  async #reads(file: TFile, text: string): Promise<boolean> {
+    try {
+      return (await this.app.vault.read(file)) === text;
+    } catch {
+      return false;
+    }
+  }
+
+  /** A notice of a write, with a button that undoes it. */
+  #undoNotice(
+    done: string,
+    written: readonly { file: TFile; before: string; after: string }[],
+  ): void {
+    const fragment = createFragment();
+    fragment.createSpan({ text: done });
+    const undo = fragment.createEl("button", { cls: "hueke-undo", text: t("write.undo") });
+    const notice = new Notice(fragment, UNDO_NOTICE_MS);
+    undo.addEventListener("click", (e) => {
+      e.stopPropagation();
+      notice.hide();
+      void this.#restore(written).then((all) => {
+        new Notice(t(all ? "write.undone" : "write.undoChanged"));
+      });
+    });
+  }
+
+  /**
+   * Puts files back as they were before a write, each only while it is still as written; true
+   * when every one was.
+   */
+  async #restore(
+    written: readonly { file: TFile; before: string; after: string }[],
+  ): Promise<boolean> {
+    // Every file is read first: they are put back only when all are still as written.
+    const now = await Promise.all(written.map(({ file, after }) => this.#reads(file, after)));
+    let all = now.every((same) => same);
+    if (all)
+      for (const { file, before, after } of written)
+        all = (await this.#replace(file, after, before)) && all;
+    await this.store.reload();
+    return all;
   }
 
   /**
@@ -453,7 +574,10 @@ export default class HuekePlugin extends Plugin {
   /** Redraws the ledger views, for those that follow the active file's ledger. */
   #refreshViews(): void {
     this.app.workspace.iterateAllLeaves((leaf) => {
-      if (leaf.view instanceof PanelView) leaf.view.panel.refresh();
+      if (leaf.view instanceof PanelView) {
+        leaf.view.panel.refresh();
+        leaf.view.refreshHeader();
+      }
     });
     for (const mounted of this.#readers.values()) mounted.reader.refresh();
   }

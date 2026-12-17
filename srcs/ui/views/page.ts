@@ -45,6 +45,9 @@ import type { Steps } from "./steps";
 import { OverviewTab } from "./overview";
 import { QueryTab } from "./query/tab";
 import { TransactionDetails } from "./transaction";
+import { TransactionForm } from "./form";
+import { BalanceForm } from "./balance-form";
+import { AccountForm } from "./account-form";
 
 // The page was once called the dashboard; the type stays so saved layouts still open it.
 export const LEDGER_VIEW = "hueke-dashboard";
@@ -53,8 +56,8 @@ type Tab = PageTabName;
 /** The tabs in the menu's order, a group's tabs together. */
 const TABS: readonly Tab[] = [
   "calendar",
-  "account",
   "flow",
+  "account",
   "obligations",
   "reports",
   "query",
@@ -102,6 +105,8 @@ export interface PageContext {
   redraw(): void;
   /** Changes the tab's state as one step of navigation, which going back undoes. */
   navigate(change: () => void): void;
+  /** In a dialog, closes it; nothing on the page itself. */
+  close(): void;
 }
 
 /** What a dialog draws: its title, and its body, drawn again when it redraws. */
@@ -109,6 +114,8 @@ export interface PopupContent {
   title(): string;
   /** Draws more of the title after `title()`, such as what the dialog is about; nothing without. */
   heading?(context: PageContext, el: HTMLElement): void;
+  /** Draws its buttons, beside what closes the dialog; nothing without. */
+  tools?(context: PageContext, el: HTMLElement): void;
   render(context: PageContext, el: HTMLElement): void;
 }
 
@@ -254,6 +261,15 @@ export interface PageTab<S> {
   /** The tab's query conditions; a tab without them has no filter button. */
   readonly conditions?: TabConditions;
   /**
+   * What a new transaction starts from on this tab, such as the day or the account it shows;
+   * nothing without.
+   */
+  newTransaction?(): { readonly day?: string; readonly account?: string };
+  /**
+   * On a tab of accounts, what a new account starts from, such as the account it shows.
+   */
+  newAccount?(): { readonly parent?: string };
+  /**
    * The order of the tab's dates; a tab without one has no sort button. A getter gives undefined
    * while the tab shows nothing with dates, such as the account tab's top.
    */
@@ -319,7 +335,37 @@ export class LedgerPage extends LedgerPanel {
         },
         group: GROUPS.calendar,
       },
-      ...tabs.filter((x) => x.group === GROUPS.query),
+      // What adds to the ledger comes right after the query.
+      ...TABS.filter((tab) => GROUPS[tab] === GROUPS.query).flatMap((tab) =>
+        tab === "query" ? [this.#tabItem(tab), ...this.#newItems()] : [this.#tabItem(tab)],
+      ),
+    ];
+  }
+
+  /**
+   * What the menu adds to the ledger, on what the tab shows, such as the day or the account; their
+   * click does nothing until the ledger is loaded.
+   */
+  #newItems(): readonly MenuItem[] {
+    return [
+      {
+        title: t("form.new"),
+        icon: "plus",
+        checked: false,
+        onClick: () => {
+          this.newTransaction();
+        },
+        group: GROUPS.query,
+      },
+      {
+        title: t("accountForm.new"),
+        icon: "folder-plus",
+        checked: false,
+        onClick: () => {
+          this.newAccount();
+        },
+        group: GROUPS.query,
+      },
     ];
   }
 
@@ -336,13 +382,38 @@ export class LedgerPage extends LedgerPanel {
   }
 
   /**
-   * On a tab with an order of dates, the sort button; on every tab, the settings button; on a tab
-   * with conditions, the filter button: it opens or closes the panel of conditions, and is marked
-   * while a condition is set.
+   * The header's buttons, left to right: a new transaction, on the calendar alone, the other tabs
+   * having it in the menu; hiding amounts, marked while on; and on a tab with conditions, the
+   * filter button: it opens or closes the panel of conditions, and is marked while a condition is
+   * set.
    */
   override actions(): readonly MenuItem[] {
-    const { conditions } = this.#tabs[this.#tab];
-    const actions: MenuItem[] = [];
+    const tab = this.#tabs[this.#tab];
+    const { conditions } = tab;
+    const settings = this.host.settings();
+    const actions: MenuItem[] = [
+      // On the day chosen; its click does nothing until the ledger is loaded.
+      ...(this.#tab === "calendar"
+        ? [
+            {
+              title: t("form.new"),
+              icon: "plus",
+              checked: false,
+              onClick: () => {
+                this.newTransaction();
+              },
+            },
+          ]
+        : []),
+      {
+        title: t("page.hideAmounts"),
+        icon: settings.hideAmounts ? "eye-off" : "eye",
+        checked: settings.hideAmounts,
+        onClick: () => {
+          void this.host.update({ hideAmounts: !settings.hideAmounts }, false);
+        },
+      },
+    ];
     if (!conditions) return actions;
     const filters = conditions.get();
     return [
@@ -458,15 +529,6 @@ export class LedgerPage extends LedgerPanel {
         },
         { note: settings.fractions ? "333 1/3" : "333.33" },
       ),
-      item(
-        "display",
-        t("page.hideAmounts"),
-        "eye-off",
-        () => {
-          void this.host.update({ hideAmounts: !settings.hideAmounts }, false);
-        },
-        { checked: settings.hideAmounts },
-      ),
       item("display", t("page.settings.more"), "settings", () => {
         this.host.openSettings();
       }),
@@ -543,6 +605,7 @@ export class LedgerPage extends LedgerPanel {
         this.#filtering = false;
         this.navigate(change);
       },
+      close: () => {},
     });
     const tab = this.#tabs[this.#tab];
     const { conditions } = tab;
@@ -603,7 +666,7 @@ export class LedgerPage extends LedgerPanel {
    */
   #context(
     entry: LedgerEntry,
-    moves: Pick<PageContext, "open" | "redraw" | "navigate">,
+    moves: Pick<PageContext, "open" | "redraw" | "navigate" | "close">,
   ): PageContext {
     return {
       host: this.host,
@@ -636,9 +699,16 @@ export class LedgerPage extends LedgerPanel {
               ? new CommodityInfo(link.id)
               : link.kind === "account"
                 ? new AccountInfo(link.id)
-                : new LedgerOptions();
+                : link.kind === "form"
+                  ? new TransactionForm(link.seed)
+                  : link.kind === "balanceForm"
+                    ? new BalanceForm(link.seed)
+                    : link.kind === "accountForm"
+                      ? new AccountForm(link.seed)
+                      : new LedgerOptions();
     let body: HTMLElement | undefined;
     let heading: HTMLElement | undefined;
+    let tools: HTMLElement | undefined;
     let shown = entry;
     const context = (): PageContext =>
       this.#context(shown, {
@@ -651,6 +721,9 @@ export class LedgerPage extends LedgerPanel {
           change();
           draw();
         },
+        close: () => {
+          dialog.close();
+        },
       });
     const draw = (): void => {
       if (!body) return;
@@ -660,6 +733,12 @@ export class LedgerPage extends LedgerPanel {
         content.heading?.(context(), heading);
       }
       try {
+        if (content.tools) {
+          // Where the platform has no place for them, they come first in the dialog.
+          const el = tools ?? createDiv(body, { cls: "hueke-dialog-tools" });
+          clear(el);
+          content.tools(context(), el);
+        }
         content.render(context(), body);
       } catch (e) {
         errorBox(body, e);
@@ -668,9 +747,10 @@ export class LedgerPage extends LedgerPanel {
     const dialog: OpenDialog = {
       close: this.host.openDialog({
         title: content.title(),
-        draw: (el, title) => {
+        draw: (el, title, buttons) => {
           body = el;
           heading = title;
+          tools = buttons;
           draw();
         },
         onClose: () => {
@@ -697,6 +777,24 @@ export class LedgerPage extends LedgerPanel {
   popup(link: PopupLink): void {
     const entry = this.entry();
     if (entry) this.#popup(entry, link);
+  }
+
+  /**
+   * Opens the form of a new transaction over the page, on what the tab shows, such as the day or
+   * the account; nothing while the ledger is not loaded.
+   */
+  newTransaction(): void {
+    const entry = this.entry();
+    if (!entry) return;
+    const seed = this.#tabs[this.#tab].newTransaction?.() ?? {};
+    this.#popup(entry, { kind: "form", seed: { mode: "new", ...seed } });
+  }
+
+  /** Opens the form of a new account, under the account the tab shows; nothing while not loaded. */
+  newAccount(): void {
+    const entry = this.entry();
+    if (!entry) return;
+    this.#popup(entry, { kind: "accountForm", seed: this.#tabs[this.#tab].newAccount?.() ?? {} });
   }
 
   /** Closes every dialog over the page, the newest first. */

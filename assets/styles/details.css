@@ -21,10 +21,6 @@
   margin-top: var(--size-4-3);
 }
 
-.hueke-posting-facts {
-  margin: var(--size-4-2) 0 0;
-}
-
 .hueke-breakdown-title {
   margin-top: var(--size-4-2);
 }
@@ -95,12 +91,6 @@
 
 .hueke-breakdown {
   font-size: var(--font-ui-small);
-}
-
-.hueke-detail-note {
-  margin: var(--size-4-1) 0;
-  color: var(--text-muted);
-  white-space: pre-wrap;
 }
 
 .hueke-derived {
@@ -187,6 +177,60 @@ body:not(.is-phone) .modal.hueke-dialog {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A dialog's buttons, beside its ×. Where they are not given a place there, a row above it all. */
+.hueke-dialog-tools {
+  display: flex;
+  align-items: center;
+}
+
+.hueke-dialog-tools:empty {
+  display: none;
+}
+
+.hueke-dialog-tools .is-active {
+  color: var(--interactive-accent);
+}
+
+.modal.hueke-dialog > .hueke-dialog-tools {
+  position: absolute;
+  top: var(--size-2-3);
+  inset-inline-end: var(--size-4-10);
+  z-index: var(--layer-modal);
+}
+
+.modal.hueke-dialog:has(> .hueke-dialog-tools:not(:empty)) .modal-header {
+  padding-inline-end: calc(4 * var(--size-4-8) + var(--size-4-6));
+}
+
+/*
+ * On a phone as high as its ×, and the title on two lines: what is shown, beside the buttons, then
+ * the description, with the whole width.
+ */
+.is-phone .modal.hueke-dialog > .hueke-dialog-tools {
+  top: var(--size-4-3);
+  inset-inline-end: calc(var(--size-4-4) + var(--touch-size-m));
+  height: var(--touch-size-m);
+}
+
+.is-phone .modal.hueke-dialog:has(> .hueke-dialog-tools:not(:empty)) .modal-header {
+  padding: 0 var(--size-4-4);
+}
+
+.is-phone .modal.hueke-dialog:has(> .hueke-dialog-tools:not(:empty)) .modal-title {
+  justify-content: flex-start;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding-top: var(--size-4-3);
+  row-gap: 0;
+  line-height: var(--touch-size-m);
+  text-align: start;
+}
+
+.is-phone .modal.hueke-dialog:has(> .hueke-dialog-tools:not(:empty)) .hueke-dialog-context {
+  flex: 1 0 100%;
 }
 
 /* An event's members of one kind, under its tag: the transactions whose primary tag it is, or
