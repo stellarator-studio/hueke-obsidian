@@ -36,8 +36,10 @@ export const es: Messages = {
   "page.tab.diagnostics": "Diagnósticos",
   "number.decimals": "Decimales",
   "number.fractions": "Fracciones",
+  "menu.problems": "{errors} errores · {warnings} avisos",
+  "menu.order": "Orden",
+  "page.settings": "Ajustes",
   "page.hideAmounts": "Ocultar importes",
-  "page.showAmounts": "Mostrar importes",
   "page.tab.query": "Consulta",
   "page.catalog": "Catálogo",
   "page.settings.more": "Ajustes…",
@@ -45,7 +47,6 @@ export const es: Messages = {
   "query.empty":
     "Define condiciones con el botón de filtro. El catálogo muestra lo que tiene el libro.",
   "filter.breakdown": "Desglose",
-  "page.ledger.change": "Elegir el libro",
 
   "overview.incomeExpense": "Ingresos y gastos",
   "overview.incomeExpense.desc":

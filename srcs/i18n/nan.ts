@@ -52,8 +52,13 @@ export const nan: Bilingual = {
   "page.tab.diagnostics": { hani: "診斷", latn: "Tsín-tuān" },
   "number.decimals": { hani: "小數", latn: "Sió-sòo" },
   "number.fractions": { hani: "分數", latn: "Hun-sòo" },
+  "menu.problems": {
+    hani: "{errors} 个錯誤 · {warnings} 个警告",
+    latn: "{errors} ê tshò-ngōo · {warnings} ê kíng-kò",
+  },
+  "menu.order": { hani: "排序", latn: "Pâi-sū" },
+  "page.settings": { hani: "設定", latn: "Siat-tīng" },
   "page.hideAmounts": { hani: "共金額藏起來", latn: "Kā kim-gia̍h tshàng--khí-lâi" },
-  "page.showAmounts": { hani: "共金額顯示出來", latn: "Kā kim-gia̍h hián-sī--tshut-lâi" },
   "page.tab.query": { hani: "查詢", latn: "Tshâ-sûn" },
   "page.catalog": { hani: "目錄", latn: "Bo̍k-lo̍k" },
   "page.settings.more": { hani: "設定…", latn: "Siat-tīng…" },
@@ -63,7 +68,6 @@ export const nan: Bilingual = {
     latn: "Tshiánn iōng “Kíng” ê liú-á siat tiâu-kiānn. Bo̍k-lo̍k ū lia̍t-tshut siàu-phōo lāi-té ū siánn-mih.",
   },
   "filter.breakdown": { hani: "明細", latn: "Bîng-sè" },
-  "page.ledger.change": { hani: "揀數簿", latn: "Kíng siàu-phōo" },
 
   "overview.incomeExpense": { hani: "收入佮支出", latn: "Siu-ji̍p kah tsi-tshut" },
   "overview.incomeExpense.desc": {

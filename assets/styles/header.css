@@ -11,6 +11,23 @@
   color: inherit;
 }
 
+/* Hueke's icon before the page's name in the path, which opens the settings menu. The path stays
+   on a phone too, where the menu is reached from it. */
+.hueke-crumb-icon {
+  display: inline-flex;
+  margin-inline-end: var(--size-2-2);
+  vertical-align: -0.15em;
+}
+
+.hueke-crumb-icon svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.is-mobile .workspace-leaf-content[data-type^="hueke"] .view-header-title-parent {
+  display: flex;
+}
+
 .view-header-title.hueke-title-menu {
   padding: 2px 4px;
   border-radius: var(--radius-s);
@@ -116,8 +133,7 @@
   font-size: var(--font-ui-medium);
 }
 
-/* The first row: the conditions set on the left, as chips that scroll sideways; the ledger on the
-   right, cut short when long. */
+/* The first row: the conditions set, as chips that scroll sideways. */
 .hueke-sticky-top {
   display: flex;
   align-items: center;
@@ -130,38 +146,18 @@
   margin-top: 0;
 }
 
-.hueke-sticky-ledger {
-  display: flex;
-  justify-content: flex-end;
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 50%;
-  margin-inline-start: auto;
-  line-height: 1.2;
-  font-size: var(--font-ui-smaller);
-}
-
-.hueke-ledger-name {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-faint);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-
-.hueke-ledger-name:hover {
-  color: var(--text-muted);
-}
-
 /* The note under a menu entry's title, on a line of its own, such as a ledger's transactions and
    files. */
 .hueke-menu-note {
   display: block;
   font-size: var(--font-ui-smaller);
   color: var(--text-faint);
+}
+
+/* A note on the title's own line, such as a setting's value. */
+.hueke-menu-note.is-inline {
+  display: inline;
+  margin-inline-start: var(--size-2-2);
 }
 
 .menu-item:hover .hueke-menu-note,

@@ -37,15 +37,16 @@ export const hak: Messages = {
   "page.tab.diagnostics": "診斷",
   "number.decimals": "小數",
   "number.fractions": "分數",
+  "menu.problems": "{errors} 隻錯誤 · {warnings} 隻警告",
+  "menu.order": "排序",
+  "page.settings": "設定",
   "page.hideAmounts": "將金額囥起來",
-  "page.showAmounts": "將金額顯示出來",
   "page.tab.query": "查詢",
   "page.catalog": "目錄",
   "page.settings.more": "設定…",
   "page.settings.ledger": "數簿設定…",
   "query.empty": "請用「揀」个鈕仔設條件。目錄有列出數簿肚項有麼个。",
   "filter.breakdown": "明細",
-  "page.ledger.change": "揀數簿",
 
   "overview.incomeExpense": "收入摎支出",
   "overview.incomeExpense.desc":

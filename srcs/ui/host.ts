@@ -176,6 +176,10 @@ export interface TitlePart {
   readonly text: string;
   readonly title?: string;
   readonly onClick?: () => void;
+  /** An icon before the text. */
+  readonly icon?: string;
+  /** The entries it opens as a menu under it, in place of `onClick`. */
+  readonly menu?: () => readonly MenuItem[];
 }
 
 /** An entry of a view's own menu, such as the tabs of the ledger page. */
@@ -186,6 +190,13 @@ export interface MenuItem {
   readonly icon: string;
   readonly checked: boolean;
   readonly onClick: () => void;
+  /** `note` on the title's line, after it, rather than on a line of its own under it. */
+  readonly inline?: boolean;
+  /**
+   * For a button beside the panel's menu (`actions`): the entries it opens as a menu under it, in
+   * place of `onClick`.
+   */
+  readonly menu?: () => readonly MenuItem[];
   /**
    * The group the entry is in, a name of the panel's own. Entries of a group follow each other;
    * a platform sets each group apart from the one before, such as with a separator.

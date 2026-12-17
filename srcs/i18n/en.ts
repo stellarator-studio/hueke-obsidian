@@ -35,15 +35,16 @@ export const en = {
   "page.tab.diagnostics": "Diagnostics",
   "number.decimals": "Decimals",
   "number.fractions": "Fractions",
+  "menu.problems": "{errors} errors · {warnings} warnings",
+  "menu.order": "Order",
+  "page.settings": "Settings",
   "page.hideAmounts": "Hide amounts",
-  "page.showAmounts": "Show amounts",
   "page.tab.query": "Query",
   "page.catalog": "Catalog",
   "page.settings.more": "Settings…",
   "page.settings.ledger": "Ledger settings…",
   "query.empty": "Set conditions with the filter button. The catalog lists what the ledger has.",
   "filter.breakdown": "Breakdown",
-  "page.ledger.change": "Choose the ledger",
 
   "overview.incomeExpense": "Income and expense",
   "overview.incomeExpense.desc":

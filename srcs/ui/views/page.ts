@@ -16,7 +16,7 @@ import type { Diagnostic, Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
 import { monthOf } from "../../ledger/calendar";
 import type { Presenter } from "../../ledger/display";
-import { activatable, clear, createDiv, createSpan, errorBox } from "../dom";
+import { clear, createDiv, errorBox } from "../dom";
 import type { Host, MenuItem, PageLink, PageTabName, PopupLink, TitlePart } from "../host";
 import { ICON } from "../icon";
 import { LedgerPanel } from "../panel";
@@ -285,8 +285,16 @@ export class LedgerPage extends LedgerPanel {
     return t(`page.tab.${this.#tab}`);
   }
 
+  /** The page, with Hueke's icon; it opens the settings menu. */
   override titlePath(): readonly TitlePart[] {
-    return [{ text: t("view.page") }];
+    return [
+      {
+        text: t("view.page"),
+        icon: ICON,
+        title: t("page.settings"),
+        menu: () => this.settingsMenu(this.entry()),
+      },
+    ];
   }
 
   /** The tabs in two groups: the ledger as a whole, then what looks things up or checks them. */
@@ -295,8 +303,8 @@ export class LedgerPage extends LedgerPanel {
   }
 
   /**
-   * The tabs as the title lists them, with the catalog after the first group and the toggle that
-   * hides amounts after the second. The settings are in the menu of ledgers.
+   * The tabs as the title lists them, with the catalog after the first group. The ledgers and the
+   * settings are in the settings button's menu.
    */
   override menu(): readonly MenuItem[] {
     const tabs = this.titleMenu();
@@ -312,34 +320,7 @@ export class LedgerPage extends LedgerPanel {
         group: GROUPS.calendar,
       },
       ...tabs.filter((x) => x.group === GROUPS.query),
-      this.#hideAmounts(),
     ];
-  }
-
-  /** Opens the dialog of the settings the ledger's root file writes. */
-  #ledgerSettings(entry: LedgerEntry): MenuItem {
-    return {
-      title: t("page.settings.ledger"),
-      icon: "sliders-horizontal",
-      checked: false,
-      onClick: () => {
-        this.#popup(entry, { kind: "options" });
-      },
-      group: "settings",
-    };
-  }
-
-  /** Opens the platform's settings, where the display settings and strict mode are. */
-  #settings(): MenuItem {
-    return {
-      title: t("page.settings.more"),
-      icon: "settings",
-      checked: false,
-      onClick: () => {
-        this.host.openSettings();
-      },
-      group: "settings",
-    };
   }
 
   #tabItem(tab: Tab): MenuItem {
@@ -355,26 +336,13 @@ export class LedgerPage extends LedgerPanel {
   }
 
   /**
-   * On a tab with an order of dates, the sort button; on a tab with conditions, the filter
-   * button: it opens or closes the panel of conditions, and is marked while a condition is set.
+   * On a tab with an order of dates, the sort button; on every tab, the settings button; on a tab
+   * with conditions, the filter button: it opens or closes the panel of conditions, and is marked
+   * while a condition is set.
    */
   override actions(): readonly MenuItem[] {
-    const { conditions, order } = this.#tabs[this.#tab];
+    const { conditions } = this.#tabs[this.#tab];
     const actions: MenuItem[] = [];
-    // The sort button, beside the filter: it names the order shown, and switches it.
-    if (order) {
-      const desc = order.get() === "desc";
-      actions.push({
-        title: t(desc ? "order.newestFirst" : "order.oldestFirst"),
-        icon: desc ? "arrow-down-wide-narrow" : "arrow-up-narrow-wide",
-        checked: false,
-        onClick: () => {
-          order.set(desc ? "asc" : "desc");
-          this.refresh();
-          this.onStateChange();
-        },
-      });
-    }
     if (!conditions) return actions;
     const filters = conditions.get();
     return [
@@ -393,20 +361,132 @@ export class LedgerPage extends LedgerPanel {
   }
 
   /**
-   * Shows or hides every amount, on every view; a setting, so it stays after a restart. The entry
-   * names what it does: "Show amounts" while they are hidden, "Hide amounts" otherwise.
+   * The settings menu, in four groups. The ledgers: each ledger to choose, the one shown checked,
+   * with its size under it; choosing another clears every tab's conditions and keeps the tab
+   * shown. How the page shows: the tab's order of dates if it has one, decimals
+   * or fractions, hiding amounts, checked while on, and the platform's settings for the rest. The
+   * ledger's own settings, once it is loaded: its time zone and first day of the week, each
+   * opening the dialog of the settings its root file writes, and that dialog. Last, the
+   * diagnostics, with how many there are, and reloading. Outside the ledgers, a value is written
+   * on the entry's own line.
    */
-  #hideAmounts(): MenuItem {
-    const hidden = this.host.settings().hideAmounts;
-    return {
-      title: t(hidden ? "page.showAmounts" : "page.hideAmounts"),
-      icon: hidden ? "eye" : "eye-off",
-      checked: false,
-      onClick: () => {
-        void this.host.update({ hideAmounts: !hidden }, false);
-      },
-      group: GROUPS.query,
+  protected settingsMenu(entry: LedgerEntry | undefined): readonly MenuItem[] {
+    const choice = this.ledgerChoice(entry);
+    const shown = entry?.root ?? this.shownRoot();
+    const settings = this.host.settings();
+    const item = (
+      group: string,
+      title: string,
+      icon: string,
+      onClick: () => void,
+      more: { readonly note?: string; readonly checked?: boolean } = {},
+    ): MenuItem => ({
+      title,
+      icon,
+      checked: more.checked ?? false,
+      onClick,
+      group,
+      ...(more.note !== undefined && { note: more.note, inline: group !== "ledgers" }),
+    });
+
+    const ledgers: MenuItem[] = choice.options
+      .filter((o) => o.root !== "")
+      .map((o) => ({
+        title: o.text,
+        ...(o.note !== undefined && { note: o.note }),
+        icon: ICON,
+        checked: o.root === shown,
+        onClick: () => {
+          // Another ledger keeps the tab shown, with every tab's conditions cleared.
+          if (o.root !== shown) {
+            for (const tab of TABS) this.#tabs[tab].conditions?.set(NO_FILTERS);
+            this.#filtering = false;
+          }
+          choice.choose(o.root);
+        },
+        group: "ledgers",
+      }));
+    // The diagnostics and reloading, last.
+    const checks: MenuItem[] = [];
+    if (entry) {
+      const count = (severity: string): number =>
+        entry.diagnostics.filter((d) => d.severity === severity).length;
+      checks.push(
+        item(
+          "diagnostics",
+          t("page.tab.diagnostics"),
+          ICONS.diagnostics,
+          () => {
+            this.#open({ tab: "diagnostics" });
+          },
+          { note: t("menu.problems", { errors: count("error"), warnings: count("warning") }) },
+        ),
+      );
+    }
+    checks.push(
+      item("diagnostics", t("command.reload"), "refresh-cw", () => {
+        void this.host.store.reload(true);
+      }),
+    );
+
+    const display: MenuItem[] = [];
+    const { order } = this.#tabs[this.#tab];
+    if (order) {
+      const desc = order.get() === "desc";
+      display.push(
+        item(
+          "display",
+          t("menu.order"),
+          desc ? "arrow-down-wide-narrow" : "arrow-up-narrow-wide",
+          () => {
+            order.set(desc ? "asc" : "desc");
+            this.refresh();
+            this.onStateChange();
+          },
+          { note: t(desc ? "order.newestFirst" : "order.oldestFirst") },
+        ),
+      );
+    }
+    display.push(
+      // Decimals or fractions, both named, the one used as its example.
+      item(
+        "display",
+        `${t("number.decimals")} / ${t("number.fractions")}`,
+        "divide",
+        () => {
+          void this.host.update({ fractions: !settings.fractions }, false);
+        },
+        { note: settings.fractions ? "333 1/3" : "333.33" },
+      ),
+      item(
+        "display",
+        t("page.hideAmounts"),
+        "eye-off",
+        () => {
+          void this.host.update({ hideAmounts: !settings.hideAmounts }, false);
+        },
+        { checked: settings.hideAmounts },
+      ),
+      item("display", t("page.settings.more"), "settings", () => {
+        this.host.openSettings();
+      }),
+    );
+    if (!entry) return [...ledgers, ...display, ...checks];
+
+    const { timezone, weekStart } = entry.ledger.settings;
+    const options = (): void => {
+      this.#popup(entry, { kind: "options" });
     };
+    return [
+      ...ledgers,
+      ...display,
+      item("ledger", t("options.timezone"), "globe", options, { note: timezone }),
+      item("ledger", t("options.weekStart"), "calendar", options, {
+        note: t(`options.weekStart.${weekStart}`),
+      }),
+      item("ledger", t("page.settings.ledger"), "sliders-horizontal", options),
+      ...checks,
+    ];
   }
 
   protected override viewState(): Record<string, unknown> {
@@ -439,36 +519,15 @@ export class LedgerPage extends LedgerPanel {
   }
 
   /**
-   * The dialogs follow the page's ledger, so with none they close. The ledger's name stays, with
-   * its menu, so another ledger can be chosen while this one loads or after it failed.
+   * The dialogs follow the page's ledger, so with none they close. The settings button still
+   * lists the ledgers, so another can be chosen while this one loads or after it failed.
    */
-  protected override withoutLedger(el: HTMLElement): void {
+  protected override withoutLedger(_el: HTMLElement): void {
     this.#closeDialogs();
-    const root = this.shownRoot();
-    if (root === undefined) return;
-    const top = createDiv(createDiv(el, { cls: "hueke-sticky" }), { cls: "hueke-sticky-top" });
-    createDiv(top, { cls: "hueke-chips hueke-filter-chips" });
-    this.#ledgerName(top, root, undefined);
-  }
-
-  /** The ledger's name, which opens the menu of the ledgers. */
-  #ledgerName(top: HTMLElement, root: string, entry: LedgerEntry | undefined): void {
-    const ledgerName = createSpan(createDiv(top, { cls: "hueke-sticky-ledger" }), {
-      cls: "hueke-ledger-name",
-      text: root,
-      attr: { title: t("page.ledger.change"), "aria-haspopup": "menu" },
-    });
-    activatable(
-      ledgerName,
-      () => {
-        this.host.showMenu(this.ledgerMenu(entry), ledgerName);
-      },
-      "button",
-    );
   }
 
   protected render(entry: LedgerEntry, el: HTMLElement): void {
-    const { ledger, root } = entry;
+    const { ledger } = entry;
     // The dialogs over the page follow it, such as when the ledger reloads.
     for (const d of [...this.#dialogs]) d.redraw(entry);
     const context = this.#context(entry, {
@@ -507,10 +566,9 @@ export class LedgerPage extends LedgerPanel {
           context.redraw();
         },
       });
-    // The first row: the conditions set, as chips, on the left; the ledger on the right.
+    // The first row: the conditions set, as chips.
     const top = createDiv(header, { cls: "hueke-sticky-top" });
     const chips = createDiv(top, { cls: "hueke-chips hueke-filter-chips" });
-    this.#ledgerName(top, root, entry);
     const bar = createDiv(header, { cls: "hueke-sticky-bar" });
     const below = createDiv(header, { cls: "hueke-sticky-below" });
     const slots: HeaderSlots = {
@@ -526,6 +584,7 @@ export class LedgerPage extends LedgerPanel {
         conditions.set(filters);
         context.redraw();
       });
+    if (!chips.hasChildNodes()) top.remove();
     if (below.childElementCount === 0) below.remove();
     if ([slots.left, slots.title, slots.right].every((x) => !x.hasChildNodes())) bar.remove();
 
@@ -557,28 +616,6 @@ export class LedgerPage extends LedgerPanel {
       },
       ...moves,
     };
-  }
-
-  /**
-   * The ledgers to show, the one shown checked: following the active file, then each ledger; and
-   * the settings, of this ledger once it is loaded and of the platform.
-   */
-  protected ledgerMenu(entry: LedgerEntry | undefined): readonly MenuItem[] {
-    const choice = this.ledgerChoice(entry);
-    return [
-      ...choice.options.map(({ root, text, note }) => ({
-        title: text,
-        ...(note !== undefined && { note }),
-        icon: root === "" ? "file" : ICON,
-        checked: root === choice.value,
-        onClick: () => {
-          choice.choose(root);
-        },
-        group: "ledgers",
-      })),
-      ...(entry ? [this.#ledgerSettings(entry)] : []),
-      this.#settings(),
-    ];
   }
 
   /**
