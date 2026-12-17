@@ -731,7 +731,18 @@ export class LedgerPage extends LedgerPanel {
  */
 function linkState(link: PageLink): Record<string, unknown> {
   const state: Record<string, unknown> = { tab: link.tab };
-  if ("account" in link)
+  // A statement opens as of its date or today, on the account's first commodity.
+  if ("statement" in link)
+    state.account = {
+      account: link.account,
+      mode: "reconcile",
+      reconcile: {
+        filters: { at: link.at ?? "" },
+        statement: link.statement,
+        statementOf: link.account,
+      },
+    };
+  else if ("account" in link)
     state.account = {
       account: link.account,
       filters: link.filters,

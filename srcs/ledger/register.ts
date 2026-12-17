@@ -22,12 +22,16 @@ export function flatPostings(ledger: Hueke, q: Query, all: boolean, axis?: Axis)
 }
 
 /**
- * The balance after each posting, in its commodity: `counted` added in order from zero. To start
- * a period from the balance before it (hueke docs/core/query.md, "Ordering"), `counted` are
- * the postings under the same filters without the period; those shown are looked up in it.
+ * The balance after each posting, in its commodity: `counted` added in order from zero, or from
+ * `start` in its commodities, such as a reconciliation's opening balance. To start a period from
+ * the balance before it (hueke docs/core/query.md, "Ordering"), `counted` are the postings under
+ * the same filters without the period; those shown are looked up in it.
  */
-export function runningBalances(counted: readonly Posting[]): Map<Posting, Amount> {
-  const balances = new Map<string, string>();
+export function runningBalances(
+  counted: readonly Posting[],
+  start: readonly Amount[] = [],
+): Map<Posting, Amount> {
+  const balances = new Map<string, string>(start.map((a) => [a.commodity, a.value]));
   const running = new Map<Posting, Amount>();
   for (const p of counted) {
     const { commodity } = p.amount;

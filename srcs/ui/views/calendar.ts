@@ -3,8 +3,9 @@
 // "All day" part, what has none: the transactions over several days and the events covering the
 // day, those written with a date only, and the day's Balance assertions. A day with a Balance
 // assertion has a dot in its top corner, on a phone in its bottom corner, as the bars run along
-// the top there. The month is the pinned title, with ‹ › beside it and a month picker under it. A
-// click on a day chooses it, moving to its month when it is a day before or after; a card opens
+// the top there. A statement's closing and due dates are lines of their own before the
+// transactions, and lead to the statement from the chosen day's list. The month is the pinned
+// title, with ‹ › beside it and a month picker under it. A click on a day chooses it, moving to its month when it is a day before or after; a card opens
 // the transaction. On a phone the descriptions give way to a dot whose size tells how busy the day
 // is compared with the rest of the ledger. The calendar is precise to the day: a transaction over
 // several days, such as a month's rent, and an event, a transaction with no postings, are bars
@@ -27,6 +28,7 @@ import {
 } from "../../ledger/calendar";
 import { assertions } from "../../ledger/assertions";
 import {
+  orderCell,
   orderFrom,
   type HeaderSlots,
   type Order,
@@ -38,7 +40,10 @@ import { assertionCard, occurrenceClass, transactionCard, transactionTitle } fro
 import { timeline } from "./timeline";
 import { isEvent } from "../../ledger/events";
 import { timeOf } from "../../ledger/timeline";
-import { clear, createDiv, createEl, createSpan } from "../dom";
+import { statementMarks, type StatementMark } from "../../ledger/statements";
+import { activatable, clear, createDiv, createEl, createSpan } from "../dom";
+import { statementLink } from "../host";
+import { statementName } from "./account/reconcile";
 import { icon } from "../icons";
 import { iconButton } from "./controls";
 import { monthChooser } from "./pickers/date";
@@ -63,14 +68,7 @@ interface CalendarState {
 export class CalendarTab implements PageTab<CalendarState> {
   #month = monthOf(today());
   #day = today();
-  #order: Order = "asc";
-
-  readonly order: TabOrder = {
-    get: () => this.#order,
-    set: (order) => {
-      this.#order = order;
-    },
-  };
+  readonly order: TabOrder = orderCell("asc");
   /** Whether the month picker under the title is open. */
   #picking = false;
   /** Set by opening the picker from the title: the next drawing focuses it, and only that one. */
@@ -88,14 +86,14 @@ export class CalendarTab implements PageTab<CalendarState> {
   }
 
   save(): CalendarState {
-    return { month: this.#month, day: this.#day, order: this.#order };
+    return { month: this.#month, day: this.#day, order: this.order.get() };
   }
 
   restore(state: CalendarState): void {
     this.#picking = false;
     this.#month = state.month;
     this.#day = state.day;
-    this.#order = state.order;
+    this.order.set(state.order);
   }
 
   /** The month as the pinned title, ‹ › beside it; the title opens a month picker. */
@@ -195,8 +193,9 @@ export class CalendarTab implements PageTab<CalendarState> {
       ledger.balances.map((b) => b.effective.localDate).filter((d) => d >= first && d <= last),
     );
     const rank = percentileRank(dailyCounts(ledger).values(), (a, b) => a - b);
-    const body = createEl(grid, "tbody");
     const now = today();
+    const marks = statementMarks(ledger, first, last, now);
+    const body = createEl(grid, "tbody");
     for (const week of weeks) {
       const row = createEl(body, "tr");
       const [weekFirst = first] = week;
@@ -225,10 +224,20 @@ export class CalendarTab implements PageTab<CalendarState> {
             attr: { title: t("assertion.hard"), "aria-label": t("assertion.hard") },
           });
         const list = days.get(day) ?? [];
-        // The transactions in the lines the lanes leave, keeping one for "+N" when not all fit.
+        const dayMarks = marks.get(day) ?? [];
+        // The statements' dates, then the transactions, in the lines the lanes leave, keeping one
+        // for "+N" when not all fit.
         const room = LINES - lanes;
-        const fits = list.length + (hiddenBars > 0 ? 1 : 0) <= room;
-        const shown = fits ? list.length : Math.max(0, room - 1);
+        const entries = dayMarks.length + list.length;
+        const fits = entries + (hiddenBars > 0 ? 1 : 0) <= room;
+        const fitting = fits ? entries : Math.max(0, room - 1);
+        const shownMarks = dayMarks.slice(0, fitting);
+        for (const m of shownMarks)
+          createDiv(cell, {
+            cls: `hueke-entry hueke-statement-mark${m.overdue ? " is-overdue" : ""}`,
+            text: markText(m),
+          });
+        const shown = fitting - shownMarks.length;
         for (const tx of list.slice(0, shown))
           createDiv(cell, {
             cls: `hueke-entry ${occurrenceClass(tx)}`,
@@ -242,7 +251,7 @@ export class CalendarTab implements PageTab<CalendarState> {
             attr: { title: count, "aria-label": count },
           });
         }
-        const hidden = list.length - shown + hiddenBars;
+        const hidden = entries - fitting + hiddenBars;
         if (hidden > 0) createDiv(cell, { cls: "hueke-more", text: `+${String(hidden)}` });
         cell.addEventListener("click", () => {
           this.#day = day;
@@ -264,23 +273,31 @@ export class CalendarTab implements PageTab<CalendarState> {
     ).filter((tx) => !padded.has(tx));
     // The bars that cover the day: transactions over several days and events.
     const allDay = barsBetween(ledger, day, day).map((b) => b.transaction);
+    const dayMarks =
+      day >= first && day <= last
+        ? (marks.get(day) ?? [])
+        : (statementMarks(ledger, day, day, now).get(day) ?? []);
     const section = createDiv(el, { cls: "hueke-section" });
     createEl(section, "h4", { text: t("calendar.day", { day }) });
-    const desc = this.#order === "desc";
+    const desc = this.order.get() === "desc";
     const inOrder = <T>(xs: readonly T[]): readonly T[] => (desc ? [...xs].reverse() : xs);
     const timed = list.filter((tx) => timeOf(tx.effective.literal) !== undefined);
     const dated = list.filter((tx) => timeOf(tx.effective.literal) === undefined);
-    if (allDay.length + list.length + dayAssertions.length === 0) {
+    if (dayMarks.length + allDay.length + list.length + dayAssertions.length === 0) {
       createDiv(section, { cls: "hueke-empty", text: t("calendar.noTransactions") });
       return;
     }
     // What has no time of day is not on the timeline but in one "All day" part above it: the
-    // transactions over several days and the events that cover the day, those written with a date
-    // only, then the Balances, which hold at the end of the day; all of it reversed with the order.
-    if (allDay.length + dated.length + dayAssertions.length > 0) {
+    // statements closing or due that day, the transactions over several days and the events that
+    // cover the day, those written with a date only, then the Balances, which hold at the end of
+    // the day; all of it reversed with the order.
+    if (dayMarks.length + allDay.length + dated.length + dayAssertions.length > 0) {
       createEl(section, "h5", { text: t("calendar.allDay") });
       const box = createDiv(section, { cls: "hueke-all-day" });
       const cards: (() => void)[] = [
+        ...dayMarks.map((m) => () => {
+          statementEntry(c, box, m);
+        }),
         ...allDay.map((tx) => () => {
           transactionCard(c, box, tx);
         }),
@@ -299,6 +316,35 @@ export class CalendarTab implements PageTab<CalendarState> {
       for (const tx of inOrder(timed)) transactionCard(c, line, tx);
     }
   }
+}
+
+/** A statement's closing or due date as a day's cell shows it: what it is and the account. */
+function markText(m: StatementMark): string {
+  const account = m.account.displayName ?? m.account.id.split(":").at(-1) ?? m.account.id;
+  return t(m.kind === "closes" ? "calendar.closes" : "calendar.due", { account });
+}
+
+/**
+ * A statement's closing or due date in the chosen day's list: what it is, the account and the
+ * statement; it opens the statement in the account tab's reconcile mode.
+ */
+function statementEntry(c: PageContext, el: HTMLElement, m: StatementMark): void {
+  const line = createDiv(el, {
+    cls: `hueke-statement-entry hueke-link${m.overdue ? " is-overdue" : ""}`,
+  });
+  createSpan(line, { cls: "hueke-statement-entry-kind", text: markText(m) });
+  createSpan(line, { cls: "hueke-statement-entry-name", text: statementName(m.label) });
+  if (m.overdue)
+    createSpan(line, {
+      cls: "hueke-chip hueke-statement-state is-overdue",
+      text: t("statement.overdue"),
+    });
+  activatable(line, () => {
+    // A statement to come is listed only as of a day of its period: its closing date. So is the
+    // due date of a statement that has not closed yet.
+    const future = m.closes > today();
+    c.open(statementLink(m.account.id, m.label, ...(future ? [m.closes] : [])));
+  });
 }
 
 /**

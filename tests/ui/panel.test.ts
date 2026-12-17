@@ -11,6 +11,7 @@ import {
   commodityLink,
   entityLink,
   postingLink,
+  statementLink,
   tagLink,
 } from "../../srcs/ui/host";
 import { NO_FILTERS } from "../../srcs/ledger/filters";
@@ -189,6 +190,38 @@ describe("LedgerPage query views", () => {
     expect(page.getState()).toMatchObject({ account: { focus: { posting: "t_lunch.1" } } });
     page.setState({ ...page.getState(), ...pageState(undefined, accountLink("Bank")) });
     expect(page.getState()).toMatchObject({ account: { account: "Bank", focus: null } });
+  });
+
+  it("opens a statement in the reconcile mode, as of today", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState({ tab: "account", account: { reconcile: { filters: { at: "2026-01-31" } } } });
+    page.setState({
+      ...page.getState(),
+      ...pageState(undefined, statementLink("Liabilities:CreditCard", "2026-10")),
+    });
+    expect(page.getState()).toMatchObject({
+      tab: "account",
+      account: {
+        account: "Liabilities:CreditCard",
+        mode: "reconcile",
+        reconcile: {
+          statement: "2026-10",
+          statementOf: "Liabilities:CreditCard",
+          commodity: "",
+          filters: { at: "" },
+        },
+      },
+    });
+    // A statement to come opens as of a day in its period.
+    page.setState({
+      ...page.getState(),
+      ...pageState(undefined, statementLink("Liabilities:CreditCard", "2026-12", "2026-12-25")),
+    });
+    expect(page.getState()).toMatchObject({
+      account: { reconcile: { statement: "2026-12", filters: { at: "2026-12-25" } } },
+    });
+    page.setState({ ...page.getState(), ...pageState(undefined, accountLink("Bank")) });
+    expect(page.getState()).toMatchObject({ account: { account: "Bank", mode: "postings" } });
   });
 });
 

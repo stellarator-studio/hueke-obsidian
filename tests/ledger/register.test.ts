@@ -40,6 +40,16 @@ describe("runningBalances", () => {
     expect(inPeriod.map((p) => running.get(p)?.value)).toEqual(["1100", "600"]);
   });
 
+  it("starts from a balance given, in its commodity, such as a reconciliation's opening", () => {
+    const inPeriod = flatPostings(
+      hueke,
+      query(hueke).accounts("Bank").within("2026-10-02..2026-10-03"),
+      false,
+    );
+    const running = runningBalances(inPeriod, [{ value: "1000", commodity: "NTD" }]);
+    expect(inPeriod.map((p) => running.get(p)?.value)).toEqual(["1100", "600"]);
+  });
+
   it("keeps each commodity apart", () => {
     const mixed = ledger(`${DECLARATIONS}
 2026-10-01 * "Two currencies"

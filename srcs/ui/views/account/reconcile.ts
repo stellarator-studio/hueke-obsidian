@@ -4,11 +4,13 @@
 // breadcrumb, a tab for each commodity when there are several. The view's sort button sets the
 // order of the dates. Its one condition is the date as of which, its own. A click on a posting
 // opens its transaction.
+//
+// An account with a billing cycle is reconciled one statement at a time: the statement is chosen
+// above the table, between the one before and the one after, with its dates, its status and, once
+// it has closed, what is owed on it and what has been paid.
 
 import {
   compareValues,
-  reconcile,
-  sumValues,
   type Amount,
   type Hueke,
   type Id,
@@ -19,12 +21,23 @@ import { t } from "../../../i18n";
 import { today } from "../../../ledger/calendar";
 import { filtersFrom, onlyConditions, type Condition, type Filters } from "../../../ledger/filters";
 import { postingIndex } from "../../../ledger/memo";
+import { runningBalances } from "../../../ledger/register";
 import { postingRows, type PostingRow } from "../../../ledger/rows";
-import { savedObject } from "../../../ledger/saved";
+import { savedObject, savedText } from "../../../ledger/saved";
+import {
+  hasBillingCycle,
+  shownStatement,
+  statementsOf,
+  statementStart,
+  viewsAt,
+  type Statement,
+} from "../../../ledger/statements";
 import { statusOf } from "../../../ledger/status";
-import { createDiv, createEl } from "../../dom";
-import { amountsCell, table, tabStrip } from "../controls";
-import { orderFrom, type Order, type PageContext, type TabOrder } from "../page";
+import { activatable, createDiv, createEl, createSpan } from "../../dom";
+import { icon } from "../../icons";
+import { labelName } from "../chart";
+import { amountsCell, amountText, iconButton, table, tabStrip } from "../controls";
+import { orderCell, orderFrom, type Order, type PageContext, type TabOrder } from "../page";
 import { keptConditions } from "../conditions";
 import { statusIcon } from "../status";
 
@@ -35,28 +48,31 @@ export interface ReconcileState {
   /** The commodity shown; "" for the first. */
   readonly commodity: string;
   readonly order: Order;
+  /** On an account with a billing cycle, the statement shown, by label; "" for the default. */
+  readonly statement: string;
+  /** The account the statement was chosen on; on another account, the default is shown. */
+  readonly statementOf: string;
+}
+
+/** A statement's name: its period's, as the overview names periods, as a statement. */
+export const statementName = (label: string): string =>
+  t("statement.name", { period: labelName(label) });
+
+/** What one drawing shows: the views to choose a commodity among, and the statements, if any. */
+interface Shown {
+  /** The views of the statement shown on a billing cycle; else every view. */
+  readonly views: readonly ReconcileView[];
+  /** On a billing cycle, its statements, and the one shown; none when there is none yet. */
+  readonly statements?: readonly Statement[];
+  readonly statement?: Statement;
 }
 
 export class Reconciliation {
   #commodity = "";
+  #statement = "";
+  #statementOf = "";
   /** Oldest first, with the opening on top, by default; newest first puts the closing on top. */
-  #order: Order = "asc";
-
-  readonly order: TabOrder = {
-    get: () => this.#order,
-    set: (order) => {
-      this.#order = order;
-    },
-  };
-  /** The last reconciliation worked out, for the header and the body of one drawing. */
-  #last:
-    | {
-        readonly ledger: Hueke;
-        readonly account: string;
-        readonly at: string;
-        readonly views: readonly ReconcileView[];
-      }
-    | undefined;
+  readonly order: TabOrder = orderCell("asc");
 
   readonly conditions = keptConditions(CONDITIONS);
 
@@ -66,46 +82,60 @@ export class Reconciliation {
       filters: onlyConditions(filtersFrom(s.filters), CONDITIONS),
       commodity: typeof s.commodity === "string" ? s.commodity : "",
       order: orderFrom(s.order, "asc"),
+      statement: savedText(s, "statement", ""),
+      statementOf: savedText(s, "statementOf", ""),
     };
   }
 
   save(): ReconcileState {
-    return { filters: this.conditions.get(), commodity: this.#commodity, order: this.#order };
+    return {
+      filters: this.conditions.get(),
+      commodity: this.#commodity,
+      order: this.order.get(),
+      statement: this.#statement,
+      statementOf: this.#statementOf,
+    };
   }
 
   restore(state: ReconcileState): void {
     this.conditions.set(state.filters);
     this.#commodity = state.commodity;
-    this.#order = state.order;
+    this.order.set(state.order);
+    this.#statement = state.statement;
+    this.#statementOf = state.statementOf;
   }
 
-  /** The account's reconciliation as of the date set, worked out once per drawing. */
-  #views(ledger: Hueke, account: string): readonly ReconcileView[] {
+  /** The account's reconciliation as of the date set, kept per ledger. */
+  #shown(ledger: Hueke, account: string): Shown {
     const at = this.conditions.get().at.trim() || today();
-    const last = this.#last;
-    if (last?.ledger === ledger && last.account === account && last.at === at) return last.views;
-    const views = reconcile(ledger, { account, at });
-    this.#last = { ledger, account, at, views };
-    return views;
+    const views = viewsAt(ledger, `${account}\n${at}`);
+    if (!hasBillingCycle(ledger, account)) return { views };
+    const statements = statementsOf(views);
+    const chosen = this.#statementOf === account ? this.#statement : "";
+    const statement = shownStatement(statements, chosen);
+    return { views: statement?.views ?? [], statements, ...(statement && { statement }) };
   }
 
-  /** The commodity shown: the one chosen when the account has it, else its first. */
-  #shown(views: readonly ReconcileView[]): ReconcileView | undefined {
+  /** The commodity shown: the one chosen when there is one, else the first. */
+  #view(views: readonly ReconcileView[]): ReconcileView | undefined {
     return views.find((v) => v.commodity === this.#commodity) ?? views[0];
   }
 
-  /** Into `row`, under the breadcrumb, the account's commodities as tabs, when there are several. */
+  /**
+   * Into `row`, under the breadcrumb, the commodities as tabs, when there are several: the
+   * account's, or on a billing cycle, the statement's.
+   */
   header(c: PageContext, row: HTMLElement, account: string): void {
     if (account === "") return;
     // A date Core rejects is reported by the body; the header stays, so the condition's chip can
     // still be removed.
     let views: readonly ReconcileView[];
     try {
-      views = this.#views(c.ledger, account);
+      views = this.#shown(c.ledger, account).views;
     } catch {
       return;
     }
-    const shown = this.#shown(views);
+    const shown = this.#view(views);
     if (!shown || views.length < 2) return;
     tabStrip(
       row,
@@ -125,12 +155,21 @@ export class Reconciliation {
       createDiv(el, { cls: "hueke-empty", text: t("reconcile.choose") });
       return;
     }
-    const v = this.#shown(this.#views(ledger, account));
+    const shown = this.#shown(ledger, account);
+    const v = this.#view(shown.views);
     if (!v) {
       createDiv(el, { cls: "hueke-empty", text: t("reconcile.empty") });
       return;
     }
-    const desc = this.#order === "desc";
+    const section = createDiv(el, { cls: "hueke-section" });
+    if (shown.statements && shown.statement)
+      this.#statementHead(c, section, shown.statements, shown.statement, v);
+    else
+      createEl(section, "h4", {
+        text: `${v.range.after?.literal ?? t("reconcile.start")} .. ${v.range.until.literal}`,
+      });
+
+    const desc = this.order.get() === "desc";
     const index = postingIndex(ledger);
     const pick = (ids: readonly Id[]): Posting[] => ids.flatMap((id) => index.get(id) ?? []);
     const amount = (a: Amount): string => show.amount(a, account);
@@ -143,10 +182,6 @@ export class Reconciliation {
     const inOrder = <T>(rows: readonly T[]): readonly T[] => (desc ? [...rows].reverse() : rows);
     const headers = [t("col.date"), "", t("col.description"), t("col.amount")];
 
-    const section = createDiv(el, { cls: "hueke-section" });
-    createEl(section, "h4", {
-      text: `${v.range.after?.literal ?? t("reconcile.start")} .. ${v.range.until.literal}`,
-    });
     const body = table(section, [...headers, t("col.running")], "", [3, 4]);
     const figure = (label: string, value: string, cls = ""): void => {
       const row = createEl(body, "tr", { cls: `hueke-figure ${cls}`.trim() });
@@ -154,12 +189,14 @@ export class Reconciliation {
       createEl(row, "td");
       createEl(row, "td", { cls: "hueke-amount", text: value });
     };
-    // The running balance is worked out oldest first, whichever way the rows are shown.
-    let running = v.opening.value;
-    const rows = postingRows(ledger, pick(v.postings), "effective").map((p) => {
-      running = sumValues([running, p.posting.amount.value]);
-      return { p, running };
-    });
+    // The running balance is worked out oldest first, from the opening balance, whichever way the
+    // rows are shown.
+    const postings = pick(v.postings);
+    const balances = runningBalances(postings, [v.opening]);
+    const rows = postingRows(ledger, postings, "effective").map((p) => ({
+      p,
+      running: balances.get(p.posting) ?? v.opening,
+    }));
     const opening = (): void => {
       figure(t("reconcile.opening"), amount(v.opening));
     };
@@ -184,7 +221,7 @@ export class Reconciliation {
       statusIcon(createEl(row, "td", { cls: "hueke-mark" }), statusOf(p.transaction, p.posting));
       createEl(row, "td", { text: p.transaction.description ?? "" });
       amountsCell(row, show, [p.posting.amount], account);
-      amountsCell(row, show, [{ value: after, commodity: v.commodity }], account);
+      amountsCell(row, show, [after], account);
     }
     if (desc) opening();
     else closing();
@@ -201,5 +238,107 @@ export class Reconciliation {
       createEl(row, "td", { text: p.transaction.description ?? "" });
       amountsCell(row, show, [p.posting.amount], account);
     }
+  }
+
+  /**
+   * The statement shown, between buttons to the one before and the one after, as a menu button of
+   * every statement, newest first; under it, its days and due date, its status as chips, and once
+   * it has closed, what is owed on it, what has been paid and what is left, as Core gives them.
+   * Moving between statements is no step back undoes, as the overview's periods are not.
+   */
+  #statementHead(
+    c: PageContext,
+    el: HTMLElement,
+    statements: readonly Statement[],
+    statement: Statement,
+    v: ReconcileView,
+  ): void {
+    const head = createDiv(el, { cls: "hueke-statement-head" });
+    const steps = createDiv(head, { cls: "hueke-statement-steps" });
+    const choose = (s: Statement): void => {
+      this.#statement = s.period.label;
+      this.#statementOf = v.account;
+      c.redraw();
+    };
+    const at = statements.indexOf(statement);
+    const step = (name: string, label: string, to: Statement | undefined): void => {
+      const b = iconButton(steps, name, label, () => {
+        if (to) choose(to);
+      });
+      if (!to) b.disabled = true;
+    };
+    step("chevron-left", t("statement.previous"), statements[at - 1]);
+    const title = createEl(steps, "button", {
+      cls: "hueke-menu-button",
+      text: statementName(statement.period.label),
+      attr: { "aria-label": t("statement.pick"), "aria-haspopup": "menu" },
+    });
+    icon(createSpan(title, { cls: "hueke-menu-chevron" }), "chevron-down");
+    title.addEventListener("click", () => {
+      c.host.showMenu(
+        [...statements].reverse().map((s) => ({
+          title: statementName(s.period.label),
+          note: [
+            t("statement.closes", { date: s.period.date }),
+            ...(s.views.some((x) => x.overdue === true) ? [t("statement.overdue")] : []),
+          ].join(" · "),
+          inline: true,
+          icon: "receipt",
+          checked: s === statement,
+          onClick: () => {
+            choose(s);
+          },
+        })),
+        title,
+      );
+    });
+    step("chevron-right", t("statement.next"), statements[at + 1]);
+
+    const days = `${statementStart(v) ?? t("reconcile.start")} – ${statement.period.date}`;
+    createDiv(head, {
+      cls: "hueke-statement-days",
+      text: [days, ...(v.due !== undefined ? [t("statement.due", { date: v.due })] : [])].join(
+        " · ",
+      ),
+    });
+
+    const chips = createDiv(head, { cls: "hueke-chips" });
+    const closed = statement.period.realization === "fulfilled";
+    const state = createSpan(chips, {
+      cls: "hueke-chip hueke-statement-state",
+      text: t(closed ? "statement.closed" : "statement.notClosed"),
+    });
+    const closing = statement.period.transaction;
+    if (closing !== undefined) {
+      state.classList.add("hueke-link");
+      activatable(state, () => {
+        c.popup({ kind: "transaction", id: closing });
+      });
+    }
+    if (v.checked === true)
+      createSpan(chips, { cls: "hueke-chip hueke-statement-state", text: t("statement.checked") });
+    if (v.progress?.settled === true)
+      createSpan(chips, {
+        cls: "hueke-chip hueke-statement-state is-settled",
+        text: t("statement.settled"),
+      });
+    if (v.overdue === true)
+      createSpan(chips, {
+        cls: "hueke-chip hueke-statement-state is-overdue",
+        text: t("statement.overdue"),
+      });
+
+    const progress = v.progress;
+    if (!progress) return;
+    const figures = createDiv(head, { cls: "hueke-statement-figures" });
+    const figure = (label: string, a: Amount): void => {
+      const box = createDiv(figures, { cls: "hueke-statement-figure" });
+      createDiv(box, { cls: "hueke-statement-figure-label", text: label });
+      // As Core gives them, made positive: never flipped.
+      amountText(box, c.show, a, undefined, { tag: "div", cls: "hueke-amount" });
+    };
+    figure(t("statement.amount"), progress.original);
+    figure(t("obligation.repaid"), progress.repaid);
+    figure(t("obligation.remaining"), progress.remaining);
   }
 }

@@ -34,6 +34,17 @@ export type PageLink =
       readonly filters: Filters;
       readonly focus?: TimelineFocus;
     }
+  /**
+   * The account tab on one account with a billing cycle, in the reconcile mode, on one statement:
+   * a period label or `n<number>`.
+   */
+  | {
+      readonly tab: "account";
+      readonly account: string;
+      readonly statement: string;
+      /** The date as of which, a local date; today without it. */
+      readonly at?: string;
+    }
   /** The query tab with these conditions. */
   | { readonly tab: "query"; readonly filters: Filters }
   /** The calendar on one day, a local date, in its month. */
@@ -64,6 +75,15 @@ export type PopupLink =
  */
 export function accountLink(account: string, filters: Filters = NO_FILTERS): PageLink {
   return { tab: "account", account, filters };
+}
+
+/**
+ * The reconciliation of an account with a billing cycle on one statement, `statement` being a
+ * period label or `n<number>`, as of `at`, a local date, or today. A statement Core lists only
+ * once its period has started, so a period to come needs a date in it, such as its closing date.
+ */
+export function statementLink(account: string, statement: string, at?: string): PageLink {
+  return { tab: "account", account, statement, ...(at !== undefined && { at }) };
 }
 
 /** The calendar on the day `day`, a local date, with its month shown. */

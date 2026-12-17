@@ -2,8 +2,9 @@
 // all of theirs (state, times, entities, tags, comments, metadata, breakdown), and the only link
 // to where it is written in the ledger file: the source, which opens the file there. Accounts open
 // the account tab; plain tags and entities open the query tab on them; an obligation, or a tag of
-// another scope, opens the linked records in a dialog above. An event, with no postings, says so,
-// with how many records carry the tag it defines, which open the query tab on it.
+// another scope, opens the linked records in a dialog above; a statement's closing transaction and
+// a payment for a statement open the statement in the account tab. An event, with no postings,
+// says so, with how many records carry the tag it defines, which open the query tab on it.
 
 import {
   type Breakdown,
@@ -14,7 +15,8 @@ import {
   type Transaction,
 } from "@hueke/hueke";
 import { t } from "../../i18n";
-import { entityLink, postingLink, tagLink } from "../host";
+import { entityLink, postingLink, statementLink, tagLink } from "../host";
+import { statementOf } from "../../ledger/statements";
 import { NO_FILTERS } from "../../ledger/filters";
 import { transactionIndex } from "../../ledger/memo";
 import { figureText, lineTotal, quantityText } from "../../ledger/breakdowns";
@@ -105,7 +107,15 @@ export class TransactionDetails implements PopupContent {
     });
     // Generated IDs (`~3`, `shared:tokyo-2025:~3`) change when records are added before them; only
     // anchors written on the record are shown.
-    if (isWrittenId(tx.id)) fact(t("transaction.id"), `%${tx.id}`);
+    // A statement's closing transaction, whose ID is its period anchor, leads to the statement.
+    const closes = isWrittenId(tx.id) ? statementOf(c.ledger, tx.id) : undefined;
+    if (closes)
+      fact(t("transaction.id"), undefined, (dd) => {
+        activatable(createSpan(dd, { cls: "hueke-link", text: `%${tx.id}` }), () => {
+          c.open(statementLink(closes.account, closes.statement));
+        });
+      });
+    else if (isWrittenId(tx.id)) fact(t("transaction.id"), `%${tx.id}`);
     // The primary tag first among the tags, in its own style; it opens the tag as they do.
     const { primaryTag } = tx;
     if (primaryTag !== undefined || tx.tags.length > 0)
@@ -323,8 +333,8 @@ function breakdown(
 }
 
 /**
- * Tag chips that open the tag: a plain tag's query; another scope's linked records, by anchor,
- * except `system`'s.
+ * Tag chips that open the tag: a plain tag's query; a payment's statement; another scope's linked
+ * records, by anchor, except `system`'s.
  */
 function tagChips(c: PageContext, el: HTMLElement, tags: readonly Tag[]): void {
   for (const x of tags) {
@@ -335,9 +345,12 @@ function tagChips(c: PageContext, el: HTMLElement, tags: readonly Tag[]): void {
     }
     const chip = createSpan(el, { cls: "hueke-chip hueke-link", text: tagText(x) });
     const key = tagKey(x);
+    // A payment for a statement, `#statement:card/2026-10`, leads to that statement.
+    const paid = x.scope === "statement" ? statementOf(c.ledger, anchorOfKey(key)) : undefined;
     chip.addEventListener("click", () => {
+      if (paid) c.open(statementLink(paid.account, paid.statement));
       // A group ledger's `#shared:<name>` groups records as a plain tag does.
-      if (primaryOfKey(key) !== undefined) c.open(tagLink(key));
+      else if (primaryOfKey(key) !== undefined) c.open(tagLink(key));
       else c.popup({ kind: "linked", subject: { obligations: [], anchors: [anchorOfKey(key)] } });
     });
   }

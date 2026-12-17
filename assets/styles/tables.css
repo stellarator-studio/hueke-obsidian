@@ -244,3 +244,53 @@ tr.hueke-error td:nth-child(2) {
 .hueke-group-what .hueke-error {
   color: var(--hueke-error);
 }
+
+/* A billing cycle's statement over its reconciliation: the statement between ‹ ›, its days and
+   due date small and faint, its status as chips, and once closed, three figures side by side. */
+.hueke-statement-head {
+  margin-bottom: var(--size-4-3);
+}
+
+.hueke-statement-steps {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  font-weight: var(--font-semibold);
+}
+
+.hueke-statement-days {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
+.hueke-statement-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2) var(--size-4-6);
+  margin-top: var(--size-4-2);
+}
+
+.hueke-statement-figure-label {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.hueke-statement-figure .hueke-amount {
+  font-size: 1.2em;
+  font-weight: var(--font-semibold);
+}
+
+/* A statement's status: settled in the cleared color, overdue in the error color; two classes,
+   so a hovered link keeps the color. */
+.hueke-chip.hueke-statement-state.is-settled {
+  color: var(--hueke-cleared);
+}
+
+.hueke-chip.hueke-statement-state.is-overdue {
+  color: var(--hueke-error);
+  border-color: var(--hueke-error);
+}
+
+.hueke-statement-table td:last-child {
+  text-align: end;
+}
