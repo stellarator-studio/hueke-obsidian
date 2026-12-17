@@ -173,10 +173,11 @@ pnpm build
 | `pnpm dev` | Runs `core` once, then rebuilds the plugin on every change |
 | `pnpm typecheck` | `tsc`, then the shared code alone without Obsidian's types (`tsconfig.shared.json`) |
 | `pnpm lint` | ESLint |
+| `pnpm lint:obsidian` | The source code part of Obsidian's review of community plugins, without its lint of the styles (`eslint.review.config.js`). What is an error in the review, which keeps a release from being installed from Obsidian, is one here |
 | `pnpm test` | Vitest |
 | `pnpm format` / `pnpm format:check` | Prettier |
 | `pnpm hueke:link` / `pnpm hueke:unlink` | Switches `@hueke/hueke` to `../hueke` and back to the version from npm |
-| `pnpm check` | Runs `core`, typecheck, lint, format check and tests, then fails if hueke is still linked. Run it before every commit. |
+| `pnpm check` | Runs `core`, typecheck, lint, the errors of `lint:obsidian`, format check and tests, then fails if hueke is still linked. Run it before every commit. |
 
 ### Unreleased hueke
 
