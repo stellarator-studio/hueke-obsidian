@@ -12,7 +12,7 @@ import {
   type Transaction,
   type Amount,
 } from "@hueke/hueke";
-import { perLedger } from "./memo";
+import { perLedger, recordOf } from "./memo";
 import { tagTarget } from "./tags";
 
 /** The scope of a refund tag, `#refund:t_taxi`. */
@@ -31,7 +31,7 @@ export type RefundState = "none" | "partial" | "full" | "exceeds";
  * One account and commodity measured, both amounts not below zero: an income or expense account
  * of the transaction refunded, or the account of the posting refunded.
  */
-export interface RefundLine {
+interface RefundLine {
   readonly account: Id;
   /** The original's net on the account, without its sign. */
   readonly original: Amount;
@@ -40,7 +40,7 @@ export interface RefundLine {
   readonly state: RefundState;
 }
 
-export interface RefundProgress {
+interface RefundProgress {
   /** The transaction refunded, or the one that holds the posting refunded. */
   readonly original: Transaction;
   /** The posting refunded, when the tag names a posting; left out when it names a transaction. */
@@ -56,7 +56,7 @@ export interface RefundProgress {
  */
 export function refundProgress(ledger: Hueke, key: string): RefundProgress | undefined {
   const target = tagTarget(ledger, key);
-  const found = target === undefined ? undefined : refundable(ledger).get(target);
+  const found = target === undefined ? undefined : recordOf(ledger, target);
   if (target === undefined || !found) return undefined;
   const lines = (measured(ledger).get(target) ?? []).map((r): RefundLine => ({
     account: r.account,
@@ -65,7 +65,7 @@ export function refundProgress(ledger: Hueke, key: string): RefundProgress | und
     state: lineState(r),
   }));
   return {
-    original: found.original,
+    original: found.transaction,
     ...(found.posting && { posting: found.posting }),
     state: overallState(lines),
     lines,
@@ -78,21 +78,6 @@ const measured = perLedger((ledger: Hueke): ReadonlyMap<Id, readonly CoreProgres
   for (const r of refunds(ledger)) byTarget.set(r.target, [...(byTarget.get(r.target) ?? []), r]);
   return byTarget;
 });
-
-/**
- * Each record a refund tag may name, by its ID: a transaction, or a posting with the transaction
- * that holds it.
- */
-const refundable = perLedger(
-  (ledger: Hueke): ReadonlyMap<Id, { original: Transaction; posting?: Posting }> => {
-    const records = new Map<Id, { original: Transaction; posting?: Posting }>();
-    for (const tx of ledger.transactions) {
-      records.set(tx.id, { original: tx });
-      for (const p of tx.postings) records.set(p.id, { original: tx, posting: p });
-    }
-    return records;
-  },
-);
 
 function lineState(r: CoreProgress): RefundState {
   if (compareValues(r.refunded.value, "0") <= 0) return "none";

@@ -3,9 +3,18 @@
 // feed of transactions and postings on one timeline, newest days first, the older ones drawn as
 // it scrolls.
 
-import type { Amount, Hueke, Posting, Transaction } from "@hueke/hueke";
+import {
+  compareValues,
+  type Amount,
+  type Hueke,
+  type Posting,
+  type Reference,
+  type Tag,
+  type Transaction,
+} from "@hueke/hueke";
 import { t } from "../../i18n";
-import { balanceLink, entityLink, postingLink, tagLink } from "../host";
+import { exactOf } from "../../ledger/display";
+import { balanceLink, calendarLink, entityLink, postingLink, tagLink } from "../host";
 import {
   assertionDifference,
   balanceIndex,
@@ -16,15 +25,16 @@ import {
   anchorsByTransaction,
   isLinked,
   linkedSubject,
+  withoutPair,
   type LinkedSubject,
 } from "../../ledger/linked";
 import { obligationSettled } from "../../ledger/obligations";
+import { groupOf, shownTransaction, withPayment } from "../../ledger/groups";
 import { daysCovered, definedAnchor, isEvent, membersOf } from "../../ledger/events";
-import { tagText } from "../../ledger/tags";
-import { spansDays } from "../../ledger/calendar";
+import { keyOfPrimary, primaryOfKey, tagKey, tagText } from "../../ledger/tags";
 import { hasPrimaryTag, NO_FILTERS, type Filters } from "../../ledger/filters";
 import type { PostingRow } from "../../ledger/rows";
-import { statusOf } from "../../ledger/status";
+import { statusOf, type StatusKind } from "../../ledger/status";
 import {
   postingCardNotes,
   postingReferences,
@@ -32,9 +42,24 @@ import {
   referenceText,
   transactionNotes,
 } from "../../ledger/notes";
-import { byDate, newestFirst, timeOf, type FeedItem } from "../../ledger/timeline";
+import {
+  byDate,
+  newestFirst,
+  timeOf,
+  timeZones,
+  zonesOf,
+  type FeedItem,
+  type Time,
+} from "../../ledger/timeline";
 import { obligationOf, shownAccount } from "../../ledger/navigation";
-import { arrow, headline, postingOrder } from "../../ledger/sides";
+import {
+  arrow,
+  headline,
+  keepsAmount,
+  otherSide,
+  postingOrder,
+  type Headline,
+} from "../../ledger/sides";
 import { metaFields } from "../../ledger/account";
 import { accountType } from "../../ledger/tree";
 import type { Order, PageContext } from "./page";
@@ -45,7 +70,9 @@ import {
   timeline,
   withPrice,
   type CardEntity,
+  type CardKind,
   type CardLine,
+  type Figure,
   type LinkMark,
   type LazyDays,
 } from "./timeline";
@@ -56,91 +83,142 @@ const MAX_LINES = 4;
 /**
  * A transaction as a card: its entities, its headline amount (`headline`), then each posting's
  * account with the dot of its type, as in the account trees, and its cost and price as written
- * beside it (left out in an arrow); under it, its breakdown's names and the entities the posting
- * itself names. The postings go where the money came from first (`postingOrder`); plain ones
- * that read as an arrow are drawn as one (`arrowLines`), and beyond `MAX_LINES` the rest are
- * counted.
- * An obligation is shown as its obligation account. A posting's state is
- * shown only where it differs from the transaction's. Its primary tag is a chip. A posting on an obligation has
- * the obligation's mark after its account; a transaction with none, linked by tags of other
- * scopes, has the mark "Linked records" on its top line. Marks within `current`, whose linked
- * records are shown, do not open them again. An event, with no postings, is an event card.
+ * beside it (left out in an arrow where the line has no amount); under it, its breakdown's names
+ * and the entities the posting itself names. The postings go where the money came from first
+ * (`postingOrder`), drawn as an arrow (`arrowLines`), and beyond `MAX_LINES` the rest are counted.
+ * An obligation is shown as its obligation account. Its state is shown only when planned or
+ * cancelled. Its primary tag is a chip, and its plain tags are on the last row. A posting on an
+ * obligation has the obligation's mark after its account; a transaction with none, linked by tags
+ * of other scopes, has the mark "Linked records" on its top line. Marks within `current`, whose
+ * linked records are shown, do not open them again. An event, with no postings, is an event card.
+ * On a transaction converted from a group ledger, its shared account has the chip "Shared"; an
+ * actual payment and the transaction it pays are one card. Its time is `at`, the time a timeline
+ * dates it by on its axis, else its effective time.
  */
 export function transactionCard(
   c: PageContext,
   line: HTMLElement,
-  tx: Transaction,
+  written: Transaction,
   current?: LinkedSubject,
+  at?: Time,
 ): void {
+  // An actual payment and its converted transaction are one card, with the postings of both.
+  const tx = withPayment(c.ledger, shownTransaction(c.ledger, written));
   if (isEvent(tx)) {
-    eventCard(c, line, tx, { ...(current && { current }) });
+    eventCard(c, line, tx, { ...(current && { current }), ...(at && { at }) });
     return;
   }
   const { ledger } = c;
-  // Over several days, its days, as a day's list of all-day transactions cannot tell them.
-  const time = spansDays(tx) ? spanText(tx) : timeOf(tx.effective.literal);
-  const status = statusOf(tx);
-  const whole = linkedSubject(ledger, tx);
+  // The time the timeline dates it by, on its axis; its effective time elsewhere. Over several
+  // days, its days, as a day's list of all-day transactions cannot tell them.
+  const shownAt = at ?? tx.effective;
+  const time = spanText(shownAt);
+  const zone = timeZones(ledger, shownAt)[0];
+  const whole = withoutPair(ledger, tx, linkedSubject(ledger, tx));
   const top = headline(ledger, tx.postings);
-  const [first] = top.amounts;
+  const figure = figureOf(c, top);
   card(line, {
-    status,
+    ...statusMark(tx),
     ...(time !== undefined && { time }),
+    ...(zone !== undefined && { zone }),
     ...primaryChip(tx),
     ...(whole.obligations.length === 0 && subjectMark(c, whole, current)),
     title: transactionTitle(ledger, tx),
     cls: occurrenceClass(tx),
-    note: transactionNotes(tx).join(" · "),
-    entities: tx.refs.map((r) => ({
-      ...referenceLabel(ledger, r),
-      title: referenceText(r),
-      onOpen: () => {
-        c.open(entityLink(r.entity));
-      },
-    })),
-    ...(first && {
-      figure: {
-        text: top.amounts.map((x) => c.show.amount(x, top.account)).join(", "),
-        negative: c.show.negative(first, top.account),
-      },
-    }),
-    ...postingLines(c, tx, current),
+    note: transactionNotes(ledger, tx).join(" · "),
+    entities: entityChips(c, tx.refs),
+    ...(figure && { figure, total: true as const }),
+    ...postingLines(c, tx, top, current),
+    tags: tagChips(c, tx.tags),
     onOpen: () => {
       c.popup({ kind: "transaction", id: tx.id });
     },
   });
 }
 
+/** A transaction's headline amount (`headline`) as its card shows it; none without amounts. */
+export const headlineFigure = (c: PageContext, written: Transaction): Figure | undefined =>
+  figureOf(
+    c,
+    headline(c.ledger, withPayment(c.ledger, shownTransaction(c.ledger, written)).postings),
+  );
+
+function figureOf(c: PageContext, top: Headline): Figure | undefined {
+  const [first] = top.amounts;
+  if (!first) return undefined;
+  return {
+    text: top.amounts.map((x) => c.show.amount(x, top.account)).join("\n"),
+    negative: c.show.negative(first, top.account),
+    tone: headlineTone(c, top.amounts, top.account, top.signed),
+    // In several commodities, each line in the color of its own sign.
+    ...(top.amounts.length > 1 && {
+      parts: top.amounts.map((x) => ({
+        text: c.show.amount(x, top.account),
+        negative: c.show.negative(x, top.account),
+        tone: amountTone(c, x, top.account, top.signed),
+      })),
+    }),
+    ...(top.given && {
+      lead: `${top.given.map((x) => c.show.amount(x)).join(", ")} →`,
+    }),
+    colorBlind: c.host.settings().colorBlind,
+  };
+}
+
+/**
+ * The color of an amount, or of a headline led by it: by its sign as shown, green or red as in the
+ * heatmap; neutral when it has no sign, is written as zero, or amounts are hidden.
+ */
+export function amountTone(
+  c: PageContext,
+  amount: Amount,
+  account: string | undefined,
+  signed: boolean,
+): "positive" | "negative" | "neutral" {
+  if (!signed || c.show.hidden) return "neutral";
+  const sign = compareValues(c.show.shown(c.show.rounded(amount), account).value, "0");
+  return sign > 0 ? "positive" : sign < 0 ? "negative" : "neutral";
+}
+
+/** A headline's color: its amounts' when they agree, neutral when some go up and some down. */
+function headlineTone(
+  c: PageContext,
+  amounts: readonly Amount[],
+  account: string | undefined,
+  signed: boolean,
+): "positive" | "negative" | "neutral" {
+  const tones = new Set(amounts.map((a) => amountTone(c, a, account, signed)));
+  tones.delete("neutral");
+  const [only] = tones;
+  return tones.size === 1 && only !== undefined ? only : "neutral";
+}
+
 /**
  * A transaction's postings as a card's lines, where the money came from first (`postingOrder`):
  * each account with the dot of its type, its cost and price, its breakdown's names and the
- * entities the posting itself names; plain ones that read as an arrow drawn as one
- * (`arrowLines`), and beyond `MAX_LINES` the rest counted. Each account opens its account's tab,
+ * entities the posting itself names; drawn as an arrow (`arrowLines`) unless a side is empty,
+ * and beyond `MAX_LINES` the rest counted. Each account opens its account's tab,
  * scrolled to the posting; on an obligation, its linked records, unless they are within `current`,
  * which is shown.
  */
 function postingLines(
   c: PageContext,
   tx: Transaction,
+  top: Headline,
   current?: LinkedSubject,
 ): { lines: CardLine[]; more?: number } {
   const { ledger, show } = c;
-  const status = statusOf(tx);
-  const postings = postingOrder(tx.postings);
+  const postings = postingOrder(ledger, tx.postings);
+  const group = groupOf(ledger, tx);
   const lines = postings.map((p): CardLine => ({
     text: shownAccount(ledger, p.account),
+    ...(group?.account === p.account && { kind: groupChip(group.name) }),
     chips: p.breakdown.map((x) => x.name),
     // The transaction's own entities are on the card already.
-    entities: p.refs.map((r) => ({
-      ...referenceLabel(ledger, r),
-      title: referenceText(r),
-      onOpen: () => {
-        c.open(entityLink(r.entity));
-      },
-    })),
+    entities: entityChips(c, p.refs),
     marker: accountType(ledger, p.account) ?? "none",
     // On an obligation, its linked records, as a posting's account chip opens.
-    ...linkTo(
+    ...openOption(
       accountOpener(
         c,
         p.account,
@@ -153,33 +231,39 @@ function postingLines(
     ),
     ...(obligationOf(ledger, p.account) !== undefined &&
       subjectMark(c, linkedSubject(ledger, tx, [p]), current)),
-    ...withPrice(p, show),
-    ...(statusOf(tx, p) !== status && { status: statusOf(tx, p) }),
+    ...withPrice(p, show, group !== undefined),
     figure: {
       text: show.amount(p.amount, p.account),
       negative: show.negative(p.amount, p.account),
+      ...exactOf(show, p.amount, p.account),
     },
   }));
-  const arrowed = arrowLines(postings, lines);
-  if (arrowed) return { lines: arrowed };
+  const shown = arrowLines(postings, lines, top) ?? lines;
   // Many postings: the first ones, and how many more; the transaction's details list them all.
-  const cut = lines.length > MAX_LINES ? lines.slice(0, MAX_LINES - 1) : lines;
-  const more = lines.length - cut.length;
+  const cut = shown.length > MAX_LINES ? shown.slice(0, MAX_LINES - 1) : shown;
+  const more = shown.length - cut.length;
   return { lines: cut, ...(more > 0 && { more }) };
 }
 
+/** The chip on the shared account of a transaction converted from a group ledger: "Shared". */
+export const groupChip = (name: string): CardKind => ({
+  text: t("accountInfo.type.shared"),
+  cls: "hueke-kind-group",
+  title: t("group.kind", { name }),
+});
+
 /** A line's `onOpen`, when there is one. */
-function linkTo(open: (() => void) | undefined): { onOpen?: () => void } {
+function openOption(open: (() => void) | undefined): { onOpen?: () => void } {
   return open ? { onOpen: open } : {};
 }
 
 /**
- * The days a transaction covers, as its card's top line: `first – last · N days`; on one day, its
- * time of day, if any.
+ * The days a time covers, as a card's top line: `first – last · N days`; on one day, its time of
+ * day, if any.
  */
-export function spanText(tx: Transaction): string | undefined {
-  const { localDate: first, localEnd: last } = tx.effective;
-  if (first === last) return timeOf(tx.effective.literal);
+function spanText(time: Time): string | undefined {
+  const { localDate: first, localEnd: last } = time;
+  if (first === last) return timeOf(time.literal);
   return `${t("timeline.span", { first, last })} · ${t("event.days", { count: daysCovered(first, last) })}`;
 }
 
@@ -198,39 +282,45 @@ export function eventCard(
   o: {
     readonly details?: true;
     readonly current?: LinkedSubject;
+    /** The time the timeline dates it by; its effective time by default. */
+    readonly at?: Time;
   } = {},
 ): void {
   const { ledger, show } = c;
   const anchor = definedAnchor(tx);
-  const key = anchor === undefined ? undefined : `tag:${anchor}`;
+  // An event's anchor groups as a primary tag of its name: `tag:trip`, or `shared:trip`.
+  const key = anchor === undefined ? undefined : keyOfPrimary(anchor);
   const members = key === undefined ? undefined : membersOf(ledger, key);
   // The primary tag is what a project's totals go by; without such members, the tagged ones.
   const kind = members && members.primary.count > 0 ? members.primary : members?.tagged;
   const spent = kind?.totals.find((x) => x.type === "expense");
   const [first] = spent?.amounts ?? [];
-  const when = spanText(tx);
+  const shownAt = o.at ?? tx.effective;
+  const when = spanText(shownAt);
+  const zone = timeZones(ledger, shownAt)[0];
   const whole = linkedSubject(ledger, tx);
   card(line, {
     kind: { text: t("event.kind"), cls: "hueke-kind-event" },
     ...(when !== undefined && { time: when }),
+    ...(zone !== undefined && { zone }),
     ...primaryChip(tx),
     ...subjectMark(c, whole, o.current),
     title: transactionTitle(ledger, tx),
     cls: `hueke-event ${occurrenceClass(tx)}`,
-    note: transactionNotes(tx).join(" · "),
-    entities: tx.refs.map((r) => ({
-      ...referenceLabel(ledger, r),
-      title: referenceText(r),
-      onOpen: () => {
-        c.open(entityLink(r.entity));
-      },
-    })),
-    chips: tx.tags.map(tagText),
+    note: transactionNotes(ledger, tx).join(" · "),
+    entities: entityChips(c, tx.refs),
+    tags: tagChips(c, tx.tags),
     ...(spent &&
       first && {
         figure: {
-          text: spent.amounts.map((x) => show.amount(x, spent.account)).join(", "),
+          text: spent.amounts.map((x) => show.amount(x, spent.account)).join("\n"),
           negative: show.negative(first, spent.account),
+          ...(spent.amounts.length > 1 && {
+            parts: spent.amounts.map((x) => ({
+              text: show.amount(x, spent.account),
+              negative: show.negative(x, spent.account),
+            })),
+          }),
         },
       }),
     lines: [],
@@ -245,52 +335,81 @@ export function eventCard(
 }
 
 /**
- * Postings that read as an arrow (`arrow`), when there are at most `MAX_LINES` and nothing else is
- * on their lines: no breakdown, entities, state of their own or mark. Their cost and price, such
- * as an exchange rate, are left out. Two postings are one line, `Assets:Cash → Expenses:Food`,
- * with no amount; more are where the money came from, then where it went indented after `→`,
- * with the amounts only on the side with several. In an exchange, postings in more than one
- * commodity, where the money came from keeps its amounts, so the commodity it was in shows:
- * `Assets:TWD −3,000 TWD → Assets:JPY`. `lines` are those of `postings`, in their order.
- * Undefined otherwise.
+ * Postings as an arrow (`arrow`): where the money came from, then where it went indented after
+ * `→`, each line with its breakdown, entities, state and mark. A line has its amount, and its
+ * cost and price, only on a side with several postings, or, with postings in more than one
+ * commodity, when the headline `top` does not show its commodity (`keepsAmount`): a purchase
+ * priced in JPY and paid in TWD is `Assets:Card → Expenses:Gift 8,063 JPY`. Two postings with
+ * nothing but entities on their lines are one line, `Assets:Cash → Expenses:Food`, with the
+ * entities of both under it. `lines` are those of `postings`, in their order. Undefined when a
+ * side is empty.
  */
 function arrowLines(
   postings: readonly Posting[],
   lines: readonly CardLine[],
+  top: Headline,
 ): CardLine[] | undefined {
   const sides = arrow(postings);
-  if (!sides || postings.length > MAX_LINES) return undefined;
-  const plain = (l: CardLine): boolean =>
-    (l.chips ?? []).length === 0 &&
-    (l.entities ?? []).length === 0 &&
-    l.status === undefined &&
-    l.link === undefined;
-  if (!lines.every(plain)) return undefined;
+  if (!sides) return undefined;
   const lineOf = (p: Posting): CardLine | undefined => lines[postings.indexOf(p)];
-  const bare = (l: CardLine): { text: string; marker?: string; onOpen?: () => void } => ({
-    text: l.text,
-    ...(l.marker !== undefined && { marker: l.marker }),
-    ...(l.onOpen !== undefined && { onOpen: l.onOpen }),
-  });
-  const from = sides.from.map(lineOf);
-  const to = sides.to.map(lineOf);
   const exchange = new Set(postings.map((p) => p.amount.commodity)).size > 1;
-  const [one] = from;
-  const [other] = to;
-  if (from.length === 1 && to.length === 1 && one && other)
+  // In an exchange, a posting in a commodity the headline does not show.
+  const kept = (p: Posting): boolean => exchange && keepsAmount(p, top);
+  const [onePosting] = sides.from;
+  const [otherPosting] = sides.to;
+  const one = onePosting && lineOf(onePosting);
+  const other = otherPosting && lineOf(otherPosting);
+  const plain = (l: CardLine): boolean =>
+    (l.chips ?? []).length === 0 && l.status === undefined && l.link === undefined;
+  if (
+    sides.from.length === 1 &&
+    sides.to.length === 1 &&
+    one &&
+    other &&
+    plain(one) &&
+    plain(other)
+  ) {
+    const bare = (
+      l: CardLine,
+    ): { text: string; marker?: string; kind?: CardKind; onOpen?: () => void } => ({
+      text: l.text,
+      ...(l.marker !== undefined && { marker: l.marker }),
+      ...(l.kind !== undefined && { kind: l.kind }),
+      ...(l.onOpen !== undefined && { onOpen: l.onOpen }),
+    });
+    const entities = [...(one.entities ?? []), ...(other.entities ?? [])];
+    const oneFigure = kept(onePosting) ? one.figure : undefined;
+    const otherFigure = kept(otherPosting) ? other.figure : undefined;
     return [
-      exchange && one.figure !== undefined
-        ? { ...bare(one), figure: one.figure, pair: { ...bare(other), exchange: true } }
-        : { ...bare(one), pair: bare(other) },
+      {
+        ...bare(one),
+        ...(entities.length > 0 && { entities }),
+        ...(oneFigure !== undefined && { figure: oneFigure }),
+        pair: {
+          ...bare(other),
+          ...((oneFigure !== undefined || otherFigure !== undefined) && {
+            exchange: true as const,
+          }),
+          ...(otherFigure !== undefined && { figure: otherFigure }),
+        },
+      },
     ];
-  // Only the side with several keeps its amounts, and in an exchange where it came from.
-  const amounts = (l: CardLine, several: boolean): CardLine => ({
-    ...bare(l),
-    ...(several && l.figure !== undefined && { figure: l.figure }),
-  });
+  }
+  // Without its amount, a line has no cost and price either.
+  const line = (p: Posting, several: boolean): CardLine[] => {
+    const l = lineOf(p);
+    if (!l) return [];
+    if (several || kept(p)) return [l];
+    const rest: { -readonly [K in keyof CardLine]?: CardLine[K] } = { ...l };
+    delete rest.figure;
+    delete rest.price;
+    return [rest as CardLine];
+  };
   return [
-    ...from.flatMap((l) => (l ? [amounts(l, exchange || from.length > 1)] : [])),
-    ...to.flatMap((l) => (l ? [{ ...amounts(l, to.length > 1), to: true as const }] : [])),
+    ...sides.from.flatMap((p) => line(p, sides.from.length > 1)),
+    ...sides.to.flatMap((p) =>
+      line(p, sides.to.length > 1).map((l) => ({ ...l, to: true as const })),
+    ),
   ];
 }
 
@@ -366,6 +485,36 @@ export function accountOpener(
   };
 }
 
+/** A card's state, only when planned or cancelled: cleared or not is for reconciling. */
+const statusMark = (tx: Transaction, p?: Posting): { status?: StatusKind } =>
+  tx.occurrence === "occurred" ? {} : { status: statusOf(tx, p) };
+
+/**
+ * The chips of a record's plain tags, a group ledger's among them, which group records; each opens
+ * the query tab on its tag. Tags of other scopes link records, which the card's link mark says.
+ */
+function tagChips(c: PageContext, tags: readonly Tag[]): CardEntity[] {
+  return tags.flatMap((x) => {
+    const key = tagKey(x);
+    if (primaryOfKey(key) === undefined) return [];
+    const open = (): void => {
+      c.open(tagLink(key));
+    };
+    return [{ text: tagText(x), onOpen: open }];
+  });
+}
+
+/** The chips of the entities a record names; each opens the query tab on its entity. */
+export function entityChips(c: PageContext, refs: readonly Reference[]): CardEntity[] {
+  return refs.map((r) => ({
+    ...referenceLabel(c.ledger, r),
+    title: referenceText(r),
+    onOpen: () => {
+      c.open(entityLink(r.entity));
+    },
+  }));
+}
+
 /**
  * A card's primary tag chip, `^travel`, when the transaction has one: always on a transaction's
  * card, on a posting's only when the view marks the tag.
@@ -386,7 +535,7 @@ export function transactionTitle(ledger: Hueke, tx: Transaction): string {
   return referenceLabel(ledger, r).name ?? `@${r.entity}`;
 }
 
-export interface AssertionCardOptions {
+interface AssertionCardOptions {
   /** The conditions the asserted account's tab opens with. */
   readonly filters?: Filters;
 }
@@ -429,10 +578,12 @@ export function assertionCard(
     figure: {
       text: show.amount(difference, b.account),
       negative: show.negative(difference, b.account),
+      ...exactOf(show, difference, b.account),
     },
     running: {
       text: show.amount(b.amount, b.account),
       negative: show.negative(b.amount, b.account),
+      ...exactOf(show, b.amount, b.account),
     },
     note: a.diagnostics.map((d) => d.message).join(" · "),
     ...(entity !== undefined && {
@@ -448,7 +599,9 @@ export function assertionCard(
     }),
     chips: padding ? ["#system:balance"] : [],
     ...(padding
-      ? postingLines(c, padding)
+      ? // With a pad price in another commodity the pad is an exchange; the asserted account's
+        // commodity is the difference on top, so only the price's keeps its amount.
+        postingLines(c, padding, headline(c.ledger, padding.postings))
       : {
           lines: [
             {
@@ -477,7 +630,7 @@ export function assertionCard(
  */
 function borrowedNames(c: PageContext, r: PostingRow): { text: string; title: string }[] {
   const seen = new Set<string>();
-  return postingOrder(r.transaction.postings)
+  return postingOrder(c.ledger, r.transaction.postings)
     .filter((p) => p.id !== r.posting.id)
     .flatMap((p) => {
       const title = shownAccount(c.ledger, p.account);
@@ -491,7 +644,7 @@ function borrowedNames(c: PageContext, r: PostingRow): { text: string; title: st
     });
 }
 
-export interface PostingCardOptions {
+interface PostingCardOptions {
   /** The posting's account as a chip, such as one that opens it; none leaves the chip out. */
   readonly account?: CardEntity;
   /** The running balance after the posting. */
@@ -506,9 +659,10 @@ export interface PostingCardOptions {
 
 /**
  * A posting as a card: its transaction's description, the entities it names, its account as a
- * chip, its breakdown's names, and its amount, with the running balance when there is one. A
- * posting with no breakdown of its own, such as the cash side of a lunch, shows the names of its
- * transaction's other postings, faint, each with its account as the tooltip.
+ * chip, its breakdown's names, the other side (`otherLine`), its plain tags, and its amount, with
+ * the running balance when there is one. A posting with no breakdown of its own, such as the cash
+ * side of a lunch, shows the names of its transaction's other postings, faint, each with its
+ * account as the tooltip.
  */
 export function postingCard(
   c: PageContext,
@@ -519,22 +673,22 @@ export function postingCard(
   const { show } = c;
   const account = r.posting.account;
   const time = timeOf(r.date);
+  const [zone] = zonesOf(r.date, c.ledger.settings.timezone);
   const item = card(line, {
-    status: statusOf(r.transaction, r.posting),
+    ...statusMark(r.transaction, r.posting),
     ...(time !== undefined && { time }),
+    ...(zone !== undefined && { zone }),
     ...(hasPrimaryTag(r.transaction, o.marked ?? []) && primaryChip(r.transaction)),
-    ...subjectMark(c, linkedSubject(c.ledger, r.transaction, [r.posting]), o.current),
+    ...subjectMark(
+      c,
+      withoutPair(c.ledger, r.transaction, linkedSubject(c.ledger, r.transaction, [r.posting])),
+      o.current,
+    ),
     title: transactionTitle(c.ledger, r.transaction),
     fields: metaFields(r.transaction, r.posting, o.metaKeys ?? []),
-    note: postingCardNotes(r.transaction, r.posting).join(" · "),
-    ...withPrice(r.posting, c.show),
-    entities: postingReferences(r.transaction, r.posting).map((x) => ({
-      ...referenceLabel(c.ledger, x),
-      title: referenceText(x),
-      onOpen: () => {
-        c.open(entityLink(x.entity));
-      },
-    })),
+    note: postingCardNotes(c.ledger, r.transaction, r.posting).join(" · "),
+    ...withPrice(r.posting, c.show, groupOf(c.ledger, r.transaction) !== undefined),
+    entities: entityChips(c, postingReferences(r.transaction, r.posting)),
     accounts: o.account ? [o.account] : [],
     // On an obligation, the account chip opens the linked records, as the mark does.
     ...(o.account?.onOpen &&
@@ -543,15 +697,21 @@ export function postingCard(
     ...(r.posting.breakdown.length === 0 && {
       borrowed: borrowedNames(c, r),
     }),
-    lines: [],
+    lines: otherLine(c, r, o.current),
+    tags: tagChips(c, r.posting.tags),
+    // Up or down as the account shows it, in the heatmap's colors.
     figure: {
       text: show.amount(r.posting.amount, account),
       negative: show.negative(r.posting.amount, account),
+      ...exactOf(show, r.posting.amount, account),
+      tone: amountTone(c, r.posting.amount, account, true),
+      colorBlind: c.host.settings().colorBlind,
     },
     ...(o.running && {
       running: {
         text: show.amount(o.running, account),
         negative: show.negative(o.running, account),
+        ...exactOf(show, o.running, account),
       },
     }),
     onOpen: () => {
@@ -562,6 +722,38 @@ export function postingCard(
   item.dataset.posting = r.posting.id;
 }
 
+/**
+ * The other side of a posting as a card's line: the account its money went to, `→`, or came from,
+ * `←`, the first of them, with how many more there are; none when all are on its side.
+ */
+function otherLine(c: PageContext, r: PostingRow, current?: LinkedSubject): CardLine[] {
+  const { ledger } = c;
+  // An actual payment and its converted transaction are one, with the postings of both.
+  const tx = withPayment(ledger, shownTransaction(ledger, r.transaction));
+  const { to, postings } = otherSide(ledger, tx.postings, r.posting);
+  const [first] = postings;
+  if (!first) return [];
+  const text = shownAccount(ledger, first.account);
+  return [
+    {
+      text,
+      marker: accountType(ledger, first.account) ?? "none",
+      other: { arrow: to ? "→" : "←", more: postings.length - 1 },
+      ...openOption(
+        accountOpener(
+          c,
+          first.account,
+          () => {
+            c.open(postingLink(text, NO_FILTERS, first.id));
+          },
+          tx,
+          current,
+        ),
+      ),
+    },
+  ];
+}
+
 /** The days of an event: a day before or after them is noted on its marker. */
 export interface Period {
   readonly first: string;
@@ -570,10 +762,10 @@ export interface Period {
 
 /**
  * Transactions and postings on one timeline, newest days first, or oldest first with `asc`; within
- * a day in their order. A transaction's card shows its primary tag; a posting's only when it is
- * one of the tags `marked`. On the linked records `current`, its marks do not open them again; `running` gives
- * the balance after a posting shown alone, such as on an obligation. With `period`, the markers of
- * days before or after it say so.
+ * a day in their order. A transaction's card shows its primary tag; a posting's only when it is one
+ * of the tags `marked`. On the linked records `current`, its marks do not open them again;
+ * `running` gives the balance after a posting shown alone, such as on an obligation. With `period`,
+ * the markers of days before or after it say so.
  */
 export function feedTimeline(
   c: PageContext,
@@ -604,9 +796,11 @@ export function feedTimeline(
     line,
     order === "desc" ? newestFirst(byDate(items)) : byDate(items),
     (day) => {
-      dayMarker(line, day.date, note(day.date));
+      dayMarker(line, day.date, note(day.date), (d) => {
+        c.open(calendarLink(d));
+      });
       for (const x of day.items)
-        if (x.kind === "transaction") transactionCard(c, line, x.transaction, current);
+        if (x.kind === "transaction") transactionCard(c, line, x.transaction, current, x.time);
         else {
           const running = o.running?.get(x.row.posting);
           const open = accountOpener(

@@ -2,5 +2,7 @@
   // The shared code on its own, without Obsidian's types: Obsidian adds methods such as
   // `createEl` to every HTMLElement, which a web page does not have.
   "extends": "./tsconfig.json",
-  "include": ["srcs/ledger", "srcs/i18n", "srcs/ui", "tests"]
+  "include": ["srcs/ledger", "srcs/i18n", "srcs/ui", "tests"],
+  // Nor Node's: the shared code runs on Obsidian mobile and a web page.
+  "compilerOptions": { "types": [] }
 }

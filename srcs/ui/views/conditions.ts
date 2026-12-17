@@ -25,7 +25,7 @@ import {
 import { datesWithTransactions, quickTimes, today } from "../../ledger/calendar";
 import { accountText } from "../../ledger/navigation";
 import { entitiesByUse } from "../../ledger/entities";
-import { keyOfTag, tagsByUse, textOfKey } from "../../ledger/tags";
+import { keyOfTag, primaryOfKey, tagsByUse, textOfKey } from "../../ledger/tags";
 import { clear, createDiv, createEl, createSpan } from "../dom";
 import { breakdownItems } from "./query/breakdown";
 import { filterChip, tabStrip } from "./controls";
@@ -34,7 +34,7 @@ import { dateField, type DateNote } from "./pickers/date";
 import { countedItems, type PickerItem } from "./pickers/items";
 import type { TabConditions } from "./page";
 
-export interface ConditionPanel {
+interface ConditionPanel {
   readonly ledger: Hueke;
   readonly filters: Filters;
   /** The conditions offered, in this order. */
@@ -69,22 +69,22 @@ function entityItem(e: { readonly id: string; readonly name: string }): PickerIt
  * The ledger's entities for a picker, those written most first, each with how often it is: the
  * picker is where an entity is chosen on the page, as the catalog lists them.
  */
-function entityItems(ledger: Hueke): PickerItem[] {
+export function entityItems(ledger: Hueke): PickerItem[] {
   return countedItems(entitiesByUse(ledger), entityItem, (e) => e.count);
 }
 
 /**
- * The ledger's plain tags, of the scope `tag`, for a picker, those written most first, each with
- * how often it is: as written, `#travel`, its value the key Core reads, `tag:travel`. Primary tags
- * are among them, marked, and found by `^travel` too.
+ * The ledger's plain tags, of the scope `tag`, and group ledgers' `shared:<name>`, for a picker,
+ * those written most first, each with how often it is: as written, `#travel`, its value the key
+ * Core reads, `tag:travel`. Primary tags are among them, marked, and found by `^travel` too.
  */
 function tagItems(ledger: Hueke): PickerItem[] {
   return countedItems(
-    tagsByUse(ledger).filter((x) => x.key.startsWith("tag:")),
+    tagsByUse(ledger).filter((x) => primaryOfKey(x.key) !== undefined),
     (x) => ({
       id: x.key,
       label: x.text,
-      title: x.primary ? `${x.key} ^${x.key.slice("tag:".length)}` : x.key,
+      title: x.primary ? `${x.key} ^${primaryOfKey(x.key) ?? ""}` : x.key,
       ...(x.primary && { note: t("tag.primary") }),
     }),
     (x) => x.count,
@@ -204,7 +204,7 @@ export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
             draft = { ...draft, accounts: v };
           },
           // An obligation, such as from its repayment history, is not in the list.
-          { nested: true, inline: true, label: (id) => accountName(p.ledger, id) },
+          { nested: true, inline: true, label: (id) => accountLabel(p.ledger, id) },
         );
         break;
       case "commodity":
@@ -373,7 +373,7 @@ function chipText(ledger: Hueke, f: Filters, c: Condition): string {
   switch (c) {
     case "accounts":
       return `${t("filter.accounts")}: ${list(f.accounts)
-        .map((a) => accountName(ledger, a))
+        .map((a) => accountLabel(ledger, a))
         .join(", ")}`;
     case "commodity":
       return `${t("page.commodity")}: ${commoditiesText(f)}`;
@@ -403,8 +403,10 @@ export function commoditiesText(f: Filters): string {
   return list(f.commodity).join(f.involves ? " ⇄ " : ", ");
 }
 
-/** An account as the interface writes it: an obligation as its repayment history (`accountText`). */
-function accountName(ledger: Hueke, account: string): string {
+/**
+ * An account as the interface writes it: an obligation as its repayment history (`accountText`).
+ */
+function accountLabel(ledger: Hueke, account: string): string {
   return accountText(ledger, account, t("obligation.history"));
 }
 

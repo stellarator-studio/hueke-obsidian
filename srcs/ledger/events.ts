@@ -4,6 +4,7 @@
 // type.
 
 import {
+  compareText,
   query,
   type Amount,
   type Hueke,
@@ -11,18 +12,25 @@ import {
   type Query,
   type Transaction,
 } from "@hueke/hueke";
-import { sumByCommodity } from "./amounts";
+import { sumAmounts } from "./amounts";
 import { perLedgerKey } from "./memo";
-import { compareText } from "./order";
-import { PLAIN } from "./tags";
+import { primaryOfKey } from "./tags";
 import { accountType } from "./tree";
 
 /** Whether a transaction is an event: it has no postings. */
 export const isEvent = (tx: Transaction): boolean => tx.postings.length === 0;
 
-/** The anchor a transaction defines; none for a generated ID (`~3`). */
+/**
+ * Whether an ID is an anchor written on the record. Hueke numbers the others (`~3`, and
+ * `shared:tokyo-2025:~3` converted from a group ledger); those change when records are added before
+ * them. So does the number it gives a posting, even of a transaction with an anchor (`t_book.1`):
+ * an anchor has no `.` in it.
+ */
+export const isWrittenId = (id: string): boolean => !/(^|:)~|\./.test(id);
+
+/** The anchor a transaction defines; none for a numbered ID (`~3`, `shared:tokyo-2025:~3`). */
 export function definedAnchor(tx: Transaction): string | undefined {
-  return tx.id.startsWith("~") ? undefined : tx.id;
+  return isWrittenId(tx.id) ? tx.id : undefined;
 }
 
 /** How many local days a time covers, its first and last included. */
@@ -32,7 +40,7 @@ export function daysCovered(first: string, last: string): number {
 }
 
 /** The members' amounts on accounts of one type, added up by commodity, by commodity name. */
-export interface TypeTotal {
+interface TypeTotal {
   readonly type: "expense" | "income";
   /** One of the accounts added up, for how the presenter shows amounts of that type. */
   readonly account: Id;
@@ -40,13 +48,13 @@ export interface TypeTotal {
 }
 
 /** Members of one kind: how many transactions, and their postings' totals. */
-export interface MemberGroup {
+interface MemberGroup {
   readonly count: number;
   /** Expense first, then income; a type with no postings is left out. */
   readonly totals: readonly TypeTotal[];
 }
 
-export interface Members {
+interface Members {
   /** How many `occurred` transactions are members, of either kind, each once. */
   readonly count: number;
   /** The transactions whose primary tag it is (`^trip`), with all their postings. */
@@ -62,10 +70,11 @@ export interface Members {
  * The members of the tag `key`, such as `tag:trip`, as the query tab finds them, in two kinds
  * counted apart: the transactions whose primary tag it is, and what carries the tag otherwise.
  * Each kind's transactions, and their postings on expense and income accounts added up by
- * commodity (Core's `groupBy("account").sum()`). Only a plain tag has primary members.
+ * commodity (Core's `groupBy("account").sum()`). Only a plain tag, or a group ledger's
+ * `shared:<name>`, has primary members.
  */
 export const membersOf = perLedgerKey((ledger: Hueke, key: string): Members => {
-  const anchor = key.startsWith(PLAIN) ? key.slice(PLAIN.length) : undefined;
+  const anchor = primaryOfKey(key);
   const primaryQuery = anchor === undefined ? undefined : query(ledger).primaryTag(anchor);
   const primaryTxs = new Set([...(primaryQuery ?? [])].map((tx) => tx.id));
   const primaryPostings = new Set(primaryQuery?.postings().map((p) => p.id));
@@ -105,13 +114,12 @@ function typeTotals(ledger: Hueke, q: Query): TypeTotal[] {
     const [first] = groups;
     const account = first?.key.account;
     if (typeof account !== "string") continue;
-    const sums = sumByCommodity(groups.flatMap((g) => g.value));
     totals.push({
       type,
       account,
-      amounts: [...sums]
-        .map(([commodity, value]) => ({ value, commodity }))
-        .sort((a, b) => compareText(a.commodity, b.commodity)),
+      amounts: sumAmounts(groups.flatMap((g) => g.value)).sort((a, b) =>
+        compareText(a.commodity, b.commodity),
+      ),
     });
   }
   return totals;

@@ -32,7 +32,7 @@ export interface ReportDefinition {
   readonly display: Display;
 }
 
-export interface ReportRow {
+interface ReportRow {
   readonly key: readonly (string | null)[]; // one per group key; null is the "none" group
   readonly amounts: readonly Amount[]; // with "sum"
   readonly count: number; // with "count"

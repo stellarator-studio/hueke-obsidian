@@ -83,3 +83,320 @@ tr.hueke-error td:nth-child(2) {
     padding-right: var(--size-2-3);
   }
 }
+
+/* A group ledger's table, the same at every width: the first column, what was spent with the
+   description under it, stays on the left while the members scroll, with a line at its edge. */
+.hueke-group-rows tbody tr:not(.hueke-figure, .hueke-group-day) {
+  cursor: pointer;
+}
+
+.hueke-group-rows .hueke-group-what {
+  position: sticky;
+  left: 0;
+  background: var(--background-primary);
+  box-shadow: inset -1px 0 0 var(--background-modifier-border);
+  z-index: 1;
+}
+
+/* The first column is as wide as its contents, between bounds that grow with the view. */
+.hueke-group-box {
+  min-width: 5em;
+  max-width: clamp(7em, 30cqi, 16em);
+  overflow-wrap: anywhere;
+}
+
+/* The header row is a copy over the table, pinned under the view's pinned header while the table
+   passes under it, above the rows and below the pinned header; a script keeps its columns and
+   sideways scroll in step with the table's. On a phone it starts below the fade under the pinned
+   header, so no row shows through the fade. The table's own header row only sizes its columns. */
+.hueke-group-pin {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  overflow: hidden;
+  background: var(--background-primary);
+}
+
+.is-mobile .hueke-group-pin {
+  padding-top: var(--size-4-6);
+}
+
+.hueke-group-pin .hueke-group-rows {
+  table-layout: fixed;
+}
+
+.hueke-group-table .hueke-table-wrap {
+  position: relative;
+  z-index: 0;
+}
+
+.hueke-group-body thead th {
+  visibility: hidden;
+  height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 0;
+  border: 0;
+}
+
+.hueke-group-rows {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.hueke-group-rows tbody tr + tr td {
+  border-top: none;
+  box-shadow: inset 0 1px 0 var(--background-modifier-border-hover);
+}
+
+.hueke-group-rows tbody tr + tr td.hueke-group-what {
+  box-shadow:
+    inset 0 1px 0 var(--background-modifier-border-hover),
+    inset -1px 0 0 var(--background-modifier-border);
+}
+
+.hueke-group-pin th {
+  box-sizing: border-box;
+  overflow: hidden;
+  padding-top: var(--size-4-2);
+  padding-bottom: var(--size-4-2);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+/* The header's first cell, the column's name or the day of the rows under it, stays on the left. */
+.hueke-group-pin th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  color: var(--text-muted);
+  font-weight: var(--font-medium);
+  white-space: normal;
+  box-shadow: inset -1px 0 0 var(--background-modifier-border);
+}
+
+.hueke-group-pin th:first-child .hueke-group-date {
+  color: var(--text-normal);
+}
+
+/* On hover, the hover color over the opaque background, so scrolled columns never show through. */
+.hueke-group-rows tbody tr:not(.hueke-figure, .hueke-group-day):hover td {
+  background:
+    linear-gradient(var(--background-modifier-hover), var(--background-modifier-hover)),
+    var(--background-primary);
+}
+
+/* A day's row: a band across the table, the date and its weekday in the first cell, with an
+   accent at its start. */
+.hueke-group-rows tr.hueke-group-day td {
+  padding-top: var(--size-2-3);
+  padding-bottom: var(--size-2-3);
+  background: var(--background-secondary);
+}
+
+.hueke-group-rows tr.hueke-group-day td.hueke-group-what {
+  box-shadow:
+    inset 3px 0 0 var(--interactive-accent),
+    inset -1px 0 0 var(--background-modifier-border);
+}
+
+.hueke-group-date {
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.hueke-group-weekday {
+  margin-left: var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* A figure's code, small and muted after the value. */
+.hueke-group-unit {
+  margin-left: 0.3em;
+}
+
+/* Under what was spent, the time of day and the description, small and muted. */
+.hueke-group-sub {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.hueke-group-clock {
+  margin-right: var(--size-2-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Why a row has no figures: every member comes to zero. */
+.hueke-group-note {
+  margin-top: var(--size-2-1);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  font-style: italic;
+}
+
+.hueke-group-what .hueke-warning {
+  color: var(--hueke-warning);
+}
+
+.hueke-group-what .hueke-error {
+  color: var(--hueke-error);
+}
+
+/* A billing cycle's statement over its reconciliation: the statement between ‹ ›, its days and
+   due date small and faint, its status as chips, and once closed, three figures side by side. */
+.hueke-statement-head {
+  margin-bottom: var(--size-4-3);
+}
+
+.hueke-statement-steps {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  font-weight: var(--font-semibold);
+}
+
+.hueke-statement-days {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
+.hueke-statement-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2) var(--size-4-6);
+  margin-top: var(--size-4-2);
+}
+
+.hueke-statement-figure-label {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.hueke-statement-figure .hueke-amount {
+  font-size: 1.2em;
+  font-weight: var(--font-semibold);
+}
+
+/* A statement's status: settled in the cleared color, overdue in the error color; two classes,
+   so a hovered link keeps the color. */
+.hueke-chip.hueke-statement-state.is-settled {
+  color: var(--hueke-cleared);
+}
+
+.hueke-chip.hueke-statement-state.is-overdue {
+  color: var(--hueke-error);
+  border-color: var(--hueke-error);
+}
+
+.hueke-statement-table td:last-child {
+  text-align: end;
+}
+
+/* Reconciling: the fields over the postings, laid out as the transaction form's. They are part of
+   the view, which has its own room for a calendar or a keyboard over them. */
+.hueke-view .hueke-form.hueke-reconcile-fields {
+  padding-bottom: 0;
+  margin-bottom: var(--size-4-2);
+}
+
+/* A figure beside the fields, as high as their chips, in the cards' type of amounts. */
+.hueke-reconcile-figure {
+  display: flex;
+  align-items: center;
+  min-height: var(--hueke-form-line);
+  font-size: var(--font-ui-small);
+}
+
+.hueke-reconcile-figure .hueke-amount {
+  font-weight: var(--font-semibold);
+}
+
+.hueke-reconcile-figure.is-zero {
+  color: var(--hueke-cleared);
+}
+
+.hueke-reconcile-figure.is-off {
+  color: var(--hueke-error);
+}
+
+.hueke-reconcile-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-4);
+}
+
+/* The bank's own text under what a posting is, small and muted, on two lines at most. */
+.hueke-reconcile-meta {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* What a posting is takes the room the figures leave; the day and the figures stay whole. */
+.hueke-reconcile-table tr > :nth-child(3) {
+  width: 100%;
+}
+
+.hueke-reconcile-table tr > :first-child {
+  white-space: nowrap;
+}
+
+.hueke-reconcile-table td.hueke-amount {
+  white-space: nowrap;
+}
+
+.hueke-reconcile-time {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* An account to reconcile: its name over what is left to do, its balance at the end. */
+.hueke-reconcile-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-4);
+  padding: var(--size-4-2);
+  border-radius: var(--radius-s);
+}
+
+.hueke-reconcile-account:hover {
+  background: var(--background-modifier-hover);
+}
+
+.hueke-reconcile-what {
+  min-width: 0;
+}
+
+.hueke-reconcile-name {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  overflow-wrap: anywhere;
+}
+
+.hueke-reconcile-note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.hueke-reconcile-group {
+  margin-top: var(--size-4-4);
+}
+
+.hueke-reconcile-group > summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-weight: var(--font-semibold);
+}
+
+.hueke-left-to-reconcile {
+  width: fit-content;
+}

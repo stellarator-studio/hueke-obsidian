@@ -1,3 +1,4 @@
+import { Hueke, parse } from "@hueke/hueke";
 import { describe, expect, it } from "vitest";
 import {
   postingNotes,
@@ -23,19 +24,62 @@ const [tx] = hueke.transactions;
 
 describe("notes", () => {
   it("collects the comments of a transaction and of each posting, without metadata", () => {
-    expect(tx && transactionNotes(tx)).toEqual(["birthday", "booked a week ahead"]);
-    expect(tx?.postings.map(postingNotes)).toEqual([["set menu", "two people"], []]);
+    expect(tx && transactionNotes(hueke, tx)).toEqual(["birthday", "booked a week ahead"]);
+    expect(tx?.postings.map((p) => postingNotes(hueke, p))).toEqual([
+      ["set menu", "two people"],
+      [],
+    ]);
   });
 
   it("puts a posting's own comments before its transaction's on a posting card", () => {
     const [food, cash] = tx?.postings ?? [];
-    expect(tx && food && postingCardNotes(tx, food)).toEqual([
+    expect(tx && food && postingCardNotes(hueke, tx, food)).toEqual([
       "set menu",
       "two people",
       "birthday",
       "booked a week ahead",
     ]);
-    expect(tx && cash && postingCardNotes(tx, cash)).toEqual(["birthday", "booked a week ahead"]);
+    expect(tx && cash && postingCardNotes(hueke, tx, cash)).toEqual([
+      "birthday",
+      "booked a week ahead",
+    ]);
+  });
+
+  it("reads the comments of a transaction converted from a group ledger from what is written there", () => {
+    const group = new Hueke();
+    const files = {
+      "main.hueke": `option timezone Asia/Taipei
+account-root Shared shared
+account Shared:trip
+    source trip.hueke as tokyo
+    self @ME
+    map Expenses -> Expenses:Travel
+    map Pay -> Assets:Cash
+`,
+      "trip.hueke": `module shared "Tokyo"
+    share @ME 1
+    share @AMY 1
+account-root Pay asset
+
+2026-10-20 * %dinner "Dinner" ; ramen
+    ; near the station
+    Expenses:Food   1000 NTD  ; two bowls
+    Pay:Card       -1000 NTD @ME
+        ; on the trip card
+`,
+    };
+    for (const [path, text] of Object.entries(files)) group.load(path, parse(path, text));
+    group.init("main.hueke");
+    const [dinner] = group.transactions;
+    expect(dinner?.origin).toBeUndefined();
+    expect(dinner && transactionNotes(group, dinner)).toEqual(["ramen", "near the station"]);
+    // Each converted posting by the span of the group posting it comes from; the shared
+    // account's, which conversion adds, has none.
+    expect(dinner?.postings.map((p) => [p.account, postingNotes(group, p)])).toEqual([
+      ["Expenses:Travel:Food", ["two bowls"]],
+      ["Assets:Cash:Card", ["on the trip card"]],
+      ["Shared:trip", []],
+    ]);
   });
 
   it("names the entities of a posting, falling back to its transaction's", () => {

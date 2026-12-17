@@ -1,7 +1,7 @@
 // Building elements without a platform's DOM extensions, so the views run in Obsidian and in a
 // plain browser page alike.
 
-export interface ElementInfo {
+interface ElementInfo {
   readonly cls?: string;
   readonly text?: string;
   readonly attr?: Readonly<Record<string, string>>;

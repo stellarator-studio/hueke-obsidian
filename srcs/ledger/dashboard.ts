@@ -5,7 +5,10 @@
 // axis.
 
 import {
+  compareText,
   balance,
+  obligations,
+  sumValues,
   compareValues,
   periodLabel,
   query,
@@ -17,14 +20,16 @@ import {
   type Id,
   type Query,
 } from "@hueke/hueke";
-import { sumByCommodity } from "./amounts";
+import { sumAmounts } from "./amounts";
+import { asList, asWritten, measured, measureKey, measureOf, type Measure } from "./convert";
 import { addDays, monthKey, monthOf, shiftMonth } from "./calendar";
-import { perLedger, perLedgerKey } from "./memo";
-import { isBelow, obligationAccounts } from "./navigation";
+import { perLedger, perLedgerKey, transactionIndex } from "./memo";
+import { isBelow, obligationAccounts, shownAccount } from "./navigation";
 import { filtered, type Filters } from "./filters";
-import { byFrequency, compareText, mostFrequent } from "./order";
-import { tagTarget } from "./tags";
-import { accountType, buildTree, firstRows, withoutObligations } from "./tree";
+import { byFrequency, mostFrequent } from "./order";
+import { keyOfPrimary, tagTarget } from "./tags";
+import { sheetBalances, type AccountAmounts } from "./trend";
+import { accountType, buildTree, firstRows, withoutObligations, type TreeNode } from "./tree";
 
 /**
  * The accounts of the given types whose whole subtree holds no obligation. A query on accounts
@@ -48,18 +53,14 @@ export const BALANCE_SHEET: readonly AccountType[] = ["asset", "liability", "equ
 
 /**
  * Every account's balance under a tab's conditions (`filtered`), as the account tab shows them
- * with no account chosen. With a period, each account's change in it; else the balances up to the
- * date as of which, `today` when none, of the asset, liability and equity accounts only, whose
- * balances mean something. An obligation account is one row, its subtotal, which counts its
- * obligations, settled ones too; they are not listed (`withoutObligations`). Throws on time text
- * Core cannot read.
+ * with no account chosen: the balances up to the date as of which, `today` when none, of the asset,
+ * liability and equity accounts only, whose balances mean something. An obligation account is one
+ * row, its subtotal, which counts its obligations, settled ones too; they are not listed
+ * (`withoutObligations`). Throws on time text Core cannot read.
  */
 export function accountBalances(ledger: Hueke, f: Filters, today: string): AccountTreeRow[] {
-  const ranged = f.period.trim() !== "";
-  const asOf = ranged || f.at.trim() !== "" ? f : { ...f, at: today };
-  const rows = withoutObligations(ledger, balance(ledger, filtered(ledger, asOf)));
-  if (ranged) return [...rows];
-  return rows.filter((r) => {
+  const asOf = f.at.trim() !== "" ? f : { ...f, at: today };
+  return withoutObligations(ledger, balance(ledger, filtered(ledger, asOf))).filter((r) => {
     const type = accountType(ledger, r.account);
     return type !== undefined && BALANCE_SHEET.includes(type);
   });
@@ -128,12 +129,14 @@ export function periodTime(bucket: Bucket, label: string): string {
 
 export type { Bucket };
 
-/** The period lengths the charts offer; a day is too short to compare by. */
-export const PERIOD_LENGTHS: readonly Bucket[] = ["week", "month", "quarter", "year"];
+/** The period lengths the overview offers; a day is too short to compare by. */
+export type PeriodLength = Exclude<Bucket, "day">;
+
+export const PERIOD_LENGTHS: readonly PeriodLength[] = ["week", "month", "quarter", "year"];
 
 /** A local date moved by `n` periods; months, quarters and years move from the 1st. */
-export function shiftDate(date: string, bucket: Bucket, n: number): string {
-  if (bucket === "day" || bucket === "week") return addDays(date, bucket === "week" ? 7 * n : n);
+export function shiftDate(date: string, bucket: PeriodLength, n: number): string {
+  if (bucket === "week") return addDays(date, 7 * n);
   const months = bucket === "year" ? 12 : bucket === "quarter" ? 3 : 1;
   return `${shiftMonth(monthOf(date), months * n)}-01`;
 }
@@ -144,10 +147,9 @@ export function shiftDate(date: string, bucket: Bucket, n: number): string {
  */
 export function periodDays(
   ledger: Hueke,
-  bucket: Bucket,
+  bucket: PeriodLength,
   date: string,
 ): { readonly first: string; readonly last: string } {
-  if (bucket === "day") return { first: date, last: date };
   if (bucket === "week") {
     const label = periodLabel(ledger, date, bucket);
     const edge = (step: number): string => {
@@ -174,13 +176,13 @@ export function periodOf(ledger: Hueke, bucket: Bucket, date: string): Period {
   return { label: periodLabel(ledger, date, bucket), date };
 }
 
-/** The most periods a range gives, so a day chart over many years stays drawable. */
+/** The most periods a range gives, so a mistyped date far away cannot make the chart endless. */
 const MAX_PERIODS = 5000;
 
 /** Every period from the one `first` falls in to the one `last` falls in, oldest first. */
 export function periodsBetween(
   ledger: Hueke,
-  bucket: Bucket,
+  bucket: PeriodLength,
   first: string,
   last: string,
 ): Period[] {
@@ -261,6 +263,7 @@ export function incomeExpense(
   bucket: Bucket,
   periods: readonly Period[],
   commodities: readonly string[] = [],
+  measure?: Measure,
 ): PeriodTotals[] {
   const { income, expense } = flowGroups(ledger, bucket);
   const only = (amounts: readonly Amount[]): Amount[] =>
@@ -268,10 +271,19 @@ export function incomeExpense(
       ? [...amounts]
       : amounts.filter((a) => commodities.includes(a.commodity));
   return periods.map((period) => {
-    const earned = only(income.get(period.label) ?? []);
-    const spent = only(expense.get(period.label) ?? []);
+    // Converted, each side is one amount, at the prices of the period's last day.
+    const end = periodEnd(ledger, bucket, period.date);
+    const convert = (amounts: Amount[]): Amount[] =>
+      measure ? asList(ledger, measure, amounts, end) : amounts;
+    const earned = convert(only(income.get(period.label) ?? []));
+    const spent = convert(only(expense.get(period.label) ?? []));
     return { period, income: earned, expense: spent, total: sum([...earned, ...spent]) };
   });
+}
+
+/** The last day of the period a date falls in. */
+export function periodEnd(ledger: Hueke, bucket: Bucket, date: string): string {
+  return bucket === "day" ? date : periodDays(ledger, bucket, date).last;
 }
 
 /** A root of each type, to show income, expense and their total with an account's signs. */
@@ -306,24 +318,433 @@ function sideQuery(
     .within(periodTime(bucket, period));
 }
 
+/** A share before it is measured: what it adds up to in every commodity. */
+interface RawShare {
+  readonly account: Id;
+  readonly name: string;
+  readonly amounts: readonly Amount[];
+  readonly primaryTag?: string;
+}
+
 /**
- * The categories of what `q` matches, in one commodity: each top-level account under a root, and
+ * The categories of what `q` matches, in every commodity: each top-level account under a root, and
  * the root itself where it has postings of its own, from Core's `balance`.
  */
-function categoriesOf(ledger: Hueke, q: Query, commodity: string): Share[] {
-  const tree = buildTree(balance(ledger, q));
-  const of = (amounts: readonly Amount[]): Amount | undefined =>
-    amounts.find((a) => a.commodity === commodity);
+function categoriesOf(ledger: Hueke, q: Query): RawShare[] {
+  const out: RawShare[] = [];
+  for (const root of buildTree(balance(ledger, q))) {
+    out.push({ account: root.account, name: root.name, amounts: root.own });
+    for (const child of root.children)
+      out.push({ account: child.account, name: child.name, amounts: child.total });
+  }
+  return out;
+}
+
+/**
+ * The shares in a measure at the end of `date`. One without the commodity is left out; converted,
+ * so is one with nothing that converts.
+ */
+function measuredShares(
+  ledger: Hueke,
+  raw: readonly RawShare[],
+  m: Measure,
+  date: string,
+): Share[] {
   const out: Share[] = [];
-  for (const root of tree) {
-    const own = of(root.own);
-    if (own) out.push({ account: root.account, name: root.name, amount: own });
-    for (const child of root.children) {
-      const amount = of(child.total);
-      if (amount) out.push({ account: child.account, name: child.name, amount });
+  for (const r of raw) {
+    let amount: Amount | undefined;
+    if (!m.converted) amount = r.amounts.find((a) => a.commodity === m.commodity);
+    else {
+      const a = measured(ledger, m, r.amounts, date);
+      if (compareValues(a.value, "0") !== 0) amount = a;
+    }
+    if (amount)
+      out.push({
+        account: r.account,
+        name: r.name,
+        amount,
+        ...(r.primaryTag !== undefined && { primaryTag: r.primaryTag }),
+      });
+  }
+  return out;
+}
+
+/**
+ * The shares of one side in one period before they are measured, by categories alone or with the
+ * primary tags first, kept per ledger for a key of the period length, the period, the side and
+ * whether the primary tags come first: a redraw, or a period chosen again, does not query again.
+ */
+const rawShares = perLedgerKey((ledger: Hueke, key: string): RawShare[] => {
+  const [bucket, period, type, byPrimary] = JSON.parse(key) as [
+    Bucket,
+    string,
+    "income" | "expense",
+    boolean,
+  ];
+  const q = sideQuery(ledger, bucket, period, type);
+  if (!q) return [];
+  if (!byPrimary) return categoriesOf(ledger, q);
+  const tagged: RawShare[] = [];
+  for (const g of q.groupBy("primaryTag").sum()) {
+    const tag = g.key.primaryTag;
+    if (typeof tag === "string")
+      tagged.push({
+        account: "",
+        name: tagName(ledger).get(tag) ?? `^${tag}`,
+        amounts: g.value,
+        primaryTag: tag,
+      });
+  }
+  const rest = untagged(q);
+  return [...tagged, ...(rest ? categoriesOf(ledger, rest) : [])];
+});
+
+/** One part of an account: its own postings, or a sub-account with what it is made of. */
+export interface BalancePart {
+  readonly name: string;
+  readonly amount: Amount; // as in the ledger
+  readonly change: Amount; // in the period, as in the ledger
+  readonly parts?: readonly BalancePart[];
+}
+
+/**
+ * An account of the balance sheet at the end of a period on the accounting axis, receivables and
+ * payables included: its balance then, how much it changed in the period, and, when it has
+ * sub-accounts, what its balance is made of all the way down.
+ */
+export interface SheetShare {
+  readonly account: Id;
+  readonly name: string;
+  readonly balance: Amount; // as in the ledger: negative for a liability
+  readonly change: Amount; // in the period, as in the ledger
+  /** The postings of the account itself, apart from its sub-accounts'. */
+  readonly own?: true;
+  /** What its balance is made of, when it has sub-accounts, or obligations, to look into. */
+  readonly parts?: readonly BalancePart[];
+  /**
+   * The entities of a share of an obligation account's obligations, grouped by their entities;
+   * `account` is then the obligation account. Empty for the obligations without one.
+   */
+  readonly entities?: readonly Id[];
+}
+
+/** What the shares of the balance sheet at a period's end are worked out from. */
+interface SheetContext {
+  /** The balance at the period's end, an obligation account as one account. */
+  readonly end: readonly TreeNode[];
+  /** Each account's change in the period, by account. */
+  readonly changes: ReadonlyMap<Id, TreeNode>;
+  /** The balance at the period's end and the change in it of every account, obligations too. */
+  readonly endOf: ReadonlyMap<Id, Amount>;
+  readonly changeOf: ReadonlyMap<Id, Amount>;
+  readonly obligations: ReadonlySet<Id>;
+  /** The entities of each obligation, sorted by ID. */
+  readonly entitiesOf: ReadonlyMap<Id, readonly Id[]>;
+  readonly commodity: string;
+}
+
+/**
+ * The balance sheet's context for one period and commodity, kept per ledger so the two sides, and
+ * a redraw in the same period, do not work it out again.
+ */
+function sheetContext(
+  ledger: Hueke,
+  bucket: PeriodLength,
+  date: string,
+  measure: Measure,
+): SheetContext {
+  const label = periodOf(ledger, bucket, date).label;
+  const end = periodDays(ledger, bucket, date).last;
+  return keptSheet(ledger, JSON.stringify([bucket, label, end, measureKey(measure)]));
+}
+
+/** The sheet's context kept per ledger and key; the key holds everything its measure counts. */
+const keptSheet = perLedgerKey((ledger: Hueke, key: string): SheetContext => {
+  const [bucket, label, end, measure] = JSON.parse(key) as [PeriodLength, string, string, string];
+  return workSheet(ledger, bucket, label, end, measureOf(measure));
+});
+
+/**
+ * The balances at the end of the period `label` and the changes in it, Core's (`sheetBalances`),
+ * each account's in the measure at the prices of the period's last day. In the trees an
+ * obligation account is one account; the maps keep every account, each with what is under it.
+ */
+function workSheet(
+  ledger: Hueke,
+  bucket: PeriodLength,
+  label: string,
+  last: string,
+  measure: Measure,
+): SheetContext {
+  const commodity = measure.commodity;
+  const balances = sheetBalances(ledger, JSON.stringify(["accounting", bucket, label]));
+  // Converted, every commodity's amounts in it, at the prices of the period's end; else only it.
+  const inMeasure = (amounts: AccountAmounts): Map<Id, string> => {
+    const out = new Map<Id, string>();
+    for (const [account, list] of amounts) {
+      const counted = measure.converted ? list : list.filter((a) => a.commodity === commodity);
+      if (counted.length > 0) out.set(account, measured(ledger, measure, counted, last).value);
+    }
+    return out;
+  };
+  const end = inMeasure(balances.end);
+  const change = inMeasure(balances.change);
+  const accounts = obligationAccounts(ledger);
+  const changes = new Map<Id, TreeNode>();
+  const index = (nodes: readonly TreeNode[]): void => {
+    for (const n of nodes) {
+      changes.set(n.account, n);
+      index(n.children);
+    }
+  };
+  index(amountTree(ledger, change, commodity));
+  return {
+    end: amountTree(ledger, end, commodity),
+    changes,
+    endOf: subtotals(end, commodity),
+    changeOf: subtotals(change, commodity),
+    obligations: new Set(accounts),
+    entitiesOf: obligationEntities(ledger),
+    commodity,
+  };
+}
+
+/**
+ * Each account's amount with what is under it, every account above the ones with an amount
+ * included.
+ */
+function subtotals(amounts: ReadonlyMap<Id, string>, commodity: string): Map<Id, Amount> {
+  const lists = new Map<Id, string[]>();
+  for (const [account, value] of amounts)
+    for (let a = account; ; a = a.slice(0, a.lastIndexOf(":"))) {
+      const list = lists.get(a) ?? [];
+      list.push(value);
+      lists.set(a, list);
+      if (!a.includes(":")) break;
+    }
+  return new Map([...lists].map(([a, v]) => [a, { value: sumValues(v), commodity }] as const));
+}
+
+/**
+ * Accounts' amounts in one commodity as a tree, as Core's `balance` has it: each account with its
+ * own amount and its total, the accounts above them included, children in the order of their
+ * IDs. An account under an obligation account counts in the obligation account, which has no
+ * children.
+ */
+function amountTree(
+  ledger: Hueke,
+  amounts: ReadonlyMap<Id, string>,
+  commodity: string,
+): TreeNode[] {
+  const own = new Map<Id, string[]>();
+  for (const [account, value] of amounts) {
+    const shown = shownAccount(ledger, account);
+    const list = own.get(shown) ?? [];
+    list.push(value);
+    own.set(shown, list);
+  }
+  const totals = subtotals(
+    new Map([...own].map(([a, v]) => [a, sumValues(v)] as const)),
+    commodity,
+  );
+  type Building = {
+    -readonly [K in keyof TreeNode]: K extends "children" ? Building[] : TreeNode[K];
+  };
+  const nodes = new Map<Id, Building>();
+  const roots: Building[] = [];
+  for (const account of [...totals.keys()].sort(compareText)) {
+    const values = own.get(account);
+    const node: Building = {
+      account,
+      name: account.split(":").pop() ?? account,
+      depth: account.split(":").length - 1,
+      total: [totals.get(account) ?? { value: "0", commodity }],
+      own: values === undefined ? [] : [{ value: sumValues(values), commodity }],
+      children: [],
+    };
+    nodes.set(account, node);
+    const parent = account.includes(":")
+      ? nodes.get(account.slice(0, account.lastIndexOf(":")))
+      : undefined;
+    if (parent) parent.children.push(node);
+    else roots.push(node);
+  }
+  return roots;
+}
+
+/** The entities of each obligation, sorted by ID, kept per ledger: they do not change by period. */
+const obligationEntities = perLedger((ledger: Hueke): ReadonlyMap<Id, readonly Id[]> => {
+  const accounts = obligationAccounts(ledger);
+  const entitiesOf = new Map<Id, Id[]>();
+  if (accounts.length > 0)
+    for (const row of obligations(ledger, { accounts, all: true })) {
+      const known = entitiesOf.get(row.account) ?? [];
+      entitiesOf.set(row.account, [...new Set([...known, ...row.entities])].sort(compareText));
+    }
+  return entitiesOf;
+});
+
+/** One entity's or set of entities' obligations under an obligation account, added up. */
+interface EntityGroup {
+  readonly entities: readonly Id[];
+  readonly balance: Amount;
+  readonly change: Amount;
+}
+
+/**
+ * The obligations directly under an obligation account, grouped by their entities: those with
+ * the same entities add up, an obligation with two entities is a group of both, and one without
+ * any is a group with none. Groups with neither a balance nor a change are left out.
+ */
+function entityGroups(x: SheetContext, account: Id): EntityGroup[] {
+  const groups = new Map<
+    string,
+    { entities: readonly Id[]; balance: string[]; change: string[] }
+  >();
+  const add = (map: ReadonlyMap<Id, Amount>, kind: "balance" | "change"): void => {
+    for (const [id, a] of map) {
+      if (!isBelow(id, account) || id.slice(account.length + 1).includes(":")) continue;
+      const entities = x.entitiesOf.get(id) ?? [];
+      const key = entities.join(",");
+      const g = groups.get(key) ?? { entities, balance: [], change: [] };
+      g[kind].push(a.value);
+      groups.set(key, g);
+    }
+  };
+  add(x.endOf, "balance");
+  add(x.changeOf, "change");
+  const out: EntityGroup[] = [];
+  for (const g of groups.values()) {
+    const balanceThen = { value: sumValues(g.balance), commodity: x.commodity };
+    const change = { value: sumValues(g.change), commodity: x.commodity };
+    if (compareValues(balanceThen.value, "0") === 0 && compareValues(change.value, "0") === 0)
+      continue;
+    out.push({ entities: g.entities, balance: balanceThen, change });
+  }
+  return out;
+}
+
+/**
+ * The asset or liability accounts one level down, in one commodity, at the end of the period
+ * that `date` is in on the accounting axis: under the roots of the type, or under `account`. Each
+ * is its balance at the period's end (Core's `balance` until its last day) and its change in the
+ * period; an account with postings of its own and sub-accounts has its own postings apart, as a
+ * share of their own. An obligation account is one account, made of its obligations grouped by
+ * their entities (`entityGroups`); under it, those groups are the shares, each with its entities.
+ * Accounts with neither a balance nor a change are left out.
+ */
+export function sheetShares(
+  ledger: Hueke,
+  bucket: PeriodLength,
+  date: string,
+  type: "asset" | "liability",
+  measure: Measure,
+  account?: Id,
+): SheetShare[] {
+  const x = sheetContext(ledger, bucket, date, measure);
+  const commodity = measure.commodity;
+  if (account !== undefined && x.obligations.has(account))
+    return entityGroups(x, account).map((g) => ({
+      account,
+      name: g.entities.join(", "),
+      balance: g.balance,
+      change: g.change,
+      entities: g.entities,
+    }));
+  const of = (amounts: readonly Amount[] | undefined): Amount => ({
+    value: amounts?.find((a) => a.commodity === commodity)?.value ?? "0",
+    commodity,
+  });
+  const parents =
+    account === undefined
+      ? x.end.filter((r) => accountType(ledger, r.account) === type)
+      : [nodeOf(x.end, account)].filter((n) => n !== undefined);
+  const out: SheetShare[] = [];
+  for (const parent of parents) {
+    const own = of(parent.own);
+    if (compareValues(own.value, "0") !== 0)
+      out.push({
+        account: parent.account,
+        name: parent.name,
+        balance: own,
+        change: of(x.changes.get(parent.account)?.own),
+        ...(parent.children.length > 0 && { own: true }),
+      });
+    for (const child of parent.children) {
+      const balanceThen = of(child.total);
+      const change = of(x.changes.get(child.account)?.total);
+      if (compareValues(balanceThen.value, "0") === 0 && compareValues(change.value, "0") === 0)
+        continue;
+      const parts = partsOf(x, child);
+      out.push({
+        account: child.account,
+        name: child.name,
+        balance: balanceThen,
+        change,
+        ...(parts !== undefined && { parts }),
+      });
     }
   }
   return out;
+}
+
+/** What a share is made of: an obligation account's entity groups, else its sub-accounts. */
+function partsOf(x: SheetContext, node: TreeNode): BalancePart[] | undefined {
+  if (!x.obligations.has(node.account)) return balanceParts(node, x.commodity, x.changes);
+  const groups = entityGroups(x, node.account);
+  if (groups.length === 0) return undefined;
+  return groups.map((g) => ({ name: g.entities.join(", "), amount: g.balance, change: g.change }));
+}
+
+/** The node of `account` in a tree, if any. */
+function nodeOf(tree: readonly TreeNode[], account: Id): TreeNode | undefined {
+  for (const node of tree) {
+    if (node.account === account) return node;
+    if (isBelow(account, node.account)) return nodeOf(node.children, account);
+  }
+  return undefined;
+}
+
+/**
+ * What a node with children is made of in one commodity, all the way down, each part with its
+ * change in the period from `changes`; else undefined.
+ */
+function balanceParts(
+  node: TreeNode,
+  commodity: string,
+  changes: ReadonlyMap<Id, TreeNode>,
+): BalancePart[] | undefined {
+  if (node.children.length === 0) return undefined;
+  const of = (amounts: readonly Amount[]): Amount | undefined =>
+    amounts.find((a) => a.commodity === commodity && compareValues(a.value, "0") !== 0);
+  const changeOf = (amounts: readonly Amount[] | undefined): Amount => ({
+    value: amounts?.find((a) => a.commodity === commodity)?.value ?? "0",
+    commodity,
+  });
+  const out: BalancePart[] = [];
+  const own = of(node.own);
+  if (own)
+    out.push({ name: node.name, amount: own, change: changeOf(changes.get(node.account)?.own) });
+  for (const child of node.children) {
+    const amount = of(child.total);
+    if (!amount) continue;
+    const parts = balanceParts(child, commodity, changes);
+    out.push({
+      name: child.name,
+      amount,
+      change: changeOf(changes.get(child.account)?.total),
+      ...(parts !== undefined && { parts }),
+    });
+  }
+  return out;
+}
+
+/** The postings of the transactions without a primary tag that `q` matches; none without any. */
+function untagged(q: Query): Query | undefined {
+  const ids = [...q]
+    .filter((tx) => tx.primaryTag === undefined)
+    .flatMap((tx) => tx.postings.map((p) => p.id));
+  return ids.length > 0 ? q.ids(...ids) : undefined;
 }
 
 /**
@@ -337,10 +758,11 @@ export function categoryShares(
   bucket: Bucket,
   period: string,
   type: "income" | "expense",
-  commodity: string,
+  measure: Measure,
+  end: string,
 ): Share[] {
-  const q = sideQuery(ledger, bucket, period, type);
-  return q ? categoriesOf(ledger, q, commodity) : [];
+  const raw = rawShares(ledger, JSON.stringify([bucket, period, type, false]));
+  return measuredShares(ledger, raw, measure, end);
 }
 
 /**
@@ -356,27 +778,13 @@ export function primaryShares(
   bucket: Bucket,
   period: string,
   type: "income" | "expense",
-  commodity: string,
+  measure: Measure,
+  end: string,
 ): Share[] {
-  const q = sideQuery(ledger, bucket, period, type);
-  if (!q) return [];
-  const tagged: Share[] = [];
-  for (const g of q.groupBy("primaryTag").sum()) {
-    const tag = g.key.primaryTag;
-    const amount = g.value.find((a) => a.commodity === commodity);
-    if (typeof tag === "string" && amount)
-      tagged.push({
-        account: "",
-        name: tagName(ledger).get(tag) ?? `^${tag}`,
-        amount,
-        primaryTag: tag,
-      });
-  }
-  const untagged = [...q]
-    .filter((tx) => tx.primaryTag === undefined)
-    .flatMap((tx) => tx.postings.map((p) => p.id));
-  const rest = untagged.length > 0 ? categoriesOf(ledger, q.ids(...untagged), commodity) : [];
-  return [...tagged, ...rest].filter((x) => compareValues(x.amount.value, "0") !== 0);
+  const raw = rawShares(ledger, JSON.stringify([bucket, period, type, true]));
+  return measuredShares(ledger, raw, measure, end).filter(
+    (x) => compareValues(x.amount.value, "0") !== 0,
+  );
 }
 
 /**
@@ -412,37 +820,38 @@ export function primaryTagShares(
   commodity: string,
 ): Share[] {
   const q = primarySideQueries(ledger, anchor)[type];
-  return q ? categoriesOf(ledger, q, commodity) : [];
+  // Whenever they happened, so in the commodities as written.
+  return q ? measuredShares(ledger, categoriesOf(ledger, q), asWritten(commodity), "") : [];
 }
 
 /**
- * The commodities of the income and expense postings in the transactions whose primary tag is
+ * The commodities of the income or expense postings in the transactions whose primary tag is
  * `anchor`, the most used first, only those in `chosen` when some are; none when they have no
  * such postings.
  */
 export function primaryTagCommodities(
   ledger: Hueke,
   anchor: string,
+  type: "income" | "expense",
   chosen: readonly string[],
 ): string[] {
-  const postings = (["income", "expense"] as const).flatMap(
-    (type) => primarySideQueries(ledger, anchor)[type]?.postings() ?? [],
-  );
   return byFrequency(
-    postings
+    (primarySideQueries(ledger, anchor)[type]?.postings() ?? [])
       .map((p) => p.amount.commodity)
       .filter((x) => chosen.length === 0 || chosen.includes(x)),
   );
 }
 
-/** Each primary tag's name: the description of the record that defines its anchor, when it has one. */
+/**
+ * Each primary tag's name: the description of the record that defines its anchor, when it has one.
+ */
 const tagName = perLedger((ledger: Hueke): ReadonlyMap<string, string> => {
-  const byId = new Map(ledger.transactions.map((tx) => [tx.id, tx]));
+  const byId = transactionIndex(ledger);
   const names = new Map<string, string>();
   for (const tx of ledger.transactions) {
     const tag = tx.primaryTag;
     if (tag === undefined || names.has(tag)) continue;
-    const target = tagTarget(ledger, `tag:${tag}`);
+    const target = tagTarget(ledger, keyOfPrimary(tag));
     const description = target === undefined ? undefined : byId.get(target)?.description;
     if (description !== undefined && description !== "") names.set(tag, description);
   }
@@ -451,9 +860,7 @@ const tagName = perLedger((ledger: Hueke): ReadonlyMap<string, string> => {
 
 /** Amounts added by commodity, in commodity order. */
 function sum(amounts: readonly Amount[]): Amount[] {
-  return [...sumByCommodity(amounts)]
-    .sort(([x], [y]) => compareText(x, y))
-    .map(([commodity, value]) => ({ value, commodity }));
+  return sumAmounts(amounts).sort((x, y) => compareText(x.commodity, y.commodity));
 }
 
 /** The commodity that appears most often in the totals, for the chart. */
@@ -461,21 +868,18 @@ export function mainCommodity(totals: readonly PeriodTotals[]): string | undefin
   return mostFrequent(totals.flatMap((t) => [...t.income, ...t.expense].map((a) => a.commodity)));
 }
 
-/** A period's place on a chart's axis: a short label, and a marker where a new year (or month) starts. */
-export interface AxisTick {
-  readonly short: string; // "11", "Q4", "W45", "3", "2026"
-  /**
-   * Set on the first period and where the year changes, naming the year; for days also where the
-   * month changes, naming the month, and the year only when it changes too.
-   */
-  readonly marker?: { readonly year?: string; readonly month?: string };
+/** A period's place on a chart's axis: a short label, and a marker where a new year starts. */
+interface AxisTick {
+  readonly short: string; // "11", "Q4", "W45", "2026"
+  /** Set on the first period and where the year changes, naming the year. */
+  readonly marker?: string;
 }
 
 /**
  * Short labels and year markers for consecutive period labels. Weeks belong to the year of their
  * label, which may differ from the calendar year of their days (2026-12-29 is in 2027-W01).
  */
-export function axisTicks(bucket: Bucket, labels: readonly string[]): AxisTick[] {
+export function axisTicks(bucket: PeriodLength, labels: readonly string[]): AxisTick[] {
   return labels.map((label, i) => {
     const year = label.slice(0, 4);
     const before = labels[i - 1];
@@ -485,17 +889,9 @@ export function axisTicks(bucket: Bucket, labels: readonly string[]): AxisTick[]
         return { short: label };
       case "quarter":
       case "week":
-        return { short: label.slice(5), ...(newYear && { marker: { year } }) };
+        return { short: label.slice(5), ...(newYear && { marker: year }) };
       case "month":
-        return { short: String(Number(label.slice(5, 7))), ...(newYear && { marker: { year } }) };
-      case "day": {
-        const month = label.slice(5, 7);
-        const newMonth = newYear || before.slice(5, 7) !== month;
-        return {
-          short: String(Number(label.slice(8, 10))),
-          ...(newMonth && { marker: { month, ...(newYear && { year }) } }),
-        };
-      }
+        return { short: String(Number(label.slice(5, 7))), ...(newYear && { marker: year }) };
     }
   });
 }

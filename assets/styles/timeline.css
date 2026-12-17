@@ -106,12 +106,12 @@
   color: var(--text-faint);
 }
 
-/* A posting's cost and price, under its amount. */
+/* A posting's cost and price, under its amount, as written in the ledger: in its font. */
 .hueke-card-price {
   text-align: end;
-  font-size: var(--font-ui-smaller);
+  font-family: var(--font-monospace);
+  font-size: var(--hueke-number-small-size);
   color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
 }
 
 .hueke-card-chips {
@@ -234,7 +234,7 @@
 }
 
 .hueke-card-time {
-  font-family: var(--font-monospace);
+  font-variant-numeric: tabular-nums;
 }
 
 .hueke-card-running {
@@ -246,6 +246,33 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: var(--size-4-2);
+}
+
+/* The headline amount keeps its width: amounts in several commodities one per line, right-aligned,
+   and the title takes what is left. */
+.hueke-card-head > .hueke-amount {
+  flex: 0 0 auto;
+  white-space: pre;
+  text-align: right;
+  font-weight: var(--hueke-number-lead-weight);
+}
+
+/* One commodity's line of a figure in several, in the color of its own sign. */
+.hueke-figure-part {
+  display: block;
+}
+
+/* The rule under a headline amount, as wide as the amount, setting it off from the lines' amounts. */
+.hueke-card-head > .hueke-amount.hueke-card-total {
+  padding-bottom: var(--size-2-1);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+/* What was given in an exchange, small over what was received. */
+.hueke-figure-lead {
+  display: block;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
 }
 
 /* The description, at most two lines on a card. */
@@ -333,8 +360,9 @@
   margin-inline-end: var(--size-4-1);
 }
 
-/* An exchange on one line: the amount it came in after where it came from, a step smaller. On a
-   narrow card, where it went goes on a line of its own, indented after `↓`. */
+/* An exchange on one line: each side's amount, when the headline does not show its commodity,
+   after its account, a step smaller. On a narrow card, where it went goes on a line of its own,
+   indented after `↓`. */
 .hueke-card-half {
   display: flex;
   flex: 0 1 auto;
@@ -426,6 +454,13 @@
   color: var(--hueke-event);
   border-color: color-mix(in srgb, var(--hueke-event) 50%, transparent);
   background: color-mix(in srgb, var(--hueke-event) 10%, transparent);
+}
+
+/* On the shared account of a converted transaction, as an obligation's state: its color alone. */
+.hueke-kind-group {
+  /* Words, as an obligation's state, not a keyword as `balance`. */
+  font-family: inherit;
+  color: var(--hueke-group);
 }
 
 .hueke-kind-balance.is-failed {
@@ -576,4 +611,24 @@
   margin-top: var(--size-2-1);
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
+}
+
+/* On a posting's card, the other side of its transaction: an arrow, the account, and how many
+   postings more, faint after it. */
+.hueke-card-line.is-other {
+  justify-content: flex-start;
+}
+
+.hueke-card-line.is-other .hueke-card-account {
+  flex: 0 1 auto;
+}
+
+.hueke-card-line.is-other .hueke-card-arrow {
+  margin-inline-end: var(--size-4-1);
+}
+
+.hueke-card-others {
+  flex: 0 0 auto;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
 }

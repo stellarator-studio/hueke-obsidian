@@ -3,15 +3,16 @@
 // diagnostics on its declaration. Also the metadata a posting card shows for those keys.
 
 import type { Account, Diagnostic, Hueke, Posting, Transaction } from "@hueke/hueke";
+import { accountIndex } from "./memo";
 import { accountPlace, type Place } from "./place";
 
 /**
  * The metadata key that names the keys an account's postings show, by the convention Core's CLI
  * specifies (hueke docs/cli.md, "Metadata columns").
  */
-export const VIEW_META = "view_meta";
+const VIEW_META = "view_meta";
 
-export interface AccountDetails {
+interface AccountDetails {
   readonly account: Account;
   /** Where it is declared; absent for an account used without a declaration. */
   readonly place?: Place;
@@ -27,7 +28,7 @@ export function accountDetails(
   diagnostics: readonly Diagnostic[],
   id: string,
 ): AccountDetails | undefined {
-  const account = ledger.accounts.find((a) => a.id === id);
+  const account = accountIndex(ledger).get(id);
   if (!account) return undefined;
   const place = accountPlace(ledger, account);
   return {
@@ -65,11 +66,11 @@ export function viewMetaKeys(account: Account | undefined): string[] {
 
 /** The `view_meta` keys of an account of the ledger by its ID; empty when it has none. */
 export function accountViewMeta(ledger: Hueke, id: string): string[] {
-  return viewMetaKeys(ledger.accounts.find((a) => a.id === id));
+  return viewMetaKeys(accountIndex(ledger).get(id));
 }
 
 /** One metadata value a card shows. */
-export interface MetaField {
+interface MetaField {
   readonly key: string;
   readonly value: string;
 }

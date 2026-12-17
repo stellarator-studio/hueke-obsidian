@@ -1,6 +1,8 @@
 // Which .hueke files are ledger roots. The scope is a list of vault paths, folders or files: a
 // file in it is a root; in a folder, every .hueke file that no other file there includes is a
-// root. An empty scope is the whole vault.
+// root. An empty scope is the whole vault. A group ledger that a shared account refers to with
+// `source` counts as included; one that nothing refers to is a root of its own (hueke
+// docs/core/group-ledgers.md, "A group ledger on its own").
 
 import { referencedSources, type ModuleData, type SourcePath } from "@hueke/hueke";
 
@@ -19,7 +21,7 @@ export function inScope(path: SourcePath, entries: readonly string[]): boolean {
 
 /**
  * The roots among the modules of the scope, sorted. A scope entry naming a module is a root even
- * when another module includes it.
+ * when another module includes it or refers to it.
  */
 export function findRoots(
   modules: ReadonlyMap<SourcePath, ModuleData>,

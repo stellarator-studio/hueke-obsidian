@@ -7,6 +7,7 @@
 // and most are never shown in a session.
 
 import { check, parse, type Diagnostic, type Hueke, type ModuleData } from "@hueke/hueke";
+import { countTransactions } from "./files";
 import { collect, initLedger, type Parsed } from "./load";
 import { findRoots, inScope, scopeEntries } from "./roots";
 
@@ -104,7 +105,9 @@ export class LedgerStore {
    * once it is. A root not found, or one asked for already, changes nothing.
    */
   want(root: string): void {
-    if (this.#wanted.has(root)) return;
+    // Until the first load ends, any root may yet be found.
+    if (this.#wanted.has(root) || (!this.roots.has(root) && this.problem?.kind !== "loading"))
+      return;
     this.#wanted.add(root);
     // A reload running loads it before it ends; else one starts.
     if (!this.#running && this.problem?.kind !== "loading") void this.reload();
@@ -167,8 +170,7 @@ export class LedgerStore {
         collected.set(root, files);
         reads.set(root, asked);
         let transactions = 0;
-        for (const x of files.values())
-          for (const item of x.module.items) if (item.kind === "transaction") transactions++;
+        for (const x of files.values()) transactions += countTransactions(x.module);
         roots.set(root, { root, files: new Set(files.keys()), transactions });
       }
       if (generation !== this.#generation) return; // a newer reload has started

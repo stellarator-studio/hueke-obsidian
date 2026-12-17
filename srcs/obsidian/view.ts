@@ -8,6 +8,7 @@
 import {
   ItemView,
   Menu,
+  setIcon,
   type ViewCreator,
   type ViewStateResult,
   type WorkspaceLeaf,
@@ -19,15 +20,25 @@ import type { LedgerPanel } from "../ui/panel";
 const MENU_SECTIONS = ["view", "system"] as const;
 
 /**
+ * The sections of a menu of the panel's own, such as a button's, which has no entries of
+ * Obsidian's: more groups, each set apart, in the order Obsidian sorts these sections.
+ */
+export const OWN_MENU_SECTIONS = ["open", "action", "view", "system"] as const;
+
+/**
  * Adds a panel's entries to a menu. Obsidian sorts a menu by section and draws a separator only
  * between sections; one added with `addSeparator` is dropped. So each group of entries is a
  * section of its own, in the order of the sections of a view's menu: `system` right after `view`.
  */
-export function addEntries(menu: Menu, entries: readonly MenuItem[]): void {
+export function addEntries(
+  menu: Menu,
+  entries: readonly MenuItem[],
+  sections: readonly string[] = MENU_SECTIONS,
+): void {
   const groups: (string | undefined)[] = [];
   for (const entry of entries) {
     if (!groups.includes(entry.group)) groups.push(entry.group);
-    const section = MENU_SECTIONS[Math.min(groups.indexOf(entry.group), MENU_SECTIONS.length - 1)];
+    const section = sections[Math.min(groups.indexOf(entry.group), sections.length - 1)];
     menu.addItem((item) =>
       item
         .setTitle(entryTitle(entry))
@@ -39,13 +50,16 @@ export function addEntries(menu: Menu, entries: readonly MenuItem[]): void {
   }
 }
 
-/** An entry's title, with its note in a span the styles put on a line of its own, smaller and fainter. */
+/**
+ * An entry's title, with its note in a span the styles put on a line of its own, smaller and
+ * fainter.
+ */
 function entryTitle(entry: MenuItem): string | DocumentFragment {
   if (entry.note === undefined) return entry.title;
   const title = document.createDocumentFragment();
   title.append(entry.title, " ");
   const note = document.createElement("span");
-  note.className = "hueke-menu-note";
+  note.className = entry.inline === true ? "hueke-menu-note is-inline" : "hueke-menu-note";
   note.textContent = entry.note;
   title.append(note);
   return title;
@@ -122,9 +136,21 @@ export abstract class PanelView extends ItemView {
     if (parentEl instanceof HTMLElement) {
       parentEl.empty();
       for (const part of this.panel.titlePath()) {
-        const crumb = parentEl.createSpan({ cls: "view-header-breadcrumb", text: part.text });
-        const { onClick } = part;
-        if (onClick) {
+        const crumb = parentEl.createSpan({ cls: "view-header-breadcrumb" });
+        if (part.icon !== undefined)
+          setIcon(crumb.createSpan({ cls: "hueke-crumb-icon" }), part.icon);
+        crumb.createSpan({ text: part.text });
+        const { onClick, menu: entries } = part;
+        if (entries) {
+          // A part with a menu opens it under itself.
+          crumb.addClass("hueke-title-link");
+          crumb.addEventListener("click", () => {
+            const menu = new Menu();
+            addEntries(menu, entries(), OWN_MENU_SECTIONS);
+            const rect = crumb.getBoundingClientRect();
+            menu.showAtPosition({ x: rect.left, y: rect.bottom });
+          });
+        } else if (onClick) {
           crumb.addClass("hueke-title-link");
           crumb.addEventListener("click", onClick);
         }
@@ -142,10 +168,26 @@ export abstract class PanelView extends ItemView {
     for (const e of this.#actions) e.remove();
     // Each button goes before those already there, so they are added last to first.
     this.#actions = [...this.panel.actions()].reverse().map((entry) => {
-      const button = this.addAction(entry.icon, entry.title, entry.onClick);
+      const { menu: entries } = entry;
+      const button = this.addAction(entry.icon, entry.title, () => {
+        if (entries === undefined) {
+          entry.onClick();
+          return;
+        }
+        // A button with a menu opens it under itself.
+        const menu = new Menu();
+        addEntries(menu, entries(), OWN_MENU_SECTIONS);
+        const rect = button.getBoundingClientRect();
+        menu.showAtPosition({ x: rect.left, y: rect.bottom });
+      });
       button.toggleClass("is-active", entry.checked);
       return button;
     });
+  }
+
+  /** Draws the header again, such as after a setting its buttons show changed. */
+  refreshHeader(): void {
+    this.#drawHeader();
   }
 
   /** Opens the panel's title menu under the title, if it has one. */

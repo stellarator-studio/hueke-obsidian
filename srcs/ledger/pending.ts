@@ -1,0 +1,71 @@
+// What is waiting for something to be done, for the calendar's "To do" part: the planned
+// transactions whose days have passed or come within a week, and the statements not settled whose
+// due dates have or do. Dates, progress and whether a statement is overdue are Core's.
+
+import { compareText, type Account, type Amount, type Hueke, type Transaction } from "@hueke/hueke";
+import { addDays } from "./calendar";
+import { perLedgerKey } from "./memo";
+import { billingAccounts, viewsAt } from "./statements";
+
+/** How many days ahead of today something is listed. */
+const DAYS_AHEAD = 7;
+
+interface Waiting {
+  /** A local date: the last day of a planned transaction, or a statement's due date. */
+  readonly date: string;
+  /** Whether that day has passed. */
+  readonly overdue: boolean;
+}
+
+export interface PlannedTransaction extends Waiting {
+  readonly kind: "planned";
+  readonly transaction: Transaction;
+}
+
+export interface DueStatement extends Waiting {
+  readonly kind: "statement";
+  readonly account: Account;
+  /** The period's label, which names the statement. */
+  readonly label: string;
+  /** What is left to pay, as Core gives it: positive. */
+  readonly remaining: Amount;
+}
+
+export type Pending = PlannedTransaction | DueStatement;
+
+/** What is waiting as of `today`, a local date, by date, so what is overdue comes first. */
+export const pendingAt = perLedgerKey((ledger: Hueke, today: string): readonly Pending[] => {
+  const last = addDays(today, DAYS_AHEAD);
+  const planned = ledger.transactions.flatMap((transaction): Pending[] => {
+    const { localDate, localEnd } = transaction.effective;
+    if (transaction.occurrence !== "planned" || localDate > last) return [];
+    return [{ kind: "planned", date: localEnd, overdue: localEnd < today, transaction }];
+  });
+  return [...planned, ...dueStatements(ledger, today, last)].sort((a, b) =>
+    compareText(a.date, b.date),
+  );
+});
+
+/**
+ * The closed statements not settled and due by `last`. A statement's amount takes in what the ones
+ * before it left unpaid, so only the latest of an account in a commodity is listed.
+ */
+function dueStatements(ledger: Hueke, today: string, last: string): DueStatement[] {
+  return billingAccounts(ledger).flatMap(({ account }) => {
+    const latest = new Map<string, DueStatement>();
+    for (const v of viewsAt(ledger, `${account.id}\n${today}`)) {
+      if (!v.period || !v.progress || v.due === undefined || v.due > last) continue;
+      latest.delete(v.commodity);
+      if (v.progress.settled) continue;
+      latest.set(v.commodity, {
+        kind: "statement",
+        date: v.due,
+        overdue: v.overdue === true,
+        account,
+        label: v.period.label,
+        remaining: v.progress.remaining,
+      });
+    }
+    return [...latest.values()];
+  });
+}

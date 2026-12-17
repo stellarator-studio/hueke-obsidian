@@ -14,6 +14,7 @@ import {
   timeCondition,
   withoutCondition,
   withTime,
+  type Filters,
 } from "../../srcs/ledger/filters";
 import type { FeedItem } from "../../srcs/ledger/timeline";
 import { DECLARATIONS, ledger } from "../helpers";
@@ -358,6 +359,38 @@ commodity JPY
       "Ramen",
       "Lunch",
     ]);
+  });
+});
+
+describe("queryFeed on the accounting axis", () => {
+  const hueke = ledger(`${DECLARATIONS}
+2026-10-03=2026-09 * "September rent" @landlord
+    Expenses:Rent       9000 NTD
+    Assets:Cash
+
+2026-10-05 * "Lunch" @landlord
+    Expenses:Food        120 NTD
+    Assets:Cash
+`);
+  const dated = (axis: Filters["axis"]): [string, string][] =>
+    queryFeed(hueke, { ...NO_FILTERS, who: "landlord", axis }).map((x) => [
+      x.kind === "transaction" ? (x.transaction.description ?? "") : x.row.posting.account,
+      x.date,
+    ]);
+
+  it("dates a whole transaction by its accounting time", () => {
+    expect(dated("accounting")).toEqual([
+      ["September rent", "2026-09"],
+      ["Lunch", "2026-10-05"],
+    ]);
+  });
+
+  it("dates it by its effective time on the other axes", () => {
+    expect(dated("txn-effective")).toEqual([
+      ["September rent", "2026-10-03"],
+      ["Lunch", "2026-10-05"],
+    ]);
+    expect(dated("")).toEqual(dated("txn-effective"));
   });
 });
 

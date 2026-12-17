@@ -6,13 +6,15 @@
 import { createEl } from "../dom";
 
 export interface Steps {
-  /** Items to draw at once, such as those drawn before the view was drawn again; at least a step. */
+  /**
+   * Items to draw at once, such as those drawn before the view was drawn again; at least a step.
+   */
   readonly shown: number;
   /** Told how many items are drawn after each step, to keep them in the view's state. */
   readonly onShown: (count: number) => void;
 }
 
-export interface StepOptions extends Steps {
+interface StepOptions extends Steps {
   /** How many items a step draws. */
   readonly step: number;
   /** The button's text, with how many items are left to draw. */

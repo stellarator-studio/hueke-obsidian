@@ -2,12 +2,21 @@
 // docs/core/query.md, "Common queries"), by local date, the month laid out in weeks, and how busy
 // a day is compared with the rest of the ledger. The calendar is precise to the day: a
 // transaction whose time covers several days, such as a month or an interval, and an event, a
-// transaction with no postings, are on no day's list; they are bars across their days.
+// transaction with no postings, are on no day's list; they are bars across their days. Planned
+// transactions are there with those that occurred; cancelled ones are not.
 
-import { periodLabel, query, type Hueke, type Transaction, type Weekday } from "@hueke/hueke";
+import {
+  compareText,
+  periodLabel,
+  query,
+  type Hueke,
+  type Transaction,
+  type Weekday,
+} from "@hueke/hueke";
 import { isEvent } from "./events";
+import { pairedConverted, withPayment } from "./groups";
 import { perLedger } from "./memo";
-import { compareText } from "./order";
+import { compareTimes } from "./rows";
 
 export const WEEKDAYS: readonly Weekday[] = [
   "monday",
@@ -89,11 +98,33 @@ export function spansDays(t: Transaction): boolean {
 }
 
 /** Whether the calendar draws a transaction as a bar: it covers several days, or is an event. */
-export const onBar = (t: Transaction): boolean => spansDays(t) || isEvent(t);
+const onBar = (t: Transaction): boolean => spansDays(t) || isEvent(t);
 
 /**
- * The transactions of one day each from `first` to `last`, by local date. Those drawn as bars
- * are left out; see `barsBetween`.
+ * A transaction as the calendar lists it on its day: an actual payment and its converted
+ * transaction as one (`withPayment`), on the pair's day, drawn where the payment is; the converted
+ * transaction of a pair, nothing. Nothing for one drawn as a bar.
+ */
+function dayListed(ledger: Hueke, t: Transaction): Transaction | undefined {
+  if (t.payment !== undefined && withPayment(ledger, t) !== t) return undefined;
+  const converted = pairedConverted(ledger, t);
+  if (converted) return withPayment(ledger, converted);
+  return onBar(t) ? undefined : t;
+}
+
+/** The occurred and planned transactions on the days from `first` to `last`, in Core's order. */
+function onDays(ledger: Hueke, first: string, last: string): readonly Transaction[] {
+  const days = `${first}..${last}`;
+  const all = query(ledger).axis("txn-effective");
+  const occurred = [...all.overlaps(days)];
+  const planned = [...all.occurrence("planned").overlaps(days)];
+  if (planned.length === 0) return occurred;
+  return [...occurred, ...planned].sort((a, b) => compareTimes(a.effective, b.effective));
+}
+
+/**
+ * The transactions of one day each from `first` to `last`, by local date, a pair as one
+ * (`dayListed`). Those drawn as bars are left out; see `barsBetween`.
  */
 export function transactionsBetween(
   ledger: Hueke,
@@ -101,9 +132,10 @@ export function transactionsBetween(
   last: string,
 ): Map<string, Transaction[]> {
   const days = new Map<string, Transaction[]>();
-  for (const t of query(ledger).axis("txn-effective").overlaps(`${first}..${last}`)) {
-    if (onBar(t)) continue;
-    const day = t.effective.localDate;
+  for (const found of onDays(ledger, first, last)) {
+    const t = dayListed(ledger, found);
+    const day = t?.effective.localDate;
+    if (!t || day === undefined || day < first || day > last) continue;
     const list = days.get(day);
     if (list) list.push(t);
     else days.set(day, [t]);
@@ -126,8 +158,9 @@ export interface Bar {
  * are laid out for those days alone, so a week's bars start from the top lane.
  */
 export function barsBetween(ledger: Hueke, first: string, last: string): Bar[] {
-  const list = [...query(ledger).axis("txn-effective").overlaps(`${first}..${last}`)]
-    .filter(onBar)
+  // An actual payment is drawn with its converted transaction, not as a bar of its own.
+  const list = onDays(ledger, first, last)
+    .filter((t) => onBar(t) && pairedConverted(ledger, t) === undefined)
     .sort(
       (a, b) =>
         compareText(a.effective.localDate, b.effective.localDate) ||
@@ -150,8 +183,9 @@ export function barsBetween(ledger: Hueke, first: string, last: string): Bar[] {
  */
 export const dailyCounts = perLedger((ledger: Hueke): ReadonlyMap<string, number> => {
   const counts = new Map<string, number>();
-  for (const t of ledger.transactions) {
-    if (onBar(t)) continue;
+  for (const found of ledger.transactions) {
+    const t = dayListed(ledger, found);
+    if (!t) continue;
     const day = t.effective.localDate;
     counts.set(day, (counts.get(day) ?? 0) + 1);
   }
@@ -166,7 +200,7 @@ export const datesWithTransactions = perLedger((ledger: Hueke): ReadonlySet<stri
   const dates = new Set<string>();
   for (const day of dailyCounts(ledger).keys()) {
     dates.add(day);
-    dates.add(day.slice(0, 7));
+    dates.add(monthOf(day));
     dates.add(day.slice(0, 4));
   }
   return dates;
@@ -188,6 +222,17 @@ export function pickedEnds(text: string): readonly [string, string] | undefined 
 }
 
 /**
+ * The last day of a time as a date picker writes it: of a year, a month, or the day itself.
+ * Undefined for any other text.
+ */
+export function lastDayOf(text: string): string | undefined {
+  const [, end] = pickedEnds(text) ?? [];
+  if (end === undefined) return undefined;
+  const month = end.length === 4 ? `${end}-12` : end.slice(0, 7);
+  return end.length === 10 ? end : `${month}-${String(daysIn(month)).padStart(2, "0")}`;
+}
+
+/**
  * The period between two picks of the same precision, written as a date picker writes it: the
  * earlier first, `start..end`, or one time when both are the same.
  */
@@ -197,7 +242,7 @@ export function pickedRange(a: string, b: string): string {
 }
 
 /** A time a date picker offers in one press, such as this month. */
-export interface QuickTime {
+interface QuickTime {
   readonly key: "today" | "thisWeek" | "thisMonth" | "lastMonth" | "thisYear";
   readonly value: string;
 }

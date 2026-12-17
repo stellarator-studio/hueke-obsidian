@@ -1,17 +1,12 @@
 // Moving around the account hierarchy: where an account is, its breadcrumb, and the obligation it
-// is on.
+// is on. Where an account stands among obligations is Core's `obligationPlace`.
 
-import type { Hueke, Id } from "@hueke/hueke";
+import { inAccount, obligationPlace, type Hueke, type Id } from "@hueke/hueke";
 import { perLedger } from "./memo";
 
-/** Whether `id` is `account` or one of its sub-accounts, at any depth. */
-export function isUnder(id: Id, account: Id): boolean {
-  return id === account || isBelow(id, account);
-}
-
-/** Whether `id` is one of the sub-accounts of `account`, at any depth. */
+/** Whether `id` is one of the sub-accounts of `account`, at any depth, not `account` itself. */
 export function isBelow(id: Id, account: Id): boolean {
-  return id.startsWith(`${account}:`);
+  return id !== account && inAccount(id, account);
 }
 
 export interface Crumb {
@@ -31,7 +26,8 @@ export function breadcrumb(account: Id): Crumb[] {
  * `obligation.nested`. Any other account is itself.
  */
 export function shownAccount(ledger: Hueke, account: Id): Id {
-  return obligationAccounts(ledger).find((o) => isBelow(account, o)) ?? account;
+  const place = obligationPlace(ledger, account);
+  return place === undefined || place.kind === "root" ? account : place.root;
 }
 
 /**
@@ -40,10 +36,8 @@ export function shownAccount(ledger: Hueke, account: Id): Id {
  * obligation account itself included.
  */
 export function obligationOf(ledger: Hueke, account: Id): Id | undefined {
-  const parent = obligationAccounts(ledger).find((o) => isBelow(account, o));
-  if (parent === undefined) return undefined;
-  const [name] = account.slice(parent.length + 1).split(":");
-  return `${parent}:${name ?? ""}`;
+  const place = obligationPlace(ledger, account);
+  return place === undefined || place.kind === "root" ? undefined : place.obligation;
 }
 
 /**
@@ -62,7 +56,6 @@ export function accountText(ledger: Hueke, account: Id, label: string): string {
  * inside another. Their sub-accounts, which inherit `obligation` (hueke docs/core/accounts.md),
  * are obligations, not obligation accounts.
  */
-export const obligationAccounts = perLedger((ledger: Hueke): readonly Id[] => {
-  const declared = ledger.accounts.filter((a) => a.obligation !== undefined).map((a) => a.id);
-  return declared.filter((id) => !declared.some((o) => isBelow(id, o)));
-});
+export const obligationAccounts = perLedger((ledger: Hueke): readonly Id[] =>
+  ledger.accounts.filter((a) => obligationPlace(ledger, a.id)?.kind === "root").map((a) => a.id),
+);

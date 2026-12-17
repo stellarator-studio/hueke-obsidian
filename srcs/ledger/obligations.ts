@@ -3,20 +3,21 @@
 // rows kept are those of its answer with no entity, so they stay in its order.
 
 import {
+  compareText,
   obligations,
+  timeOnAxis,
   type Amount,
   type Hueke,
   type Id,
   type ObligationProgress,
   type Posting,
 } from "@hueke/hueke";
-import { sumByCommodity } from "./amounts";
-import { perLedger } from "./memo";
-import { compareText } from "./order";
-import { postingIndex, postingRows, type PostingRow } from "./rows";
-import { dateOf } from "./timeline";
+import { sumAmounts } from "./amounts";
+import { perLedger, postingIndex } from "./memo";
+import { compareTimes, postingRows, type PostingRow } from "./rows";
+import type { Time } from "./timeline";
 
-export interface ObligationConditions {
+interface ObligationConditions {
   /** Empty for every obligation account. */
   readonly accounts: readonly Id[];
   /** Empty for everyone's. */
@@ -43,10 +44,23 @@ export function obligationRows(ledger: Hueke, c: ObligationConditions): Obligati
   return rows.filter((r) => kept.has(key(r)));
 }
 
-/** One entity's obligations: their postings, and their total. */
-export interface EntityObligations {
+/** One obligation, as a row under its entity. */
+export interface Obligation {
+  readonly account: Id;
+  /** Its first posting, with its transaction, which says what it is about. */
+  readonly first: PostingRow;
+  /** Whether it is settled, in every commodity listed. */
+  readonly settled: boolean;
+  /** What is left of it, one per commodity, in the ledger's signs as the total. */
+  readonly remaining: readonly Amount[];
+}
+
+/** One entity's obligations: each of them, their postings, and their total. */
+interface EntityObligations {
   /** null for obligations with no entity. */
   readonly entity: Id | null;
+  /** The one with the most recent posting first. */
+  readonly obligations: readonly Obligation[];
   /**
    * In the ledger's order; a posting of an obligation with several entities is in each group.
    */
@@ -75,6 +89,8 @@ export function obligationsByEntity(
   // The postings of several obligations together, in the order the ledger has them.
   const position = new Map([...index.keys()].map((id, i) => [id, i]));
   const ids = new Map<Id | null, Set<Id>>();
+  const progress = new Map<Id, ObligationProgress[]>();
+  for (const r of rows) progress.set(r.account, [...(progress.get(r.account) ?? []), r]);
   for (const r of rows)
     for (const entity of r.entities.length === 0 ? [null] : r.entities) {
       if (only.length > 0 && (entity === null || !only.includes(entity))) continue;
@@ -89,24 +105,59 @@ export function obligationsByEntity(
       const postings = [...set]
         .sort((a, b) => (position.get(a) ?? 0) - (position.get(b) ?? 0))
         .flatMap((id) => index.get(id) ?? []);
+      // In Core's order of their times, zones and periods included; newest first.
       const rows = postingRows(ledger, postings, "effective")
-        .sort((a, b) => compareText(a.date, b.date))
+        .sort((a, b) => compareTimes(rowTime(a), rowTime(b)))
         .reverse();
       return {
         entity,
+        obligations: obligationsIn(rows, progress),
         postings,
         rows,
-        total: [...sumByCommodity(postings.map((p) => p.amount))].map(([commodity, value]) => ({
-          value,
-          commodity,
-        })),
+        total: sumAmounts(postings.map((p) => p.amount)),
       };
     })
-    .sort((a, b) => compareText(latest(b), latest(a)));
+    .sort((a, b) => compareLatest(b, a));
 }
 
-/** The date of a group's most recent posting; the sort above keeps groups of one date in order. */
-const latest = (g: EntityObligations): string => dateOf(g.rows[0]?.date ?? "");
+/** The obligations of an entity's postings, newest first, each where its newest one is. */
+function obligationsIn(
+  rows: readonly PostingRow[],
+  progress: ReadonlyMap<Id, readonly ObligationProgress[]>,
+): Obligation[] {
+  const byAccount = new Map<Id, PostingRow[]>();
+  for (const r of rows) {
+    const own = byAccount.get(r.posting.account);
+    if (own) own.push(r);
+    else byAccount.set(r.posting.account, [r]);
+  }
+  return [...byAccount].flatMap(([account, own]): Obligation[] => {
+    const first = own.at(-1);
+    if (!first) return [];
+    return [
+      {
+        account,
+        first,
+        settled: (progress.get(account) ?? []).every((r) => r.settled),
+        remaining: sumAmounts(own.map((r) => r.posting.amount)),
+      },
+    ];
+  });
+}
+
+/** A row's time on the effective axis, by which the rows are ordered. */
+const rowTime = (r: PostingRow): Time => timeOnAxis(r.transaction, r.posting, "effective");
+
+/**
+ * Two groups by their most recent postings' days; the sort above keeps groups of one day in
+ * order. A group without postings comes last.
+ */
+function compareLatest(a: EntityObligations, b: EntityObligations): number {
+  const [x] = a.rows;
+  const [y] = b.rows;
+  if (!x || !y) return x ? 1 : y ? -1 : 0;
+  return compareText(rowTime(x).localEnd, rowTime(y).localEnd);
+}
 
 /**
  * Whether each obligation is settled, over all its postings, by its account: settled when it is

@@ -1,35 +1,26 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Host, MenuItem } from "../../srcs/ui/host";
+import type { Dialog, Host, MenuItem } from "../../srcs/ui/host";
 import { ledgerOption, problemText } from "../../srcs/ui/panel";
 import { DEFAULT_LEDGER_SETTINGS } from "../../srcs/ui/settings";
 import { LedgerStore, type LedgerEntry } from "../../srcs/ledger/store";
 import { CatalogView, searchEntries, type Entry } from "../../srcs/ui/views/catalog";
 import { LedgerPage, pageState } from "../../srcs/ui/views/page";
-import { accountLink, commodityLink, entityLink } from "../../srcs/ui/host";
+import {
+  accountLink,
+  calendarLink,
+  commodityLink,
+  entityLink,
+  postingLink,
+  reconcileLink,
+  statementLink,
+  tagLink,
+} from "../../srcs/ui/host";
 import { NO_FILTERS } from "../../srcs/ledger/filters";
-import { DECLARATIONS, memory } from "../helpers";
-
-function hostOf(store: LedgerStore): Host {
-  let settings = DEFAULT_LEDGER_SETTINGS;
-  return {
-    store,
-    settings: () => settings,
-    update: (change) => {
-      settings = { ...settings, ...change };
-      return Promise.resolve();
-    },
-    activeRoot: () => undefined,
-    pageRoot: () => undefined,
-    reveal: () => undefined,
-    openPage: () => undefined,
-    openPopup: () => undefined,
-    openCatalog: () => undefined,
-    openSettings: () => undefined,
-    showMenu: () => undefined,
-    openDialog: () => () => undefined,
-    applyPatches: () => Promise.resolve("applied"),
-  };
-}
+import { today } from "../../srcs/ledger/calendar";
+import { t } from "../../srcs/i18n";
+import { CalendarTab } from "../../srcs/ui/views/calendar";
+import type { PageContext } from "../../srcs/ui/views/page";
+import { DECLARATIONS, hostOf, memory, surface, type FakeElement } from "../helpers";
 
 /** The page with its choice of ledger reachable, and a history like a platform's. */
 class Page extends LedgerPage {
@@ -44,7 +35,7 @@ class Page extends LedgerPage {
   }
 
   choose(root: string): void {
-    this.ledgerChoice(undefined).choose(root);
+    this.ledgerChoice().choose(root);
   }
 
   goBack(): void {
@@ -58,8 +49,8 @@ class Page extends LedgerPage {
       ?.onClick();
   }
 
-  ledgers(entry: LedgerEntry | undefined): readonly MenuItem[] {
-    return this.ledgerMenu(entry);
+  settings(entry: LedgerEntry | undefined): readonly MenuItem[] {
+    return this.settingsMenu(entry);
   }
 
   shown(): LedgerEntry | undefined {
@@ -67,11 +58,12 @@ class Page extends LedgerPage {
   }
 }
 
-const emptyStore = (): LedgerStore => new LedgerStore(memory({}), () => DEFAULT_LEDGER_SETTINGS);
+/** The header button every tab has; the calendar has ＋ before it. */
+const COMMON = [{ title: "Hide amounts", icon: "eye", checked: false }];
 
 describe("LedgerPanel ledger choice", () => {
   it("stays on the ledger chosen last when going back", () => {
-    const page = new Page(hostOf(emptyStore()));
+    const page = new Page(hostOf());
     page.setState({ ledger: "a.hueke" });
     page.openTab("Overview");
     page.choose("b.hueke");
@@ -80,7 +72,7 @@ describe("LedgerPanel ledger choice", () => {
   });
 
   it("still moves between tabs when going back after a choice", () => {
-    const page = new Page(hostOf(emptyStore()));
+    const page = new Page(hostOf());
     page.setState({ ledger: "a.hueke" });
     page.choose("b.hueke");
     page.openTab("Overview");
@@ -90,16 +82,16 @@ describe("LedgerPanel ledger choice", () => {
   });
 
   it("takes the ledger of a saved state when it opens", () => {
-    const saved = new Page(hostOf(emptyStore()));
+    const saved = new Page(hostOf());
     saved.setState({ ledger: "a.hueke" });
     saved.choose("b.hueke");
-    const page = new Page(hostOf(emptyStore()));
+    const page = new Page(hostOf());
     page.setState(saved.getState());
     expect(page.getState()).toMatchObject({ ledger: "b.hueke" });
   });
 
   it("keeps the ledger chosen in an open page when opened at a tab without a ledger", () => {
-    const page = new Page(hostOf(emptyStore()));
+    const page = new Page(hostOf());
     page.setState(pageState("a.hueke"));
     page.choose("b.hueke");
     expect(pageState(undefined)).not.toHaveProperty("ledger");
@@ -141,7 +133,7 @@ describe("LedgerPanel ledger choice", () => {
       () => DEFAULT_LEDGER_SETTINGS,
     );
     await store.reload();
-    const page = new Page(hostOf(store));
+    const page = new Page(hostOf({ store }));
     page.setState(pageState("b.hueke"));
     expect(page.shown()).toBeUndefined();
     expect(store.loading("b.hueke")).toBe(false);
@@ -155,75 +147,153 @@ describe("LedgerPanel ledger choice", () => {
   });
 });
 
+describe("LedgerPage query views", () => {
+  it("switches a primary tag back from its timeline to its summary", () => {
+    const page = new Page(hostOf());
+    page.setState({ tab: "query" });
+    const summary = page.getState();
+    expect(summary).toMatchObject({ query: { view: "summary" } });
+    page.setState({ ...summary, query: { view: "timeline" } });
+    expect(page.getState()).toMatchObject({ query: { view: "timeline" } });
+    // The page keeps what a new state leaves out, so the summary must be in the state saved.
+    page.setState(summary);
+    expect(page.getState()).toMatchObject({ query: { view: "summary" } });
+  });
+
+  it("opens a new query on its summary and its donuts' own side", () => {
+    const page = new Page(hostOf());
+    page.setState(pageState(undefined, tagLink("trip")));
+    page.setState({ ...page.getState(), query: { view: "timeline", side: "income" } });
+    page.setState({ ...page.getState(), ...pageState(undefined, tagLink("food")) });
+    expect(page.getState()).toMatchObject({ query: { view: "summary", side: "" } });
+  });
+
+  it("goes back to the commodity the overview chose by itself", () => {
+    const page = new Page(hostOf());
+    page.setState({ tab: "flow" });
+    const before = page.getState();
+    expect(before).toMatchObject({ flow: { commodity: "" } });
+    page.setState({ ...before, flow: { commodity: "USD" } });
+    page.setState(before);
+    expect(page.getState()).toMatchObject({ flow: { commodity: "" } });
+  });
+
+  it("scrolls nowhere on a link to an account without a record", () => {
+    const page = new Page(hostOf());
+    page.setState(pageState(undefined, postingLink("Assets", NO_FILTERS, "t_lunch.1")));
+    expect(page.getState()).toMatchObject({ account: { focus: { posting: "t_lunch.1" } } });
+    page.setState({ ...page.getState(), ...pageState(undefined, accountLink("Bank")) });
+    expect(page.getState()).toMatchObject({ account: { account: "Bank", focus: null } });
+  });
+
+  it("opens a statement in the reconcile tab, as of today", () => {
+    const page = new Page(hostOf());
+    page.setState({ tab: "reconcile", reconcile: { at: "2026-01-31" } });
+    page.setState({
+      ...page.getState(),
+      ...pageState(undefined, statementLink("Liabilities:CreditCard", "2026-10")),
+    });
+    expect(page.getState()).toMatchObject({
+      tab: "reconcile",
+      reconcile: {
+        account: "Liabilities:CreditCard",
+        statement: "2026-10",
+        statementOf: "Liabilities:CreditCard",
+        commodity: "",
+        at: "",
+      },
+    });
+    // A statement to come opens as of a day in its period.
+    page.setState({
+      ...page.getState(),
+      ...pageState(undefined, statementLink("Liabilities:CreditCard", "2026-12", "2026-12-25")),
+    });
+    expect(page.getState()).toMatchObject({
+      reconcile: { statement: "2026-12", at: "2026-12-25" },
+    });
+  });
+});
+
 describe("LedgerPage menus", () => {
   const entries = (page: Page): string[] =>
     page.titleMenu().map((m) => `${m.group ?? "-"} / ${m.title}${m.checked ? " ✓" : ""}`);
 
-  it("lists the tabs from the title: the ledger as a whole, then lookups and checks", () => {
-    const page = new Page(hostOf(emptyStore()));
+  it("lists the tabs from the title: those of the day's work, then those to look things up", () => {
+    const page = new Page(hostOf());
+    page.setState(pageState("a.hueke"));
     expect(entries(page)).toEqual([
       "ledger / Calendar ✓",
-      "ledger / Account",
+      "ledger / Reconcile",
       "ledger / Overview",
-      "ledger / Obligations",
-      "ledger / Custom reports",
+      "lookup / Account",
+      "lookup / Obligations",
       "lookup / Query",
-      "lookup / Diagnostics",
     ]);
   });
 
   it("stays on its tab for a state saved on a tab that is now a dialog", () => {
-    const page = new Page(hostOf(emptyStore()));
-    page.setState({ tab: "transaction", transaction: { id: "t_lunch" } });
+    const page = new Page(hostOf());
+    page.setState({
+      ledger: "a.hueke",
+      tab: "transaction",
+      transaction: { id: "t_lunch" },
+    });
     expect(entries(page)[0]).toBe("ledger / Calendar ✓");
-    expect(entries(page)).toHaveLength(7);
+    expect(entries(page)).toHaveLength(6);
   });
 
-  it("lists the tabs in its own menu too, with the catalog and the amounts", () => {
-    const page = new Page(hostOf(emptyStore()));
+  it("lists the tabs in its own menu too, with the catalog and what adds to the ledger", () => {
+    const page = new Page(hostOf());
+    page.setState(pageState("a.hueke"));
     expect(
       page.menu().map((m) => `${m.group ?? "-"} / ${m.title}${m.checked ? " ✓" : ""}`),
     ).toEqual([
       "ledger / Calendar ✓",
-      "ledger / Account",
+      "ledger / Reconcile",
       "ledger / Overview",
-      "ledger / Obligations",
-      "ledger / Custom reports",
-      "ledger / Catalog",
+      "lookup / Account",
+      "lookup / Obligations",
       "lookup / Query",
-      "lookup / Diagnostics",
-      "lookup / Hide amounts",
+      "lookup / Catalog",
+      "lookup / New transaction",
+      "lookup / New account",
     ]);
+    expect(page.menu().find((m) => m.title === "Catalog")?.icon).toBe("library");
+    expect(page.actions().map((a) => a.icon)).not.toContain("library");
   });
 
   it("opens the platform's catalog from its menu", () => {
     const opened: string[] = [];
     const page = new Page({
-      ...hostOf(emptyStore()),
+      ...hostOf(),
       openCatalog: () => opened.push("catalog"),
     });
     page.openTab("Catalog");
     expect(opened).toEqual(["catalog"]);
   });
 
-  it("lists the ledgers and Hueke's settings while the ledger shown is not loaded", async () => {
+  it("has no ledger settings in its settings menu while the ledger shown is not loaded", async () => {
     const store = new LedgerStore(
       memory({ "a.hueke": DECLARATIONS, "b.hueke": DECLARATIONS }),
       () => DEFAULT_LEDGER_SETTINGS,
     );
     await store.reload();
-    const page = new Page(hostOf(store));
+    const page = new Page(hostOf({ store }));
     page.setState(pageState("b.hueke"));
-    const menu = page.ledgers(undefined);
+    const menu = page.settings(undefined);
     expect(menu.map((m) => [m.group, m.title, m.checked])).toEqual([
-      ["ledgers", "Active file (—)", false],
-      ["ledgers", "a.hueke", false],
       ["ledgers", "b.hueke", true],
-      ["settings", "Settings…", false],
+      ["ledgers", "a.hueke", false],
+      ["ledgers", "New ledger", false],
+      ["ledgers", "Manage ledgers", false],
+      ["display", "Order", false],
+      ["display", "Decimals / Fractions", false],
+      ["display", "Settings…", false],
+      ["diagnostics", "Reload ledgers", false],
     ]);
   });
 
-  it("lists the ledgers with their size as a note, then the ledger's and Hueke's settings", async () => {
+  it("lists the ledgers, how the page shows and the ledger's settings in its settings menu", async () => {
     const opened: string[] = [];
     const store = new LedgerStore(
       memory({
@@ -233,84 +303,469 @@ describe("LedgerPage menus", () => {
     );
     store.want("main.hueke");
     await store.reload();
-    const page = new Page({ ...hostOf(store), openSettings: () => opened.push("settings") });
+    const page = new Page({
+      ...hostOf({ store }),
+      activeRoot: () => "main.hueke",
+      openSettings: () => opened.push("settings"),
+    });
     const entry = store.ledgers.get("main.hueke");
     if (!entry) throw new Error("no ledger");
-    const menu = page.ledgers(entry);
-    expect(menu.map((m) => [m.group, m.title, m.note ?? "", m.checked])).toEqual([
-      ["ledgers", "Active file (main.hueke)", "", true],
-      ["ledgers", "main.hueke", "1 transactions · 1 files", false],
-      ["settings", "Ledger settings…", "", false],
-      ["settings", "Settings…", "", false],
-    ]);
-    menu.at(-1)?.onClick();
+    const menu = page.settings(entry);
+    expect(menu.map((m) => [m.group, m.title, m.note ?? "", m.inline === true, m.checked])).toEqual(
+      [
+        ["ledgers", "main.hueke", "1 transactions · 1 files", false, true],
+        ["ledgers", "New ledger", "", false, false],
+        ["ledgers", "Manage ledgers", "", false, false],
+        ["display", "Order", "Oldest first", true, false],
+        ["display", "Decimals / Fractions", "333.33", true, false],
+        ["display", "Settings…", "", false, false],
+        ["ledger", "Time zone", "Asia/Taipei", true, false],
+        ["ledger", "First day of the week", "Monday", true, false],
+        ["ledger", "Ledger settings…", "", false, false],
+        ["diagnostics", "Diagnostics", "0 errors · 0 warnings", true, false],
+        ["diagnostics", "Reload ledgers", "", false, false],
+      ],
+    );
+    menu.find((m) => m.title === "Settings…")?.onClick();
     expect(opened).toEqual(["settings"]);
   });
 
+  it("lists the three ledgers shown last in its settings menu, and how many more there are", async () => {
+    const store = new LedgerStore(
+      memory({ "a.hueke": "", "b.hueke": "", "c.hueke": "", "d.hueke": "", "e.hueke": "" }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    await store.reload();
+    const page = new Page(hostOf({ store }));
+    const listed = () =>
+      page
+        .settings(undefined)
+        .filter((m) => m.title.endsWith(".hueke") || m.title === "Manage ledgers")
+        .map((m) => (m.title === "Manage ledgers" ? m.note : m.title));
+    // None shown yet: by path.
+    expect(listed()).toEqual(["a.hueke", "b.hueke", "c.hueke", "2 more"]);
+    page.choose("e.hueke");
+    page.setState(pageState("d.hueke"));
+    expect(listed()).toEqual(["d.hueke", "e.hueke", "a.hueke", "2 more"]);
+    page.choose("e.hueke");
+    expect(listed()).toEqual(["e.hueke", "d.hueke", "a.hueke", "2 more"]);
+  });
+
+  it("lists no hidden ledger to choose, unless it is the one shown", async () => {
+    const store = new LedgerStore(
+      memory({ "a.hueke": "", "b.hueke": "", "c.hueke": "" }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    await store.reload();
+    const settings = { ...DEFAULT_LEDGER_SETTINGS, hiddenLedgers: ["b.hueke", "c.hueke"] };
+    const page = new Page({ ...hostOf({ store }), settings: () => settings });
+    const listed = (): string[] =>
+      page
+        .settings(undefined)
+        .filter((m) => m.title.endsWith(".hueke"))
+        .map((m) => m.title);
+    expect(listed()).toEqual(["a.hueke"]);
+    expect(page.shownRoot()).toBeUndefined();
+    page.choose("b.hueke");
+    expect(listed()).toEqual(["b.hueke", "a.hueke"]);
+  });
+
   it("names the tab after the page, as a path", () => {
-    const page = new Page(hostOf(emptyStore()));
-    page.setState({ tab: "query" });
+    const page = new Page(hostOf());
+    page.setState({ ledger: "a.hueke", tab: "query" });
     expect(page.title()).toBe("Query");
     expect(page.titlePath().map((p) => p.text)).toEqual(["Hueke ledger"]);
   });
 
-  it("has a filter button on the tabs with conditions, marked while one is set", () => {
-    const page = new Page(hostOf(emptyStore()));
-    page.setState(pageState("a.hueke", { tab: "diagnostics" }));
+  it("is the page that manages the ledgers while none is chosen", () => {
+    const page = new Page(hostOf());
+    page.setState({ tab: "query" });
+    expect(page.title()).toBe("Manage ledgers");
     expect(page.actions()).toEqual([]);
+    expect(page.titleMenu().filter((m) => m.checked)).toEqual([]);
+    page.choose("a.hueke");
+    expect(page.title()).toBe("Query");
+  });
+
+  it("is that page too while the ledger chosen is not there, once the files are read", async () => {
+    const files: Record<string, string> = { "a.hueke": "", "b.hueke": "" };
+    const store = new LedgerStore(memory(files), () => DEFAULT_LEDGER_SETTINGS);
+    const page = new Page(hostOf({ store }));
+    page.setState(pageState("gone.hueke"));
+    expect(page.title()).toBe("Calendar");
+    await store.reload();
+    expect(page.title()).toBe("Manage ledgers");
+    expect(page.actions()).toEqual([]);
+    page.choose("a.hueke");
+    expect(page.title()).toBe("Calendar");
+  });
+
+  it("stays on its ledger when the file is renamed, also when going back", () => {
+    const page = new Page(hostOf());
+    page.setState(pageState("a.hueke"));
+    page.openTab("Query");
+    expect(page.renamed("b.hueke", "c.hueke")).toBe(false);
+    expect(page.renamed("a.hueke", "Finance/a.hueke")).toBe(true);
+    expect(page.getState()).toMatchObject({ ledger: "Finance/a.hueke", tab: "query" });
+    page.goBack();
+    expect(page.getState()).toMatchObject({ ledger: "Finance/a.hueke", tab: "calendar" });
+  });
+
+  it("manages the ledgers from its settings menu, until going back, a tab or a ledger", async () => {
+    const store = new LedgerStore(
+      memory({ "a.hueke": "", "b.hueke": "" }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    await store.reload();
+    const page = new Page(hostOf({ store }));
+    page.setState(pageState("a.hueke", { tab: "query" }));
+    const pick = (title: string): void => {
+      page
+        .settings(undefined)
+        .find((m) => m.title === title)
+        ?.onClick();
+    };
+    const manage = (): void => {
+      pick("Manage ledgers");
+      expect(page.title()).toBe("Manage ledgers");
+      expect(page.actions()).toEqual([]);
+      expect(page.getState()).toMatchObject({ ledger: "a.hueke", managing: true });
+    };
+    manage();
+    page.goBack();
+    expect(page.title()).toBe("Query");
+    expect(page.getState()).not.toHaveProperty("managing");
+    manage();
+    // The tab it was on, too.
+    page.openTab("Query");
+    expect(page.title()).toBe("Query");
+    manage();
+    pick("b.hueke");
+    expect(page.title()).toBe("Query");
+    expect(page.getState()).toMatchObject({ ledger: "b.hueke" });
+  });
+
+  it("has a filter button on the tabs with conditions, marked while one is set", () => {
+    const page = new Page(hostOf());
+    page.setState(pageState("a.hueke", { tab: "diagnostics" }));
+    expect(page.actions()).toMatchObject(COMMON);
     page.setState(pageState("a.hueke", { tab: "obligations" }));
-    expect(page.actions()).toMatchObject([{ title: "Filter", icon: "filter", checked: false }]);
+    expect(page.actions()).toMatchObject([
+      ...COMMON,
+      { title: "Filter", icon: "filter", checked: false },
+    ]);
     page.setState(
       pageState("a.hueke", { tab: "query", filters: { ...NO_FILTERS, commodity: "USD" } }),
     );
-    expect(page.actions()).toMatchObject([{}, { title: "Filter", checked: true }]);
+    expect(page.actions()).toMatchObject([...COMMON, { title: "Filter", checked: true }]);
+    // The overview has no conditions: its commodity is a menu of its own.
     page.setState(pageState("a.hueke", { tab: "flow" }));
-    expect(page.actions()).toMatchObject([{ checked: false }]);
+    expect(page.actions()).toMatchObject(COMMON);
     // A state saved on the balances overview, now gone, opens the balances at the account tab's
     // top, which has no dates to sort.
     page.setState(pageState("a.hueke", accountLink("Assets")));
     page.setState({ ...pageState("a.hueke"), tab: "balances" });
     expect(page.getState()).toMatchObject({ tab: "account", account: { account: "" } });
-    expect(page.actions().map((a) => a.title)).toEqual(["Filter"]);
+    expect(page.actions().map((a) => a.title)).toEqual(["Hide amounts", "Filter"]);
   });
 
-  it("has a sort button, before the filter, on the tabs with a timeline", () => {
-    const page = new Page(hostOf(emptyStore()));
-    // The calendar's day lists the earliest first; it has no conditions.
-    expect(page.actions().map((a) => a.title)).toEqual(["Oldest first"]);
+  it("orders the header buttons: ＋ on the calendar alone, the amounts, the filter", () => {
+    const page = new Page(hostOf());
+    page.setState(pageState("a.hueke", calendarLink("2025-03-30")));
+    expect(page.actions().map((a) => a.icon)).toEqual(["plus", "eye"]);
+    page.setState(pageState("a.hueke", { tab: "query" }));
+    expect(page.actions().map((a) => a.icon)).toEqual(["eye", "filter"]);
     page.setState(pageState("a.hueke", accountLink("Assets")));
-    expect(page.actions().map((a) => a.title)).toEqual(["Newest first", "Filter"]);
-    page.actions()[0]?.onClick();
-    expect(page.actions()[0]).toMatchObject({
-      title: "Oldest first",
-      icon: "arrow-up-narrow-wide",
+    expect(page.actions().map((a) => a.icon)).toEqual(["eye", "filter"]);
+  });
+
+  it("moves the calendar from its pinned bar: ‹, today and ›, today hidden on today", () => {
+    const calendar = new CalendarTab();
+    let redraws = 0;
+    const c = {
+      redraw: () => {
+        redraws++;
+      },
+    } as unknown as PageContext;
+    /** The pinned bar as drawn now: the slots' buttons, by label. */
+    const draw = () => {
+      const [left, title, right, below, filters] = [0, 1, 2, 3, 4].map(() => surface());
+      if (!left || !title || !right || !below || !filters) throw new Error("no slots");
+      calendar.header(c, {
+        left: left.html,
+        title: title.html,
+        right: right.html,
+        below: below.html,
+        filters: filters.html,
+      });
+      const label = (b: FakeElement): string => b.getAttribute("aria-label") ?? "";
+      return {
+        left: left.el.tags("button").map(label),
+        title: title.el.tags("button").map((b) => b.textContent),
+        right: right.el.tags("button").map(label),
+        today: right.el.one("hueke-today-button"),
+        press: (name: string): void => {
+          [...left.el.tags("button"), ...right.el.tags("button")]
+            .find((b) => label(b) === name)
+            ?.fire("click");
+        },
+      };
+    };
+    calendar.restore({ month: "2025-03", day: "2025-03-30", order: "asc", week: false });
+    const bar = draw();
+    expect(bar.left).toEqual(["Previous month"]);
+    expect(bar.title).toEqual([t("calendar.month", { year: "2025", month: "3" })]);
+    expect(bar.right).toEqual(["Today", "Next month"]);
+    expect(bar.today.classList.contains("is-hidden")).toBe(false);
+    bar.press("Previous month");
+    expect(calendar.save()).toMatchObject({ month: "2025-02", day: "2025-03-30" });
+    bar.press("Next month");
+    bar.press("Next month");
+    expect(calendar.save()).toMatchObject({ month: "2025-04", day: "2025-03-30" });
+    bar.press("Today");
+    expect(calendar.save()).toMatchObject({ month: today().slice(0, 7), day: today() });
+    expect(redraws).toBe(4);
+    const now = draw().today;
+    expect(now.classList.contains("is-hidden")).toBe(true);
+    expect(now.disabled).toBe(true);
+  });
+
+  it("hides amounts from its header button, the eye shut and checked while hidden", () => {
+    const host = hostOf();
+    const page = new Page(host);
+    page.setState(pageState("a.hueke"));
+    const eye = (): MenuItem | undefined => page.actions().find((a) => a.title === "Hide amounts");
+    expect(eye()).toMatchObject({ icon: "eye", checked: false });
+    eye()?.onClick();
+    expect(host.settings().hideAmounts).toBe(true);
+    expect(eye()).toMatchObject({ icon: "eye-off", checked: true });
+    eye()?.onClick();
+    expect(host.settings().hideAmounts).toBe(false);
+    expect(eye()).toMatchObject({ icon: "eye", checked: false });
+  });
+
+  it("follows hiding amounts when the setting is changed elsewhere", () => {
+    const host = hostOf();
+    const page = new Page(host);
+    page.setState(pageState("a.hueke"));
+    void host.update({ hideAmounts: true }, false);
+    expect(page.actions().find((a) => a.title === "Hide amounts")).toMatchObject({
+      icon: "eye-off",
+      checked: true,
     });
   });
 
-  it("toggles hiding the amounts before the settings, named for what it does", () => {
-    const host = hostOf(emptyStore());
+  it("opens the form of a new transaction, once the ledger is loaded", async () => {
+    const store = new LedgerStore(
+      memory({ "a.hueke": DECLARATIONS }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    await store.reload();
+    const titles: string[] = [];
+    const page = new Page({
+      ...hostOf({ store }),
+      openDialog: (dialog) => {
+        titles.push(dialog.title);
+        return () => undefined;
+      },
+    });
+    page.setState(pageState("a.hueke", calendarLink("2026-10-20")));
+    const add = (): void => {
+      page
+        .actions()
+        .find((a) => a.title === "New transaction")
+        ?.onClick();
+    };
+    add();
+    expect(titles).toEqual([]);
+    store.want("a.hueke");
+    await vi.waitFor(() => {
+      expect(page.shown()?.root).toBe("a.hueke");
+    });
+    add();
+    expect(titles).toEqual(["New transaction"]);
+  });
+
+  it("adds to the ledger from its menu, on what the tab shows", async () => {
+    const store = new LedgerStore(
+      memory({ "a.hueke": DECLARATIONS }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    store.want("a.hueke");
+    await store.reload();
+    const dialogs: Dialog[] = [];
+    const page = new Page({
+      ...hostOf({ store }),
+      openDialog: (dialog) => {
+        dialogs.push(dialog);
+        return () => undefined;
+      },
+    });
+    /** Picks an entry of the menu on a state: its form's title, texts and accounts of postings. */
+    const add = (title: string, state: Parameters<typeof page.setState>[0]) => {
+      page.setState(state);
+      page
+        .menu()
+        .find((m) => m.title === title)
+        ?.onClick();
+      const [head, body] = [surface(), surface()];
+      dialogs.at(-1)?.draw(body.html, head.html);
+      return [
+        head.el.textContent,
+        // The day of a transaction, the name of an account.
+        (body.el.all("hueke-date")[0] ?? body.el).tags("input")[0]?.value,
+        ...body.el.all("hueke-form-account").map((x) => x.textContent),
+      ];
+    };
+    page.setState(pageState("a.hueke", calendarLink("2025-03-30")));
+    await vi.waitFor(() => {
+      expect(page.shown()?.root).toBe("a.hueke");
+    });
+    const onDay = pageState("a.hueke", calendarLink("2025-03-30"));
+    const onAccount = pageState("a.hueke", accountLink("Assets:Cash"));
+    const onQuery = pageState("a.hueke", { tab: "query" });
+    const blank = "+ Account";
+    expect(add("New transaction", onDay)).toEqual([
+      "Transaction |(New transaction)",
+      "2025-03-30",
+      blank,
+      blank,
+    ]);
+    expect(add("New transaction", onAccount)).toEqual([
+      "Transaction |(New transaction)",
+      today(),
+      "Assets:Cash",
+      blank,
+    ]);
+    expect(add("New transaction", onQuery)).toEqual([
+      "Transaction |(New transaction)",
+      today(),
+      blank,
+      blank,
+    ]);
+    expect(add("New account", onAccount)).toEqual(["Account |(New account)", "Assets:Cash:"]);
+    expect(add("New account", onDay)).toEqual(["Account |(New account)", ""]);
+    expect(dialogs).toHaveLength(5);
+  });
+
+  it("draws a popup's buttons where the platform has a place for them, else first in it", async () => {
+    const store = new LedgerStore(
+      memory({
+        "a.hueke": `${DECLARATIONS}
+2025-03-30 %t_taxi "Taxi"
+    Expenses:Transport    300 NTD
+    Assets:Cash
+`,
+      }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    store.want("a.hueke");
+    await store.reload();
+    const dialogs: Dialog[] = [];
+    const page = new Page({
+      ...hostOf({ store }),
+      openDialog: (dialog) => {
+        dialogs.push(dialog);
+        return () => undefined;
+      },
+    });
+    page.setState(pageState("a.hueke", calendarLink("2025-03-30")));
+    await vi.waitFor(() => {
+      expect(page.shown()?.root).toBe("a.hueke");
+    });
+    page.popup({ kind: "transaction", id: "t_taxi" });
+    const [dialog] = dialogs;
+    const buttons = (el: FakeElement): (string | null)[] =>
+      el.tags("button").map((b) => b.getAttribute("aria-label"));
+    const all = ["form.edit", "transaction.mark", "transaction.more"] as const;
+
+    const [body, title, place] = [surface(), surface(), surface()];
+    dialog?.draw(body.html, title.html, place.html);
+    expect(buttons(place.el)).toEqual(all.map((key) => t(key)));
+    expect(buttons(body.el)).toEqual([]);
+    expect(title.el.textContent).toBe("Transaction |Taxi");
+
+    const alone = surface();
+    dialog?.draw(alone.html, surface().html);
+    expect(alone.el.firstElementChild?.className).toBe("hueke-dialog-tools");
+    expect(buttons(alone.el.one("hueke-dialog-tools"))).toEqual(all.map((key) => t(key)));
+  });
+
+  it("opens the calendar on a day, in its month, keeping its order", () => {
+    const page = new Page(hostOf());
+    page.setState(pageState("a.hueke", calendarLink("2025-03-30")));
+    expect(page.getState()).toMatchObject({
+      tab: "calendar",
+      calendar: { month: "2025-03", day: "2025-03-30", order: "asc" },
+    });
+  });
+
+  it("switches the order of dates from the settings menu, on the tabs with a timeline", () => {
+    const page = new Page(hostOf());
+    const order = (): MenuItem | undefined =>
+      page.settings(undefined).find((m) => m.title === "Order");
+    // The calendar's day lists the earliest first.
+    expect(order()?.note).toBe("Oldest first");
+    page.setState(pageState("a.hueke", accountLink("Assets")));
+    expect(order()).toMatchObject({ note: "Newest first", icon: "arrow-down-wide-narrow" });
+    order()?.onClick();
+    expect(order()).toMatchObject({ note: "Oldest first", icon: "arrow-up-narrow-wide" });
+    page.setState(pageState("a.hueke", { tab: "diagnostics" }));
+    expect(order()).toBeUndefined();
+  });
+
+  it("has no hide amounts in its settings menu", () => {
+    const page = new Page(hostOf());
+    expect(page.settings(undefined).map((m) => m.title)).not.toContain("Hide amounts");
+  });
+
+  it("switches decimals and fractions from the settings menu, naming the one used", () => {
+    const host = hostOf();
     const page = new Page(host);
-    const toggle = (): MenuItem | undefined =>
-      page.menu().find((m) => m.icon === "eye" || m.icon === "eye-off");
-    expect(toggle()).toMatchObject({ title: "Hide amounts", icon: "eye-off", checked: false });
-    toggle()?.onClick();
-    expect(host.settings().hideAmounts).toBe(true);
-    expect(toggle()).toMatchObject({ title: "Show amounts", icon: "eye", checked: false });
-    toggle()?.onClick();
-    expect(host.settings().hideAmounts).toBe(false);
-    expect(toggle()).toMatchObject({ title: "Hide amounts" });
+    const item = (): MenuItem | undefined =>
+      page.settings(undefined).find((m) => m.title === "Decimals / Fractions");
+    expect(item()).toMatchObject({ note: "333.33", checked: false });
+    item()?.onClick();
+    expect(host.settings().fractions).toBe(true);
+    expect(item()?.note).toBe("333 1/3");
+  });
+
+  it("opens the settings menu from the page's name in the title path, with Hueke's icon", () => {
+    const page = new Page(hostOf());
+    const [part] = page.titlePath();
+    expect(part).toMatchObject({ text: "Hueke ledger", icon: "hueke" });
+    expect(part?.menu?.().map((m) => m.title)).toContain("Settings…");
+  });
+
+  it("clears every tab's conditions and keeps the tab when another ledger is chosen", async () => {
+    const store = new LedgerStore(
+      memory({ "a.hueke": DECLARATIONS, "b.hueke": DECLARATIONS }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    await store.reload();
+    const page = new Page(hostOf({ store }));
+    page.setState(pageState("a.hueke", entityLink("NAT")));
+    page
+      .settings(undefined)
+      .find((m) => m.title === "b.hueke")
+      ?.onClick();
+    expect(page.getState()).toMatchObject({
+      ledger: "b.hueke",
+      tab: "query",
+      query: { filters: { who: "" } },
+    });
   });
 });
 
 describe("CatalogView state", () => {
   it("keeps the kind listed with the entries toggled", () => {
-    const view = new CatalogView(hostOf(emptyStore()));
+    const view = new CatalogView(hostOf());
     view.setState({ toggled: ["scope:tag"], kind: "tags" });
     expect(view.getState()).toMatchObject({ toggled: ["scope:tag"], kind: "tags" });
   });
 
   it("lists accounts at first, and keeps the kind when a saved one is unknown", () => {
-    const view = new CatalogView(hostOf(emptyStore()));
+    const view = new CatalogView(hostOf());
     view.setState({});
     expect(view.getState()).toMatchObject({ kind: "accounts" });
     view.setState({ kind: "entities" });
@@ -359,7 +814,7 @@ describe("searchEntries", () => {
 
 describe("LedgerPage links", () => {
   it("opens an account in the account tab, with the conditions it offers", () => {
-    const page = new Page(hostOf(emptyStore()));
+    const page = new Page(hostOf());
     page.setState(
       pageState(
         "a.hueke",
@@ -372,14 +827,13 @@ describe("LedgerPage links", () => {
       account: {
         account: "Bank",
         filters: { ...NO_FILTERS, period: "2026-10" },
-        mode: "postings",
         shown: 0,
       },
     });
   });
 
   it("opens the query with what the link sets, and no conditions left from before", () => {
-    const page = new Page(hostOf(emptyStore()));
+    const page = new Page(hostOf());
     page.setState(
       pageState("a.hueke", { tab: "query", filters: { ...NO_FILTERS, accounts: "Bank" } }),
     );
@@ -391,7 +845,7 @@ describe("LedgerPage links", () => {
   });
 
   it("opens the query with a commodity as its one condition", () => {
-    const page = new Page(hostOf(emptyStore()));
+    const page = new Page(hostOf());
     page.setState(pageState("a.hueke", entityLink("NAT")));
     page.setState(pageState("a.hueke", commodityLink("TWSE:0050")));
     expect(page.getState()).toMatchObject({
@@ -401,37 +855,41 @@ describe("LedgerPage links", () => {
   });
 
   it("keeps the query's order of dates when a link sets its conditions", () => {
-    const page = new Page(hostOf(emptyStore()));
+    const page = new Page(hostOf());
     page.setState(pageState("a.hueke", entityLink("NAT")));
-    page.actions()[0]?.onClick();
+    page
+      .settings(undefined)
+      .find((m) => m.title === "Order")
+      ?.onClick();
     page.setState(pageState("a.hueke", entityLink("ATM")));
     expect(page.getState()).toMatchObject({ query: { order: "asc" } });
   });
 
   it("keeps a tab as it was left when the link names only the tab", () => {
-    const page = new Page(hostOf(emptyStore()));
+    const page = new Page(hostOf());
     page.setState(pageState("a.hueke", entityLink("NAT")));
     page.setState(pageState("a.hueke", { tab: "calendar" }));
     page.setState(pageState("a.hueke", { tab: "query" }));
     expect(page.getState()).toMatchObject({ tab: "query", query: { filters: { who: "NAT" } } });
   });
 
-  it("opens the account in the reconcile mode, with its own condition and order", () => {
-    const page = new Page(hostOf(emptyStore()));
+  it("opens an account's reconciliation as of today, with its own order", () => {
+    const page = new Page(hostOf());
     page.setState(pageState("a.hueke", accountLink("Bank", { ...NO_FILTERS, period: "2026-10" })));
-    page.setState(pageState("a.hueke", { tab: "account", mode: "reconcile" }));
+    page.setState({ tab: "reconcile", reconcile: { at: "2026-01-31" } });
+    page.setState(pageState("a.hueke", reconcileLink("Bank")));
     expect(page.getState()).toMatchObject({
-      account: { account: "Bank", mode: "reconcile", filters: { period: "2026-10" } },
+      tab: "reconcile",
+      reconcile: { account: "Bank", at: "" },
+      account: { account: "Bank", filters: { period: "2026-10" } },
     });
-    // The reconciliation lists the oldest first, and has no chip for the period it does not use.
-    expect(page.actions().map((a) => [a.title, a.checked])).toEqual([
-      ["Oldest first", false],
-      ["Filter", false],
-    ]);
+    // The reconciliation lists the oldest first, and has no conditions: its date is a field of it.
+    expect(page.actions().map((a) => [a.title, a.checked])).toEqual([["Hide amounts", false]]);
+    expect(page.settings(undefined).find((m) => m.title === "Order")?.note).toBe("Oldest first");
   });
 
   it("keeps only the conditions the query offers from a link", () => {
-    const page = new Page(hostOf(emptyStore()));
+    const page = new Page(hostOf());
     page.setState(
       pageState("a.hueke", {
         tab: "query",
@@ -444,16 +902,42 @@ describe("LedgerPage links", () => {
   });
 
   it("reads a tab's saved state back with defaults for what does not fit", () => {
-    const page = new Page(hostOf(emptyStore()));
-    page.setState({ tab: "account", account: { mode: "audit", shown: -3, order: 1 } });
+    const page = new Page(hostOf());
+    page.setState({ tab: "account", account: { account: 3, shown: -3, order: 1 } });
     expect(page.getState()).toMatchObject({
       tab: "account",
-      account: { account: "", mode: "postings", shown: 0, order: "desc" },
+      account: { account: "", shown: 0, order: "desc" },
+    });
+  });
+
+  it("opens what was saved before tabs moved where it is now", () => {
+    const opened = (state: Record<string, unknown>): Record<string, unknown> => {
+      const page = new Page(hostOf());
+      page.setState(state);
+      return page.getState();
+    };
+    expect(opened({ tab: "reports", reports: { report: "Food" } })).toMatchObject({
+      tab: "flow",
+      flow: { view: "reports", reports: { report: "Food" } },
+    });
+    expect(opened({ tab: "balances" })).toMatchObject({ tab: "account", account: { account: "" } });
+    expect(
+      opened({
+        tab: "account",
+        account: {
+          account: "Bank",
+          mode: "reconcile",
+          reconcile: { statement: "2026-10", statementOf: "Bank", filters: { at: "2026-10-31" } },
+        },
+      }),
+    ).toMatchObject({
+      tab: "reconcile",
+      reconcile: { account: "Bank", at: "2026-10-31", statement: "2026-10", statementOf: "Bank" },
     });
   });
 
   it("falls back to the tab shown for a tab that is no longer there", () => {
-    const page = new Page(hostOf(emptyStore()));
+    const page = new Page(hostOf());
     page.setState({ tab: "overview" });
     expect(page.getState()).toMatchObject({ tab: "calendar" });
   });

@@ -46,3 +46,22 @@ describe("findRoots", () => {
     expect(findRoots(VAULT, ["home/2026.hueke"])).toEqual(["home/2026.hueke"]);
   });
 });
+
+describe("group ledgers", () => {
+  const GROUP = "module shared\n    share @ME 1\n";
+  const SHARED =
+    "account-root Shared shared\naccount Shared:trip\n    source trip.hueke as trip\n    self @ME\n";
+  it("are not roots when a shared account refers to them", () => {
+    const vault = modules({ "main.hueke": SHARED, "trip.hueke": GROUP });
+    expect(findRoots(vault, [])).toEqual(["main.hueke"]);
+  });
+  it("are roots when nothing refers to them, and when the scope names them", () => {
+    const vault = modules({ "main.hueke": "", "trip.hueke": GROUP });
+    expect(findRoots(vault, [])).toEqual(["main.hueke", "trip.hueke"]);
+    expect(findRoots(vault, ["trip.hueke"])).toEqual(["trip.hueke"]);
+  });
+  it("are roots only inside the scope", () => {
+    const vault = modules({ "home/main.hueke": SHARED, "trips/trip.hueke": GROUP });
+    expect(findRoots(vault, ["home"])).toEqual(["home/main.hueke"]);
+  });
+});

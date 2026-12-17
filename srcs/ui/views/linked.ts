@@ -12,9 +12,9 @@ import { obligationRows } from "../../ledger/obligations";
 import { isRefundKey, refundProgress, type RefundState } from "../../ledger/refunds";
 import { shownAccount } from "../../ledger/navigation";
 import { createDiv, createEl, createSpan } from "../dom";
-import { amountText, entityChip, factList } from "./controls";
-import { accountLink, entityLink } from "../host";
-import { feedCounts, feedTimeline } from "./feed";
+import { amountInto, amountText, entityChip, factList, timeFact } from "./controls";
+import { accountLink } from "../host";
+import { entityChips, feedCounts, feedTimeline } from "./feed";
 import type { PageContext, PopupContent } from "./page";
 
 export class LinkedRecords implements PopupContent {
@@ -85,15 +85,22 @@ function obligationSection(c: PageContext, el: HTMLElement, obligation: string):
     });
     const fact = factList(createEl(box, "dl", { cls: "hueke-facts" }));
     fact(t("obligation.account"), shownAccount(c.ledger, obligation));
-    fact(t("obligation.original"), show.amount(r.original, obligation));
-    fact(t("obligation.repaid"), show.amount(r.repaid, obligation));
-    if (r.lastRepaid) fact(t("obligation.lastRepaid"), r.lastRepaid.literal);
+    fact(t("obligation.original"), undefined, (dd) => {
+      amountInto(dd, show.amount(r.original, obligation));
+    });
+    fact(t("obligation.repaid"), undefined, (dd) => {
+      amountInto(dd, show.amount(r.repaid, obligation));
+    });
+    const repaid = r.lastRepaid;
+    if (repaid)
+      fact(t("obligation.lastRepaid"), undefined, (dd) => {
+        timeFact(dd, repaid, c.ledger);
+      });
     if (r.entities.length > 0)
       fact(t("transaction.entities"), undefined, (dd) => {
-        for (const entity of r.entities)
-          entityChip(dd, `@${entity}`, () => {
-            c.open(entityLink(entity));
-          });
+        // With their display names, as a card's entity chips.
+        const refs = r.entities.map((entity) => ({ role: "person", entity }));
+        for (const chip of entityChips(c, refs)) entityChip(dd, chip);
       });
   }
 }
@@ -116,8 +123,12 @@ function refundSection(c: PageContext, el: HTMLElement, key: string): void {
     createSpan(head, { text: shownAccount(c.ledger, line.account) });
     if (several) stateChip(head, line.state);
     const fact = factList(createEl(box, "dl", { cls: "hueke-facts" }));
-    fact(t("refund.original"), show.amount(line.original));
-    fact(t("refund.refunded"), show.amount(line.refunded));
+    fact(t("refund.original"), undefined, (dd) => {
+      amountInto(dd, show.amount(line.original));
+    });
+    fact(t("refund.refunded"), undefined, (dd) => {
+      amountInto(dd, show.amount(line.refunded));
+    });
   }
 }
 

@@ -8,7 +8,7 @@ import { twisty } from "../tree";
 import { matches, type PickerItem, rowText, onTyping } from "./items";
 import { fitBelow, floating } from "./floating";
 
-export interface FinderOptions {
+interface FinderOptions {
   /** Every item, which the search looks through. */
   readonly items: readonly PickerItem[];
   /** The items listed before anything is typed. */
@@ -28,8 +28,8 @@ export interface FinderOptions {
 
 /**
  * A list floating under its parent, to choose one item, with a search box on top when it is
- * searchable. A press outside the parent or Escape closes it. Returns what takes the focus first: the
- * search box, else the first item.
+ * searchable. A press outside the parent or Escape closes it. Returns what takes the focus first:
+ * the search box, else the first item.
  */
 export function finder(parent: HTMLElement, o: FinderOptions): HTMLElement {
   const s = searchList(parent, "hueke-finder", o);
@@ -45,7 +45,7 @@ export function finder(parent: HTMLElement, o: FinderOptions): HTMLElement {
   });
 }
 
-export interface TreeFinderOptions {
+interface TreeFinderOptions {
   /** The items as a tree; an item's children open under it. */
   readonly items: readonly PickerItem[];
   readonly searchable: boolean;

@@ -1,7 +1,12 @@
 // Amounts added up by commodity, with Core's exact arithmetic; never converted between
 // commodities.
 
-import { sumValues } from "@hueke/hueke";
+import { sumValues, type Amount } from "@hueke/hueke";
+
+/** Amounts added up by commodity, as amounts, in the order each commodity first comes. */
+export function sumAmounts(amounts: Iterable<Amount>): Amount[] {
+  return [...sumByCommodity(amounts)].map(([commodity, value]) => ({ value, commodity }));
+}
 
 /** The values added up by commodity, in the order each commodity first comes. */
 export function sumByCommodity<C>(
