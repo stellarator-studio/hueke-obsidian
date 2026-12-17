@@ -1,8 +1,8 @@
-// What the query tab shows first for one plain tag, or a group ledger's `shared:<name>`, when it is the one tag chosen: the record
-// that defines the tag's anchor, such as `%travel` on a transaction, as its transaction's card.
-// When that record is an event, a transaction with no postings, it is the event's summary: its
-// card, and what its members add up to by account type and commodity. For a primary tag, its
-// members' income or expense by category, a donut for each commodity.
+// What the query tab shows first for one plain tag, or a group ledger's `shared:<name>`, when it is
+// the one tag chosen: the record that defines the tag's anchor, such as `%travel` on a transaction,
+// as its transaction's card. When that record is an event, a transaction with no postings, it is
+// the event's summary: its card, and what its members add up to by account type and commodity. For
+// a primary tag, its members' income or expense by category, a donut for each commodity.
 
 import type { Transaction } from "@hueke/hueke";
 import { t } from "../../../i18n";
@@ -10,7 +10,7 @@ import { flowRoots, primaryTagCommodities, primaryTagShares } from "../../../led
 import { isEvent, membersOf } from "../../../ledger/events";
 import { recordOf } from "../../../ledger/memo";
 import { list, type Filters } from "../../../ledger/filters";
-import { primaryOfKey, tagList, tagTarget, textOfKey } from "../../../ledger/tags";
+import { isPrimaryTag, primaryOfKey, tagTarget, textOfKey } from "../../../ledger/tags";
 import { createDiv, createEl, createSpan } from "../../dom";
 import { accountLink } from "../../host";
 import { factList, tabStrip } from "../controls";
@@ -20,18 +20,33 @@ import type { PageContext } from "../page";
 import { timeline } from "../timeline";
 
 /**
+ * The transaction that defines the tag `key`, a posting's its transaction. Only for plain tags and
+ * a group ledger's `shared:<name>`: a scope such as `refund` names its record for another reason.
+ */
+function definingRecord(c: PageContext, key: string): Transaction | undefined {
+  if (primaryOfKey(key) === undefined) return undefined;
+  const target = tagTarget(c.ledger, key);
+  return target === undefined ? undefined : recordOf(c.ledger, target)?.transaction;
+}
+
+/** The days of the event that defines the tag `key`, when an event does. */
+export function tagPeriod(c: PageContext, key: string): Period | undefined {
+  const defining = definingRecord(c, key);
+  return defining && isEvent(defining)
+    ? { first: defining.effective.localDate, last: defining.effective.localEnd }
+    : undefined;
+}
+
+/**
  * What the query tab shows first for the tag `key`: the transaction that defines it, whatever the
- * conditions (a posting's, its transaction), then its members' totals. Only for plain tags and a
- * group ledger's `shared:<name>`: a scope such as `refund` names its record for another reason.
- * The totals are shown for an event, and for any tag some transaction has as its primary tag,
- * whether or not a record defines its anchor.
+ * conditions (`definingRecord`), then its members' totals. The totals are shown for an event, and
+ * for any tag some transaction has as its primary tag, whether or not a record defines its anchor.
  * Returns the days of an event, for the timeline to note the days outside them.
  */
 export function tagAnchor(c: PageContext, el: HTMLElement, key: string): Period | undefined {
   if (primaryOfKey(key) === undefined) return undefined;
-  const target = tagTarget(c.ledger, key);
-  const defining = target === undefined ? undefined : recordOf(c.ledger, target)?.transaction;
-  const primary = tagList(c.ledger).some((x) => x.key === key && x.primary);
+  const defining = definingRecord(c, key);
+  const primary = isPrimaryTag(c.ledger, key);
   if (!defining && !primary) return undefined;
   const top = createDiv(el, { cls: "hueke-section hueke-tag-anchor" });
   if (defining && isEvent(defining)) return eventSummary(c, top, defining, key, primary);
@@ -112,7 +127,7 @@ export function tagDonuts(
   onSwitch: (side: Side) => void,
 ): void {
   const { ledger } = c;
-  if (!tagList(ledger).some((x) => x.key === key && x.primary)) return;
+  if (!isPrimaryTag(ledger, key)) return;
   const anchor = primaryOfKey(key);
   if (anchor === undefined) return;
   const chosen = list(f.commodity);

@@ -5,7 +5,14 @@ import { DEFAULT_LEDGER_SETTINGS } from "../../srcs/ui/settings";
 import { LedgerStore, type LedgerEntry } from "../../srcs/ledger/store";
 import { CatalogView, searchEntries, type Entry } from "../../srcs/ui/views/catalog";
 import { LedgerPage, pageState } from "../../srcs/ui/views/page";
-import { accountLink, calendarLink, commodityLink, entityLink } from "../../srcs/ui/host";
+import {
+  accountLink,
+  calendarLink,
+  commodityLink,
+  entityLink,
+  postingLink,
+  tagLink,
+} from "../../srcs/ui/host";
 import { NO_FILTERS } from "../../srcs/ledger/filters";
 import { DECLARATIONS, memory } from "../helpers";
 
@@ -152,6 +159,36 @@ describe("LedgerPanel ledger choice", () => {
     expect(page.shown()).toBe(store.ledgers.get("b.hueke"));
     expect(page.shown()?.root).toBe("b.hueke");
     expect(store.ledgers.has("a.hueke")).toBe(false);
+  });
+});
+
+describe("LedgerPage query views", () => {
+  it("switches a primary tag back from its timeline to its summary", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState({ tab: "query" });
+    const summary = page.getState();
+    expect(summary).toMatchObject({ query: { view: "summary" } });
+    page.setState({ ...summary, query: { view: "timeline" } });
+    expect(page.getState()).toMatchObject({ query: { view: "timeline" } });
+    // The page keeps what a new state leaves out, so the summary must be in the state saved.
+    page.setState(summary);
+    expect(page.getState()).toMatchObject({ query: { view: "summary" } });
+  });
+
+  it("opens a new query on its summary and its donuts' own side", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState(pageState(undefined, tagLink("trip")));
+    page.setState({ ...page.getState(), query: { view: "timeline", side: "income" } });
+    page.setState({ ...page.getState(), ...pageState(undefined, tagLink("food")) });
+    expect(page.getState()).toMatchObject({ query: { view: "summary", side: "" } });
+  });
+
+  it("scrolls nowhere on a link to an account without a record", () => {
+    const page = new Page(hostOf(emptyStore()));
+    page.setState(pageState(undefined, postingLink("Assets", NO_FILTERS, "t_lunch.1")));
+    expect(page.getState()).toMatchObject({ account: { focus: { posting: "t_lunch.1" } } });
+    page.setState({ ...page.getState(), ...pageState(undefined, accountLink("Bank")) });
+    expect(page.getState()).toMatchObject({ account: { account: "Bank", focus: null } });
   });
 });
 

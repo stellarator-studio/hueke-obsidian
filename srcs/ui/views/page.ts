@@ -740,7 +740,9 @@ function linkState(link: PageLink): Record<string, unknown> {
       focus: link.focus ?? null,
     };
   else if ("mode" in link) state.account = { mode: link.mode };
-  else if ("filters" in link) state.query = { filters: link.filters, shown: 0 };
+  // A new query opens on its summary, with its donuts' own side.
+  else if ("filters" in link)
+    state.query = { filters: link.filters, shown: 0, side: "", view: "summary" };
   else if ("day" in link) state.calendar = { month: monthOf(link.day), day: link.day };
   return state;
 }

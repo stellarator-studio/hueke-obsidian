@@ -83,3 +83,164 @@ tr.hueke-error td:nth-child(2) {
     padding-right: var(--size-2-3);
   }
 }
+
+/* A group ledger's table, the same at every width: the first column, what was spent with the
+   description under it, stays on the left while the members scroll, with a line at its edge. */
+.hueke-group-rows tbody tr:not(.hueke-figure, .hueke-group-day) {
+  cursor: pointer;
+}
+
+.hueke-group-rows .hueke-group-what {
+  position: sticky;
+  left: 0;
+  background: var(--background-primary);
+  box-shadow: inset -1px 0 0 var(--background-modifier-border);
+  z-index: 1;
+}
+
+/* The first column is as wide as its contents, between bounds that grow with the view. */
+.hueke-group-box {
+  min-width: 5em;
+  max-width: clamp(7em, 30cqi, 16em);
+  overflow-wrap: anywhere;
+}
+
+/* The header row is a copy over the table, pinned under the view's pinned header while the table
+   passes under it, above the rows and below the pinned header; a script keeps its columns and
+   sideways scroll in step with the table's. On a phone it starts below the fade under the pinned
+   header, so no row shows through the fade. The table's own header row only sizes its columns. */
+.hueke-group-pin {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  overflow: hidden;
+  background: var(--background-primary);
+}
+
+.is-mobile .hueke-group-pin {
+  padding-top: var(--size-4-6);
+}
+
+.hueke-group-pin .hueke-group-rows {
+  table-layout: fixed;
+}
+
+.hueke-group-table .hueke-table-wrap {
+  position: relative;
+  z-index: 0;
+}
+
+.hueke-group-body thead th {
+  visibility: hidden;
+  height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 0;
+  border: 0;
+}
+
+.hueke-group-rows {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.hueke-group-rows tbody tr + tr td {
+  border-top: none;
+  box-shadow: inset 0 1px 0 var(--background-modifier-border-hover);
+}
+
+.hueke-group-rows tbody tr + tr td.hueke-group-what {
+  box-shadow:
+    inset 0 1px 0 var(--background-modifier-border-hover),
+    inset -1px 0 0 var(--background-modifier-border);
+}
+
+.hueke-group-pin th {
+  box-sizing: border-box;
+  overflow: hidden;
+  padding-top: var(--size-4-2);
+  padding-bottom: var(--size-4-2);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+/* The header's first cell, the column's name or the day of the rows under it, stays on the left. */
+.hueke-group-pin th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  color: var(--text-muted);
+  font-weight: var(--font-medium);
+  white-space: normal;
+  box-shadow: inset -1px 0 0 var(--background-modifier-border);
+}
+
+.hueke-group-pin th:first-child .hueke-group-date {
+  color: var(--text-normal);
+}
+
+/* On hover, the hover color over the opaque background, so scrolled columns never show through. */
+.hueke-group-rows tbody tr:not(.hueke-figure, .hueke-group-day):hover td {
+  background:
+    linear-gradient(var(--background-modifier-hover), var(--background-modifier-hover)),
+    var(--background-primary);
+}
+
+/* A day's row: a band across the table, the date and its weekday in the first cell, with an
+   accent at its start. */
+.hueke-group-rows tr.hueke-group-day td {
+  padding-top: var(--size-2-3);
+  padding-bottom: var(--size-2-3);
+  background: var(--background-secondary);
+}
+
+.hueke-group-rows tr.hueke-group-day td.hueke-group-what {
+  box-shadow:
+    inset 3px 0 0 var(--interactive-accent),
+    inset -1px 0 0 var(--background-modifier-border);
+}
+
+.hueke-group-date {
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.hueke-group-weekday {
+  margin-left: var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* A figure's code, small and muted after the value. */
+.hueke-group-unit {
+  margin-left: 0.3em;
+}
+
+/* Under what was spent, the time of day and the description, small and muted. */
+.hueke-group-sub {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.hueke-group-clock {
+  margin-right: var(--size-2-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Why a row has no figures: every member comes to zero. */
+.hueke-group-note {
+  margin-top: var(--size-2-1);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  font-style: italic;
+}
+
+.hueke-group-what .hueke-warning {
+  color: var(--hueke-warning);
+}
+
+.hueke-group-what .hueke-error {
+  color: var(--hueke-error);
+}

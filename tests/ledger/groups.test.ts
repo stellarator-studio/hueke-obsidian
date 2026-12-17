@@ -1,7 +1,11 @@
-import { Hueke, parse, query } from "@hueke/hueke";
+import { check, Hueke, parse, query } from "@hueke/hueke";
 import { describe, expect, it } from "vitest";
 import {
   groupOf,
+  groupDays,
+  groupOfTag,
+  groupRowDiagnostics,
+  groupRowsByTime,
   isGroupModule,
   pairedConverted,
   pairedPostings,
@@ -504,5 +508,76 @@ describe("use counts", () => {
     expect(tags.get("system:shared") ?? 0).toBe(0);
     const entities = new Map(entitiesByUse(hueke).map((x) => [x.id, x.count]));
     expect(entities.get("SHOP")).toBe(1);
+  });
+});
+
+describe("the group table", () => {
+  it("is the group ledger of a shared group, none for another tag", () => {
+    const hueke = ledgerOf({ "main.hueke": MAIN, "trip.hueke": GROUP });
+    expect(groupOfTag(hueke, "shared:tokyo")?.path).toBe("trip.hueke");
+    expect(groupOfTag(hueke, "tag:tokyo")).toBeUndefined();
+    expect(groupOfTag(hueke, "shared:kyoto")).toBeUndefined();
+    // An actual payment's tag names a group transaction, not the group.
+    expect(groupOfTag(hueke, "shared:tokyo:dinner")).toBeUndefined();
+  });
+  it("lists the rows by their times, as far as each is written", () => {
+    // Written out of order, one with a time of day.
+    const group = `${GROUP}
+2026-10-18T19:30 * %sushi "Sushi"
+    Expenses:Food   600 NTD
+    Pay:Card       -600 NTD @AMY
+
+2026-10-18 * %bus "Bus"
+    Expenses:Transport   100 NTD
+    Pay:Card            -100 NTD @ME
+`;
+    const hueke = ledgerOf({ "main.hueke": MAIN, "trip.hueke": group });
+    const g = groupOfTag(hueke, "shared:tokyo");
+    expect(g?.rows.map((r) => r.id)).toEqual(["dinner", "sushi", "bus"]);
+    expect(g && groupRowsByTime(g).map((r) => [r.id, r.effective.literal])).toEqual([
+      ["sushi", "2026-10-18T19:30"],
+      ["bus", "2026-10-18"],
+      ["dinner", "2026-10-20"],
+    ]);
+    expect(
+      g && groupDays(g).map((d) => [d.day, d.rows.map((r) => [r.row.id, r.clock ?? ""])]),
+    ).toEqual([
+      [
+        "2026-10-18",
+        [
+          ["sushi", "19:30"],
+          ["bus", ""],
+        ],
+      ],
+      ["2026-10-20", [["dinner", ""]]],
+    ]);
+  });
+  it("finds Core's diagnostics on a row without positions", () => {
+    const group = `${GROUP}
+2026-10-21 * %taxi "Taxi"
+    Expenses:Transport   300 NTD
+    Pay:Cash            -300 NTD
+`;
+    const hueke = ledgerOf({ "main.hueke": MAIN, "trip.hueke": group });
+    const g = groupOfTag(hueke, "shared:tokyo");
+    const [dinner, taxi] = g?.rows ?? [];
+    expect(taxi?.positions).toBeUndefined();
+    const all = check(hueke);
+    expect(g && taxi && groupRowDiagnostics(all, g, taxi).map((d) => d.code)).toEqual([
+      "shared.missing-member",
+    ]);
+    expect(g && dinner && groupRowDiagnostics(all, g, dinner)).toEqual([]);
+    // Only in the group ledger, and only within the row.
+    const [found] = g && taxi ? groupRowDiagnostics(all, g, taxi) : [];
+    const end = taxi?.span?.end ?? 0;
+    const others =
+      found === undefined
+        ? []
+        : [
+            { ...found, source: "main.hueke" },
+            { ...found, span: { start: end, end: end + 1 } },
+          ];
+    expect(others).toHaveLength(2);
+    expect(g && taxi && groupRowDiagnostics(others, g, taxi)).toEqual([]);
   });
 });

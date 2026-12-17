@@ -6,6 +6,8 @@ import {
   pairedPostings as pairsOf,
   timeOnAxis,
   type Axis,
+  type Diagnostic,
+  type GroupRow,
   type GroupLedger,
   type Hueke,
   type Id,
@@ -23,6 +25,62 @@ export function groupOf(ledger: Hueke, tx: Transaction): GroupLedger | undefined
   if (tx.origin !== undefined) return undefined;
   if (!tx.tags.some((t) => t.scope === "system" && t.ref.name === "shared")) return undefined;
   return ledger.groups.find((g) => g.path === tx.source);
+}
+
+/** The group ledger whose group is the tag `key`, `shared:<name>`; none for another tag. */
+export const groupOfTag = (ledger: Hueke, key: string): GroupLedger | undefined =>
+  ledger.groups.find((g) => `shared:${g.name}` === key);
+
+/**
+ * The rows of a group ledger's table in the order of their times, as far as each is written, in
+ * Core's order of times; rows of one time stay in written order.
+ */
+export const groupRowsByTime = (g: GroupLedger): GroupRow[] =>
+  [...g.rows].sort((a, b) => compareTimes(a.effective, b.effective));
+
+/** A day of the group table: the rows listed under it, each with its time of day if written. */
+interface GroupDay {
+  /** The day as written, such as `2026-10-18`; a time that is no single day, as written. */
+  readonly day: string;
+  readonly rows: readonly { readonly row: GroupRow; readonly clock?: string }[];
+}
+
+/**
+ * The rows of a group ledger's table by day, in the order of `groupRowsByTime`: consecutive rows
+ * of one day share it. The day and time of day are as written, without zones:
+ * `2026-10-18T19:30` is listed under `2026-10-18` at `19:30`.
+ */
+export function groupDays(g: GroupLedger): GroupDay[] {
+  const days: { day: string; rows: { row: GroupRow; clock?: string }[] }[] = [];
+  for (const row of groupRowsByTime(g)) {
+    // Without zones, as `withoutZones` in ./timeline, which imports this module.
+    const written = row.effective.literal.replace(/\[[^\]]*\]/g, "");
+    const match = /^(\d{4}-\d{2}-\d{2})(?:T(.+))?$/.exec(written);
+    const day = match?.[1] ?? written;
+    const clock = match?.[2];
+    const item = clock === undefined ? { row } : { row, clock };
+    const last = days.at(-1);
+    if (last?.day === day) last.rows.push(item);
+    else days.push({ day, rows: [item] });
+  }
+  return days;
+}
+
+/** Core's diagnostics on a group transaction of the group table: in its group ledger, within it. */
+export function groupRowDiagnostics(
+  diagnostics: readonly Diagnostic[],
+  g: GroupLedger,
+  row: GroupRow,
+): Diagnostic[] {
+  const { span } = row;
+  if (!span) return [];
+  return diagnostics.filter(
+    (d) =>
+      d.source === g.path &&
+      d.span !== undefined &&
+      d.span.start >= span.start &&
+      d.span.start < span.end,
+  );
 }
 
 /** Whether a module is a group ledger: its first record is a `module` declaration. */

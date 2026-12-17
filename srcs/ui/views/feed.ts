@@ -150,7 +150,7 @@ export function transactionCard(
  * The color of an amount, or of a headline led by it: by its sign as shown, green or red as in the
  * heatmap; neutral when it has no sign, is written as zero, or amounts are hidden.
  */
-function amountTone(
+export function amountTone(
   c: PageContext,
   amount: Amount,
   account: string | undefined,
