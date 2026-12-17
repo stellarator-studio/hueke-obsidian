@@ -1,30 +1,160 @@
 # hueke-obsidian
 
-Obsidian plugin for Hueke: reads plain-text `.hueke` ledgers in the vault with [hueke](../hueke) and shows them in views.
+Obsidian plugin for [Hueke](https://github.com/stellarator-studio/hueke), double-entry bookkeeping in plain text: reads the `.hueke` ledgers in the vault and shows them in views.
+
+> [!WARNING]
+> Hueke for Obsidian is in alpha. Views, settings and behavior may change from one version to the next, and the interface text has not been proofread in any language, English included.
+
+## Installation
+
+Hueke is not in Obsidian's community plugin list yet. To install it by hand, download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/stellarator-studio/hueke-obsidian/releases/latest) into `.obsidian/plugins/hueke/` in the vault, then enable "Hueke" under Settings → Community plugins.
+
+The plugin works on desktop and mobile.
 
 ## Features
 
+### Ledgers
+
 - Finds the ledgers in the vault: every `.hueke` file that no other file includes is a ledger root. The settings can limit the search to folders, or name root files directly. Ledgers reload when a `.hueke` file changes.
+- With no ledger in the vault, the ledger page has a button that creates one: a `.hueke` file with the device's time zone. Obsidian's new tab, the ledger page's settings menu and the plugin's settings create one too.
+- The ledger page's settings menu lists the three ledgers used last. "Manage ledgers" there opens the page that lists them all, the one shown until a ledger is chosen, each with a switch that hides it from the menu; the hidden ones are folded together. A hidden ledger's files are left as they are, and it still opens.
+- Group ledgers (Hueke's [`docs/core/group-ledgers.md`](https://github.com/stellarator-studio/hueke/blob/0.1.0/docs/core/group-ledgers.md)): a group ledger that a shared account refers to belongs to that ledger; one that nothing refers to is a ledger of its own.
+- Receivables and payables are the accounts declared with `obligation` in the ledger (Hueke's [`docs/core/obligations.md`](https://github.com/stellarator-studio/hueke/blob/0.1.0/docs/core/obligations.md)); an account only named like one is an ordinary account.
+
+### Editor
+
 - Opens `.hueke` files in the editor with syntax highlighting, and underlines the ledger's diagnostics.
-- Display settings: income and expense shown from the owner's side (income positive, expense negative; on by default), and negative figures with a minus sign or in parentheses. States are icons: cleared ✓, not cleared ○, planned (clock), cancelled ✕.
-- Interface languages: English, Spanish, Formosan Taigi and Formosan Hakka. An "Interface language" setting chooses one; by default it follows Obsidian's language, and every language other than Spanish, Taigi and Hakka falls back to English. Ledger content and Core's diagnostic messages are shown as written. Taigi is shown in Han characters or in Tâi-lô; Hakka (Sixian) in Han characters.
-- Views, each from the command palette ("Hueke: …"), showing by default the ledger of the last `.hueke` file opened. Each tab of the ledger page has its own command, which opens the page at that tab; the account and reconcile commands open the account tab's postings and reconcile modes.
+- The files open in their reading view (a setting: reading view, source mode, or Obsidian's default). Editing is in source mode, except with Obsidian's default, so Live Preview does not draw `#tag` and `- ` lines as Markdown.
+- A file's reading view lists the file itself, apart from the ledger page: the file's place in its ledger (which file includes it, what it includes), the ledger settings (the root file lists every setting in effect, written or by default), and every directive in written order, one line each, filtered by kind. A line opens its text, colored as in the editor, with its diagnostics; Balance assertions show whether they hold, and a transaction, account or commodity opens its dialog. On a phone the file's name is its title, as a note's is.
 
-| View | Shows |
-| --- | --- |
-| Hueke ledger | One ledger in tabs, chosen from the view's ⋯ menu or from its title; the ⋯ menu also hides the amounts and shows the catalog. The view's header names the tab after the page, as a note's names its folder (`Hueke ledger / Calendar`). A pinned header has the ledger in its corner, which opens a menu to choose another or open Hueke's settings, and what is the tab's own, such as the month or the query's subject; moving between tabs and queries goes into Obsidian's back and forward history. A transaction, and the records linked to one, open in a dialog over the page, the rest dimmed; one opened from another stacks above it, and dialogs are not part of the history. **Calendar**, shown first: a month in whole weeks (days of the months around it dimmed; choosing one moves to its month; a day with a Balance assertion has a pink dot in its corner), with the month as the pinned title, ‹ › beside it and a month picker under it; the chosen day's transactions below: those with a time of day on a timeline, and above it, apart, those written with a date only and then the day's Balance assertions, each opening its account's tab scrolled to it. The calendar is precise to the day: transactions whose time covers several days, such as a month, and events (transactions with no postings, such as a trip) are bars across their days, like a calendar's all-day events, thin lines on a narrow screen; the chosen day lists those that cover it first. An event's card has an `Event` chip, its days, its tags and, when it defines an anchor that records carry, what the transactions with it as their primary tag spent (else what the records carrying the tag spent) and how many records they all are; it opens the query on that tag. **Account**, after the calendar: with no account chosen, every account's balance as a collapsible tree, as of today or of the date the time condition gives, assets, liabilities and equity only, or every account's change in a period; an obligation account is one row and its obligations are not listed; an account opens it on the tab (its postings are described under the query below). **Overview**: the chosen period as the pinned title, between ‹ ›, which all its views follow; the title opens a menu of the period length (week, month, quarter or year). Under it, three views chosen as tabs. *Chart*: income and expense on the accounting time in every period of the ledger, as bars, with the net worth at each period's end as a line, in a chart that scrolls sideways by dragging or swiping, with lines where a year starts; clicking a period chooses it. Under it the chosen period as one table of two sides, row by row: the change of the assets beside the income, of the liabilities beside the expense, then under a rule the net worth's change beside the net, and the equity's; then income and expense by category as two donuts; when the ledger has primary tags, a switch, on by default, first gives each primary tag a share of its own, named by the record that defines it and opening the query on the tag. *Account changes*: how much each account changed in the chosen period, on the accounting time, as a tree. *Cash flow*: each asset account's net change in the chosen period, on the effective time, as a tree. **Obligations**: each entity's obligations, the one with the most recent posting first, opening to their postings, newest first; an obligation's own name is never shown, and a posting's title opens its linked records. **Linked records** (a dialog): an obligation's repayment and payment history, together with the records that tags other than plain ones link by the same ID, such as a refund with the transaction it refunds and how far it is refunded. A card has one mark for them: on an obligation, whether it is settled; else "Linked records". **Custom reports**: saved queries grouped by account, entity, tag, time period or metadata, totalled or counted, as a table or bar chart, saved in the plugin settings; a report's accounts and filters are its conditions. **Diagnostics**: every diagnostic of the ledger, by severity; the status bar's count opens it. **Query**: what happened under a set of conditions, where accounts, entities, tags (a tag also finds the transactions whose primary tag has its name) and breakdown names are conditions like any other, to combine freely, and commodities can be required together, as for exchanges; without any it does not search. The pinned title is the subject: one account's breadcrumb, which moves up and down the account tree; else the one entity, tag or breakdown name; else, with no account, the top of the breadcrumb, to choose one. It lists what it finds, without totals: an entity's declaration or the record that defines a tag, then a timeline. When that record is an event, it is the event's summary instead: its card, then the transactions whose primary tag it is and, apart, what carries the tag otherwise, each with its expense and income by commodity and how many they are, and the timeline notes the days before and after the event in orange. For a tag used as a primary tag, the income and expense of the transactions whose primary tag it is follow by category as two donuts, whatever the other conditions, with a menu to switch the commodity when they have several. Under one account, the timeline has its postings, sub-accounts included, with a running balance, and above it each day's net change as a calendar heatmap, green above zero and red below as amounts are shown (blue and orange with the color-blind setting), scrolling sideways, under one tab per commodity with its total; clicking a day scrolls the timeline to it; the Balance assertions on the account and under it stand at the end of their day, marked by a pink `balance` chip, red when it does not hold, with what Core reported on them; a pad's generated transaction is shown on its Balance's card instead of as postings of its own. A transaction's card shows its primary tag as a chip after the time. With no account, a transaction that itself names the entity and carries the tag chosen is one card with all its postings, and a posting that does so on its own is a card of its own. With a breakdown name, the timeline lists breakdown lines: when, where, quantity, unit price and total, whichever account they are in, with totals by commodity. The account tab switches to **Reconcile**, as of a date: opening, postings since the last Balance, closing, asserted amount, difference, and postings not yet cleared. **Transaction** (a dialog): one transaction in full, its title bar reading `Transaction | <kind> <description>` when it has a kind, such as Event, or a description; its primary tag is listed first among its tags; its source opens its place in the ledger file, and its accounts, tags and entities open the query on them, or, on an obligation or a tag of another scope, the linked records. The overview, obligations, custom reports and query tabs each keep their own conditions (the overview only a commodity; the reconcile mode only its date): the filter button left of the ⋯ menu opens a panel at the top of the pinned header, like a note's find bar, and applied conditions show as removable chips on its first row, left of the ledger. Accounts are chosen from a tree, and commodities, entities, tags and breakdown names from a list, those used most first, each with a search and several at once. The time is a date as of which or a period, chosen as tabs, in one field: clicking it opens a picker of years, months or days, with a dot where the ledger has transactions, while the text stays free to type; for a period, two picks make a range. Under the field, as it is typed, how many transactions the time finds, or that it cannot be read. The `.hueke` files open in source mode (a setting, on by default), so Live Preview does not draw `#tag` and `- ` lines as Markdown. Opens from Hueke's icon in the ribbon, from the header button of a root file, or from a root file's menu. |
-| Hueke catalog | What the ledger has, by kind: accounts, entities, tags, commodities, metadata keys, breakdown names, files. In the right sidebar. A click on an account, entity, tag, commodity or breakdown name opens the query on it; on a phone the drawer then closes. The files are the ledger's root and the files it includes, as a tree of includes, each with how many transactions it writes; a click opens the file. A file included but not found is marked so, and opens the `include` line that names it. |
+### Display
 
-The layout follows the width of each view, so the views work on phones and in narrow sidebars. Postings and transactions open the transaction dialog; only there, and in the diagnostics, does a click open the ledger file at its line. Amounts are written rounded to two places past their commodity's precision, such as `333.33 NTD` for a third of 1,000 NTD; a posting card's cost and price are shown as written. The plugin only reads: changes are made in the ledger text.
+- Income and expense shown from the owner's side (income positive, expense negative; on by default), and negative figures with a minus sign or in parentheses.
+- States are icons: cleared ✓, not cleared ○, planned (clock), cancelled ✕. A card has one only when planned or cancelled; cleared or not is told where one reconciles and in the transaction's dialog.
+- A transaction's card has its plain tags as chips; a posting's card also the other side of its transaction, such as `→ Expenses:Food`.
+- Amounts are written rounded to two places past their commodity's precision, such as `333.33 NTD` for a third of 1,000 NTD, and through the commodity's format when it has one; a posting card's cost and price are shown as written.
+- A transaction card's amount is the money that came in or went out to make it, read from the assets and liabilities: a purchase in JPY paid by a card in TWD is the TWD that left the card. A move between one's own funds shows how much moved, and an exchange what came in, with what was given small above it.
+- Money coming in and going out, and a posting raising or lowering its account, are in the heatmap's colors: green and red, or blue and orange with the color-blind setting.
+- A time written in another zone than the ledger's shows that zone as a chip with its city, such as `Tokyo`, before the time.
+- A date on a timeline opens the calendar on that day.
+- The layout follows the width of each view, so the views work on phones and in narrow sidebars.
 
-Receivables and payables are the accounts declared with `obligation` in the ledger (see hueke's `docs/core/obligations.md`); an account only named like one is an ordinary account.
+### Languages
+
+English, Spanish, Formosan Taigi and Formosan Hakka. An "Interface language" setting chooses one; by default it follows Obsidian's language, and every language other than Spanish, Taigi and Hakka falls back to English. Ledger content and Core's diagnostic messages are shown as written. Taigi is shown in Han characters or in Tâi-lô; Hakka (Sixian) in Han characters. None of the interface languages has been proofread yet.
+
+### Writing to the ledger
+
+The plugin writes ledger files only through Hueke's text patches. What it can write:
+
+- **Transactions**: a new one, from the calendar's ＋, the ledger page's ⋯ menu or the command "New transaction"; and changing, copying, marking cleared, planning, cancelling or removing one, from its dialog. The form previews the text it will write; "Write and add another" keeps it open for the next one, on the same day and paid from the same account. A planned transaction can be said to have occurred from the Calendar tab. A transaction changed is written again in Hueke's standard form, with its comments, metadata and breakdown kept in their places.
+- **Balance assertions** and **cleared marks**: from the Reconcile tab.
+- **Accounts**: a new one, with an opening balance if wanted, from the ledger page's ⋯ menu.
+- **Ledger settings** and **prices**: from their dialogs.
+
+Before it writes a transaction, a Balance assertion or an account, the plugin loads the ledger with the change in memory and lists the problems the change would add, if any; it then writes only when asked again. The notice after writing has an Undo button, which puts the file back as long as it has not changed since. Transactions that Hueke generates, such as a pad's, are changed at their source. Everything else is changed in the ledger text.
+
+A setting names the file new transactions and Balance assertions go to; without one they go to the ledger's root.
+
+## Views
+
+Each view opens from the command palette, as "Hueke: Open ledger", "Hueke: Open catalog" and one command per tab. The ledger page shows the ledger chosen in it; until one is chosen, it lists the ledgers to choose from. The catalog shows the page's ledger, or else that of the last `.hueke` file opened.
+
+### Hueke ledger
+
+One ledger in tabs. It opens from Hueke's icon in the ribbon, from the header button of a root file, or from a root file's menu, and each tab has its own command, which opens the page at that tab.
+
+The tabs follow the day's work: write what happened on the **Calendar**, **Reconcile** it with the bank, and look back in the **Overview**; then those to look things up: **Account**, **Obligations** and **Query**. The diagnostics open from the status bar, the settings menu or their command.
+
+- The ledger is chosen from the settings menu, which the page's name in the view's title opens, or in "Manage ledgers"; that menu also has the ledger's settings and Hueke's. The ⋯ menu shows the catalog, and the eye button in the header hides the amounts.
+- The view's header names the tab after the page, as a note's names its folder (`Hueke ledger / Calendar`).
+- A pinned header has the conditions set, and what is the tab's own, such as the month or the query's subject.
+- Moving between tabs and queries goes into Obsidian's back and forward history.
+- Transactions and the other records open in dialogs over the page, the rest dimmed; one opened from another stacks above it, and dialogs are not part of the history. Postings and transactions open the transaction dialog; only there, and in the diagnostics, does a click open the ledger file at its line.
+
+#### Calendar
+
+Shown first. A month in whole weeks, with the month as the pinned title, ‹ › beside it and a month picker under it. A button under it folds it to the chosen day's week, which ‹ › then move by.
+
+- **To do**, under the month, when there is any: planned transactions whose day has passed or comes within a week, each with a button that says it occurred, and statements not settled that are due by then. What is overdue comes first.
+- Planned transactions are drawn faint among the others.
+- Days of the months around are dimmed; choosing one moves to its month. A day with a Balance assertion has a pink dot in its corner.
+- The chosen day's transactions are listed below: those with a time of day on a timeline, and above it, apart, those written with a date only and then the day's Balance assertions, each opening its account's tab scrolled to it.
+- The calendar is precise to the day: transactions whose time covers several days, such as a month, and events (transactions with no postings, such as a trip) are bars across their days, like a calendar's all-day events, thin lines on a narrow screen. The chosen day lists those that cover it first.
+- An event's card has an `Event` chip, its days, its tags and, when it defines an anchor that records carry, what the transactions with it as their primary tag spent (else what the records carrying the tag spent) and how many records they all are; it opens the query on that tag.
+
+#### Account
+
+- With no account chosen: every account's balance as a collapsible tree, as of today or of the date the time condition gives, assets, liabilities and equity only. An obligation account is one row and its obligations are not listed.
+- With one account: its postings, sub-accounts included, with a running balance. Above them, each day's net change as a calendar heatmap, green above zero and red below as amounts are shown (blue and orange with the color-blind setting), scrolling sideways, under one tab per commodity with its total; clicking a day scrolls the timeline to it.
+- The Balance assertions on the account and under it stand at the end of their day, marked by a pink `balance` chip, red when it does not hold, with what Core reported on them. A pad's generated transaction is shown on its Balance's card instead of as postings of its own.
+- A button opens the account's reconciliation, and a settings button the account dialog: its declaration, type, anchor, obligation, pad account, main commodity, metadata and diagnostics, read only.
+
+#### Reconcile
+
+- With no account chosen: the asset and liability accounts, as of a date, in three groups: those with something left to do, such as postings not cleared or a Balance that does not hold; those reconciled; and those never reconciled. Each has its balance in the books.
+- With one account, as of a date: type the bank's balance to see how far the books are from it; mark postings cleared, add a missing transaction, and write the balance as an assertion. Below are the opening, the postings of the period and the closing, and apart, the earlier postings not yet cleared. The period is a calendar month, up to the date; ‹ › and a menu move between months, and the date with them, so the next account opens on the same month. An account with a billing cycle is reconciled a statement at a time instead, with what is paid of it and what is left.
+
+#### Overview
+
+The chosen period as the pinned title, between ‹ ›, which all its views but the custom reports follow; the title opens a menu of the period length (week, month, quarter or year). Under it, four views chosen as tabs, the first three with how many accounts are left to reconcile by the period's end on top:
+
+- **Chart**: income and expense on the accounting time in every period of the ledger, as bars, with the net worth at each period's end as a line, in a chart that scrolls sideways by dragging or swiping, with lines where a year starts; clicking a period chooses it. Under it, the chosen period as one table of two sides, row by row: the change of the assets beside the income, of the liabilities beside the expense, then under a rule the net worth's change beside the net, and the equity's. Then income and expense by category as two donuts; when the ledger has primary tags, a switch, on by default, first gives each primary tag a share of its own, named by the record that defines it and opening the query on the tag.
+- **Account changes**: how much each account changed in the chosen period, on the accounting time, as a tree.
+- **Cash flow**: each asset account's net change in the chosen period, on the effective time, as a tree.
+- **Custom**: saved queries grouped by account, entity, tag, time period or metadata, totalled or counted, as a table or bar chart, saved in the plugin settings. A report's accounts and filters are its conditions.
+
+#### Obligations
+
+Each entity with the total left of its obligations, the one with the most recent posting first, opening to them, one a row: when it began and what about, as its first transaction says, whether it is settled, and what is left. An obligation's own name is never shown; a row opens its linked records, with its payments.
+
+#### Query
+
+What happened under a set of conditions. Accounts, entities, tags (a tag also finds the transactions whose primary tag has its name) and breakdown names are conditions like any other, to combine freely, and commodities can be required together, as for exchanges; without any condition it does not search.
+
+- The pinned title is the subject: one account's breadcrumb, which moves up and down the account tree; else the one entity, tag or breakdown name; else, with no account, the top of the breadcrumb, to choose one.
+- It lists what it finds, without totals: an entity's declaration or the record that defines a tag, then a timeline.
+- When that record is an event, it is the event's summary instead: its card, then the transactions whose primary tag it is and, apart, what carries the tag otherwise, each with its expense and income by commodity and how many they are; the timeline notes the days before and after the event in orange.
+- For a tag used as a primary tag, the income and expense of the transactions whose primary tag it is follow by category, whatever the other conditions: tabs choose income or expense, with a donut for each commodity.
+- A transaction's card shows its primary tag as a chip after the time. With no account, a transaction that itself names the entity and carries the tag chosen is one card with all its postings, and a posting that does so on its own is a card of its own.
+- With a breakdown name, the timeline lists breakdown lines: when, where, quantity, unit price and total, whichever account they are in, with totals by commodity.
+- A group ledger's `shared:<name>` is a tag like a plain one.
+
+#### Diagnostics
+
+Every diagnostic of the ledger, by severity; the status bar's count opens it.
+
+#### Conditions
+
+The custom reports and the account, obligations and query tabs each keep their own conditions.
+
+- The filter button left of the ⋯ menu opens a panel at the top of the pinned header, like a note's find bar, and applied conditions show as removable chips on its first row.
+- Accounts are chosen from a tree, and commodities, entities, tags and breakdown names from a list, those used most first, each with a search and several at once.
+- The time is a date as of which or a period, chosen as tabs, in one field. Clicking it opens a picker of years, months or days, where those without transactions are faint, while the text stays free to type; for a period, two picks make a range. Under the field, as it is typed, how many transactions the time finds, or that it cannot be read.
+
+#### Dialogs
+
+- **Transaction**: one transaction in full, its title bar reading `Transaction | <kind> <description>` when it has a kind, such as Event, or a description, laid out as the form that writes one, with only the fields that have something in them. Its primary tag is listed first among its tags; its source opens its place in the ledger file, and its accounts, tags and entities open the query on them, or, on an obligation or a tag of another scope, the linked records.
+- **Linked records**: an obligation's repayment and payment history, together with the records that tags other than plain ones link by the same ID, such as a refund with the transaction it refunds and how far it is refunded. A card has one mark for them: on an obligation, whether it is settled; else "Linked records".
+- **Ledger settings**: the ledger's options (time zone, pad account, first day of the week, strict mode, merged income and expense, number format), each written into the root file as it is changed.
+- **Commodity**: a commodity's declaration, parent and children, precision, format with an example, aliases, metadata, transactions and diagnostics, read only.
+
+A transaction converted from a group ledger has a "Shared" chip on its shared account. An actual payment and the converted transaction it pays are one card at the payment's time, with the postings of both, and one posting on the shared account, with no "Linked records" mark between them; the transaction dialog adds the payment's time and source.
+
+### Hueke catalog
+
+What the ledger has, by kind: accounts, entities, tags, commodities, metadata keys, breakdown names, files. In the right sidebar.
+
+- A click on an account, entity, tag or breakdown name opens the query on it, and on a commodity its dialog; on a phone the drawer then closes.
+- The files are the ledger's root and the files it includes, as a tree of includes, each with how many transactions it writes; a click opens the file. A file included but not found is marked so, and opens the `include` line that names it.
+- The group ledgers the root's shared accounts refer to stand under the root at their accounts, marked as group ledgers; one not found opens its account.
 
 ## Development
 
 ### Requirements
 
 - Node 22.12 or later and pnpm, as for hueke. The conda environment `hueke` provides Node; corepack provides pnpm.
-- hueke comes from npm as `@hueke/hueke`, at the exact version in `package.json`. To work against an unreleased hueke, check it out next to this repository (`../hueke`); see "Unreleased hueke" below.
+- hueke comes from npm as `@hueke/hueke`, at the exact version in `package.json`. To work against an unreleased hueke, check out [hueke](https://github.com/stellarator-studio/hueke) next to this repository (`../hueke`); see "Unreleased hueke" below.
 
 ### Setup
 
@@ -83,3 +213,11 @@ Then enable "Hueke" under Community plugins. It finds the ledgers in the whole v
 | `srcs/obsidian/` | The Obsidian plugin: commands, vault and workspace events, settings tab, and an `ItemView` around each view |
 | `assets/` | `styles/`, one file per component; `styles.css` imports them in order, and the build inlines them into `dist/styles.css` |
 | `tests/` | Tests of `srcs/ledger/`, `srcs/i18n/` and the parts of `srcs/ui/` that run without a DOM, with ledger text through the parser |
+
+## Privacy
+
+The plugin works offline: it uses no network and sends no data, and it reads and writes only files in the vault.
+
+## License
+
+MIT; see [LICENSE](LICENSE). The released `main.js` includes [hueke](https://github.com/stellarator-studio/hueke) (MIT), [antlr4ng](https://www.npmjs.com/package/antlr4ng) (BSD-3-Clause), and [temporal-polyfill](https://www.npmjs.com/package/temporal-polyfill) with temporal-utils (MIT); their licenses are at its end.
