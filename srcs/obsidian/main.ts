@@ -33,6 +33,7 @@ import { CATALOG_VIEW, CatalogView } from "../ui/views/catalog";
 import { ModuleReader } from "../ui/views/module";
 import { openNewLedger } from "../ui/views/new-ledger";
 import { LEDGER_VIEW, LedgerPage, pageState } from "../ui/views/page";
+import { writeAgentFiles } from "./agents";
 import { openDialog } from "./dialog";
 import { hideTooltip, showTooltip } from "./tooltip";
 import { DEFAULT_SETTINGS, HuekeSettingTab, settingsFrom, type HuekeSettings } from "./settings";
@@ -290,6 +291,7 @@ export default class HuekePlugin extends Plugin {
         if (leaf.view instanceof MarkdownView && leaf.view.file?.extension === "hueke")
           this.#opened.set(leaf.view, leaf.view.file.path);
       void this.#followModes();
+      void this.#writeAgentFiles();
     });
   }
 
@@ -387,6 +389,17 @@ export default class HuekePlugin extends Plugin {
     if (!Platform.isMobile) return;
     this.app.workspace.leftSplit.collapse();
     this.app.workspace.rightSplit.collapse();
+  }
+
+  /** Keeps the instructions for AI agents in the plugin's folder; the plugin works without them. */
+  async #writeAgentFiles(): Promise<void> {
+    const { dir } = this.manifest;
+    if (dir === undefined) return;
+    try {
+      await writeAgentFiles(this.app.vault.adapter, dir);
+    } catch (error) {
+      console.error("Hueke: the instructions for AI agents were not written", error);
+    }
   }
 
   /** Creates a file and the folders it is in, then reloads, as a write does. */

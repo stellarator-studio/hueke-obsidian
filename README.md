@@ -56,6 +56,12 @@ Before it writes a transaction, a Balance assertion or an account, the plugin lo
 
 A setting names the file new transactions and Balance assertions go to; without one they go to the ledger's root.
 
+### Instructions for AI agents
+
+When it loads, the plugin keeps Hueke's instructions for AI agents in its own folder, at `.obsidian/plugins/hueke/.agents/hueke/AGENTS.md` (with the vault's configuration folder, if it is not `.obsidian`). They teach an agent to read ledgers with the `hueke` command and to write them as text. To use them, point the agent at that file, such as from an `AGENTS.md` at the root of the vault.
+
+The files follow the plugin's version: changes made to them are undone, and other files put in `.agents/hueke/` are removed, the next time the plugin loads. Instructions of your own belong elsewhere.
+
 ## Views
 
 Each view opens from the command palette, as "Hueke: Open ledger", "Hueke: Open catalog" and one command per tab. The ledger page shows the ledger chosen in it; until one is chosen, it lists the ledgers to choose from. The catalog shows the page's ledger, or else that of the last `.hueke` file opened.
@@ -154,7 +160,7 @@ What the ledger has, by kind: accounts, entities, tags, commodities, metadata ke
 ### Requirements
 
 - Node 22.12 or later and pnpm, as for hueke. The conda environment `hueke` provides Node; corepack provides pnpm.
-- hueke comes from npm as `@hueke/hueke`, at the exact version in `package.json`. To work against an unreleased hueke, check out [hueke](https://github.com/stellarator-studio/hueke) next to this repository (`../hueke`); see "Unreleased hueke" below.
+- hueke comes from npm as `@hueke/hueke`, at the version `pnpm-lock.yaml` fixes within the range in `package.json`; `pnpm update @hueke/hueke` takes the newest in the range. To work against an unreleased hueke, check out [hueke](https://github.com/stellarator-studio/hueke) next to this repository (`../hueke`); see "Unreleased hueke" below.
 
 ### Setup
 
@@ -189,7 +195,7 @@ pnpm dev            # core rebuilds ../hueke first while it is linked
 pnpm hueke:unlink   # back to the version in package.json
 ```
 
-Linking writes an override into `pnpm-workspace.yaml` and `pnpm-lock.yaml`; unlinking removes it. `pnpm check` fails while the link is there, so it is never committed. Plugin code that needs the unreleased API waits for the hueke release that has it: raise the version in `package.json` then, and commit both together.
+Linking writes an override into `pnpm-workspace.yaml` and `pnpm-lock.yaml`; unlinking removes it. `pnpm check` fails while the link is there, so it is never committed. Plugin code that needs the unreleased API waits for the hueke release that has it: raise the range in `package.json` then, so that it starts at that release, and commit both together.
 
 ### Installing into a vault
 
