@@ -28,10 +28,11 @@ export abstract class LedgerPanel {
     this.onStateChange();
   };
   /** The chosen ledger's root; "" while none is chosen. */
-  #root = "";
+  #root: string;
   /**
    * Counts the changes of ledger. It is saved with the state, so a state saved before the last
-   * change, such as an earlier step of the history, does not bring back the ledger it showed.
+   * change, such as an earlier step of the history, does not bring back the ledger it showed. At
+   * 0 the ledger is the one the panel started on, which nobody chose in it.
    */
   #rootVersion = 0;
   /** Set by a step of navigation: the next drawing starts at the top. */
@@ -41,7 +42,13 @@ export abstract class LedgerPanel {
   #controlsEl: HTMLElement | undefined;
   #bodyEl: HTMLElement | undefined;
 
-  constructor(protected readonly host: Host) {}
+  /** `root` is the ledger chosen at first, until a state names another; none without it. */
+  constructor(
+    protected readonly host: Host,
+    root = "",
+  ) {
+    this.#root = root;
+  }
 
   /**
    * Whether moving around inside the panel is navigation, kept in the platform's history (back
@@ -107,7 +114,7 @@ export abstract class LedgerPanel {
     // Panels without state of their own keep nothing.
   }
 
-  /** Called when another ledger is chosen, by the user or by the state taken. */
+  /** Called when a ledger is opened, the one shown too; not when a saved state is taken back. */
   protected ledgerChosen(_root: string): void {
     // Nothing by default.
   }
@@ -139,15 +146,26 @@ export abstract class LedgerPanel {
 
   #apply(state: unknown): void {
     const s = savedObject(state);
-    if (typeof s.ledger === "string" && s.ledger !== this.#root) {
-      const version = typeof s.ledgerVersion === "number" ? s.ledgerVersion : this.#rootVersion;
-      if (version >= this.#rootVersion) {
-        this.#root = s.ledger;
-        this.#rootVersion = version + 1;
-        if (s.ledger !== "") this.ledgerChosen(s.ledger);
+    const { ledger, ledgerVersion: version } = s;
+    // A state saved while none was chosen names none: the ledger stays.
+    if (typeof ledger === "string" && ledger !== "") {
+      if (typeof version !== "number") {
+        this.#open(ledger);
+        this.ledgerChosen(ledger);
+      } else if (version > this.#rootVersion) {
+        // Saved by a panel there before this one, on a ledger chosen in it.
+        this.#root = ledger;
+        this.#rootVersion = version;
       }
     }
     this.applyState(s);
+  }
+
+  /** Takes a ledger as the one chosen, also the one the panel started on. */
+  #open(root: string): void {
+    if (root === this.#root && this.#rootVersion > 0) return;
+    this.#root = root;
+    this.#rootVersion++;
   }
 
   /**
@@ -217,7 +235,7 @@ export abstract class LedgerPanel {
     this.scrollTo(top);
   }
 
-  /** The root of the ledger to show, loaded or not: the chosen one; none is chosen by itself. */
+  /** The root of the ledger to show, loaded or not: the chosen one, if it is there. */
   protected rootToShow(): string | undefined {
     return this.host.store.roots.has(this.#root) ? this.#root : undefined;
   }
@@ -288,11 +306,8 @@ export abstract class LedgerPanel {
         .filter(({ root }) => !hidden.has(root) || root === this.#root)
         .map(ledgerOption),
       choose: (root) => {
-        if (root !== this.#root) {
-          this.#root = root;
-          this.#rootVersion++;
-          if (root !== "") this.ledgerChosen(root);
-        }
+        this.#open(root);
+        if (root !== "") this.ledgerChosen(root);
         this.refresh();
         this.onStateChange();
       },

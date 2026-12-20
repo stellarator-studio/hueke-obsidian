@@ -64,7 +64,7 @@ The files follow the plugin's version: changes made to them are undone, and othe
 
 ## Views
 
-Each view opens from the command palette, as "Hueke: Open ledger", "Hueke: Open catalog" and one command per tab. The ledger page shows the ledger chosen in it; until one is chosen, it lists the ledgers to choose from. The catalog shows the page's ledger, or else that of the last `.hueke` file opened.
+Each view opens from the command palette, as "Hueke: Open ledger", "Hueke: Open catalog" and one command per tab. The ledger page opens on the ledger opened last; until one is, it lists the ledgers to choose from. The catalog shows the page's ledger, or else that of the last `.hueke` file opened.
 
 ### Hueke ledger
 

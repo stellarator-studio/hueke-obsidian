@@ -32,7 +32,7 @@ import { isLedgerPath, LedgerStore } from "../ledger/store";
 import { CATALOG_VIEW, CatalogView } from "../ui/views/catalog";
 import { ModuleReader } from "../ui/views/module";
 import { openNewLedger } from "../ui/views/new-ledger";
-import { LEDGER_VIEW, LedgerPage, pageState } from "../ui/views/page";
+import { LEDGER_VIEW, LedgerPage, pageState, savedLedger } from "../ui/views/page";
 import { writeAgentFiles } from "./agents";
 import { openDialog } from "./dialog";
 import { hideTooltip, showTooltip } from "./tooltip";
@@ -263,14 +263,15 @@ export default class HuekePlugin extends Plugin {
           if (!isLedgerPath(file.path) && !isLedgerPath(old)) return;
           this.store.schedule();
           // A ledger hidden, or shown lately, is so under its new name.
-          const { hiddenLedgers, recentLedgers } = this.settings;
-          if (hiddenLedgers.includes(old) || recentLedgers.includes(old)) {
+          const { hiddenLedgers, recentLedgers, lastLedger } = this.settings;
+          if ([...hiddenLedgers, ...recentLedgers, lastLedger].includes(old)) {
             const renamed = (x: string): string => (x === old ? file.path : x);
             // Nothing is drawn again until the store has found it there.
             this.settings = {
               ...this.settings,
               hiddenLedgers: hiddenLedgers.map(renamed),
               recentLedgers: recentLedgers.map(renamed),
+              lastLedger: renamed(lastLedger),
             };
             void this.saveData(this.settings);
           }
@@ -369,12 +370,13 @@ export default class HuekePlugin extends Plugin {
   }
 
   /**
-   * Opens the form for a new transaction over the ledger page; with no ledger to write it in, the
-   * page, where one is chosen or created.
+   * Opens the form for a new transaction over the ledger page, on its ledger, else the active
+   * file's, else the one opened last; with no ledger to write it in, the page, where one is chosen
+   * or created.
    */
   #newTransaction(): void {
-    const root = this.#pageRoot() ?? this.activeRoot();
-    if (root === undefined) {
+    const root = this.#pageRoot() ?? this.activeRoot() ?? this.settings.lastLedger;
+    if (!this.store.roots.has(root)) {
       void this.openView(LEDGER_VIEW);
       return;
     }
@@ -598,7 +600,7 @@ export default class HuekePlugin extends Plugin {
 
   /**
    * Opens the ledger page at a tab, on the ledger chosen in it: an open page keeps its ledger, a
-   * new one has none chosen.
+   * new one is on the ledger opened last.
    */
   #openTab(link: PageLink): void {
     void this.openView(LEDGER_VIEW, pageState(undefined, link));
@@ -610,8 +612,8 @@ export default class HuekePlugin extends Plugin {
     if (!leaf) return undefined;
     if (leaf.view instanceof PanelView) return leaf.view.panel.shownRoot();
     // A page in a tab not shown since start-up is not loaded yet; its saved state has the ledger.
-    const saved: unknown = leaf.getViewState().state?.ledger;
-    return typeof saved === "string" && this.store.roots.has(saved) ? saved : undefined;
+    const saved = savedLedger(leaf.getViewState().state, this.settings);
+    return this.store.roots.has(saved) ? saved : undefined;
   }
 
   /** Keeps the ledger pages on a ledger whose file is renamed, also those not shown yet. */
