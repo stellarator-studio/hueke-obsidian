@@ -6,7 +6,7 @@
 import { addBalance, serialize, type BalanceData, type Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
 import { halfWidth, turnedNumber } from "../../ledger/input";
-import { accountType } from "../../ledger/tree";
+import { accountMarker } from "../../ledger/tree";
 import { targetFile } from "../../ledger/write";
 import { clear, createDiv } from "../dom";
 import type { BalanceSeed } from "../host";
@@ -74,7 +74,7 @@ export class BalanceForm implements PopupContent {
     });
     date.setAttribute("aria-label", t("transaction.effective"));
     chipField(account.row, {
-      marker: (id) => accountType(c.ledger, id) ?? "none",
+      marker: (id) => accountMarker(c.ledger, id),
       read: halfWidth,
       problem: (name) => accountProblem(c.ledger, name),
       items: accountItems(ledger),
@@ -178,7 +178,7 @@ export function padAccountChip(
   chipField(parent, {
     items: accountItems(ledger),
     selected: value === "" ? [] : [value],
-    marker: (id) => accountType(ledger, id) ?? "none",
+    marker: (id) => accountMarker(ledger, id),
     read: halfWidth,
     problem: (name) => accountProblem(ledger, name),
     add: padAccount === undefined ? add : `${add} (${padAccount})`,

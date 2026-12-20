@@ -66,8 +66,8 @@ body:not(.is-phone) .modal.hueke-dialog:has(.hueke-form) {
   max-width: 100%;
 }
 
-/* A list or a text being typed takes the room left beside the other fields. */
-.hueke-form-field:has(.hueke-picker, .hueke-form-text.is-editing) {
+/* A list takes the room left beside the other fields. */
+.hueke-form-field:has(.hueke-picker) {
   flex: 1 1 16em;
 }
 
@@ -490,15 +490,6 @@ textarea.hueke-form-meta-value {
 
 .hueke-form-clock .hueke-chip-text {
   font-variant-numeric: tabular-nums;
-}
-
-/* A text takes the room left in its row while typed. */
-.hueke-form-text.is-editing {
-  flex: 1 1 16em;
-}
-
-.hueke-form-text.is-editing > input[type="text"] {
-  width: 100%;
 }
 
 /* One posting a line, the amounts in a column of their own, aligned at their end. */

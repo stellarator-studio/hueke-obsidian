@@ -30,7 +30,7 @@ import { postingNotes, referenceLabel, referenceText, transactionNotes } from ".
 import { placeOf, placeText, type Place } from "../../ledger/place";
 import { postingOrder } from "../../ledger/sides";
 import { statusOf } from "../../ledger/status";
-import { accountType } from "../../ledger/tree";
+import { accountMarker } from "../../ledger/tree";
 import { isPadTransaction } from "../../ledger/assertions";
 import { groupOf, pairedPayment, shownTransaction, withPayment } from "../../ledger/groups";
 import { obligationOf, shownAccount } from "../../ledger/navigation";
@@ -473,7 +473,7 @@ function postingHead(c: PageContext, box: HTMLElement, tx: Transaction, p: Posti
   // A posting's state is shown only where it differs from the transaction's.
   if (statusOf(tx, p) !== statusOf(tx)) statusIcon(account, statusOf(tx, p));
   createSpan(account, {
-    cls: `hueke-tree-marker hueke-type-${accountType(c.ledger, p.account) ?? "none"}`,
+    cls: `hueke-tree-marker hueke-type-${accountMarker(c.ledger, p.account)}`,
   });
   // Up to the obligation account: an obligation's own name is never shown.
   account.append(shownAccount(c.ledger, p.account));

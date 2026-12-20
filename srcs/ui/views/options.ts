@@ -18,6 +18,7 @@ import { accountItems } from "./conditions";
 import { diagnosticLine, iconButton, linkTo } from "./controls";
 import type { PageContext, PopupContent } from "./page";
 import { choicePicker } from "./pickers/choice";
+import { zoneItems } from "./pickers/items";
 
 const STRICT_KINDS = ["account", "commodity", "entity"] as const;
 const DEFAULT_MERGED_ROOT = "IncomeExpenses";
@@ -45,16 +46,6 @@ const ROWS: readonly (readonly [readonly OptionName[], MessageKey, MessageKey])[
   [["income-expense"], "options.incomeExpense", "options.incomeExpense.desc"],
   [["decimal-mark", "group-mark"], "options.numberFormat", "options.numberFormat.desc"],
 ];
-
-/** The time zones the platform knows, or none where it cannot list them. */
-export function knownTimeZones(): readonly string[] {
-  const intl = Intl as { supportedValuesOf?: (key: string) => string[] };
-  try {
-    return intl.supportedValuesOf?.("timeZone") ?? [];
-  } catch {
-    return [];
-  }
-}
 
 export class LedgerOptions implements PopupContent {
   /** Set while a change is being written and the ledger has not loaded again. */
@@ -172,16 +163,9 @@ export class LedgerOptions implements PopupContent {
       });
     };
     switch (state.name) {
-      case "timezone": {
-        const zones = knownTimeZones();
-        const all = zones.includes(settings.timezone) ? zones : [settings.timezone, ...zones];
-        single(
-          all.map((z) => ({ id: z, label: z })),
-          settings.timezone,
-          t("picker.choose"),
-        );
+      case "timezone":
+        single(zoneItems([settings.timezone]), settings.timezone, t("picker.choose"));
         return;
-      }
       case "pad-account":
         single(accountItems(c.ledger), settings.padAccount, t("options.none"));
         return;

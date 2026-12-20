@@ -2,6 +2,7 @@
 // counted by how often they are used.
 
 import { compareText } from "@hueke/hueke";
+import { knownTimeZones } from "../../../ledger/timeline";
 import { createSpan } from "../../dom";
 
 export interface PickerItem {
@@ -21,6 +22,10 @@ export interface PickerItem {
   readonly count?: number | readonly [number, number];
   readonly children?: readonly PickerItem[];
 }
+
+/** The time zones to choose from: those given first, then all the platform knows. */
+export const zoneItems = (first: Iterable<string>): PickerItem[] =>
+  [...new Set([...first, ...knownTimeZones()])].map((z) => ({ id: z, label: z }));
 
 /** How long the list waits after a keystroke before it follows, in milliseconds. */
 export const TYPING_PAUSE = 100;

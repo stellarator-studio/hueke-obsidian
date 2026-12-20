@@ -9,7 +9,7 @@ import { today } from "../../../ledger/calendar";
 import { accountBalances } from "../../../ledger/dashboard";
 import { NO_FILTERS } from "../../../ledger/filters";
 import { standings, type Standing, type StandingState } from "../../../ledger/reconciliation";
-import { accountType } from "../../../ledger/tree";
+import { accountMarker } from "../../../ledger/tree";
 import { activatable, createDiv, createEl, createSpan } from "../../dom";
 import { amountText } from "../controls";
 import type { PageContext } from "../page";
@@ -84,7 +84,7 @@ function accountRow(
   const text = createDiv(row, { cls: "hueke-reconcile-what" });
   const name = createDiv(text, { cls: "hueke-reconcile-name" });
   createSpan(name, {
-    cls: `hueke-tree-marker hueke-type-${accountType(c.ledger, s.account) ?? "none"}`,
+    cls: `hueke-tree-marker hueke-type-${accountMarker(c.ledger, s.account)}`,
   });
   createSpan(name, { text: s.account });
   const note = createDiv(text, { cls: "hueke-reconcile-note" });

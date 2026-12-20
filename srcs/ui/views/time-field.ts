@@ -13,7 +13,7 @@ import {
   type TimeParts,
 } from "../../ledger/input";
 import { perLedger } from "../../ledger/memo";
-import { zoneName } from "../../ledger/timeline";
+import { knownTimeZones, zoneName } from "../../ledger/timeline";
 import { createDiv, createSpan } from "../dom";
 import { icon } from "../icons";
 import {
@@ -29,9 +29,8 @@ import {
   type InnerPlace,
   type Place,
 } from "./chips";
-import { knownTimeZones } from "./options";
 import { dateField } from "./pickers/date";
-import type { PickerItem } from "./pickers/items";
+import { zoneItems, type PickerItem } from "./pickers/items";
 import { isTouch } from "./pickers/sheet";
 
 interface TimeFieldOptions {
@@ -50,13 +49,13 @@ interface TimeFieldOptions {
 }
 
 /** The zones to choose from: those the ledger writes first, then all. */
-const zoneItems = perLedger((ledger: Hueke): readonly PickerItem[] => {
+const ledgerZones = perLedger((ledger: Hueke): readonly PickerItem[] => {
   const used = new Set([ledger.settings.timezone]);
   for (const tx of ledger.transactions) {
     const { zone } = timeParts(tx.effective.literal);
     if (zone !== "") used.add(zone);
   }
-  return [...new Set([...used, ...knownTimeZones()])].map((z) => ({ id: z, label: z }));
+  return zoneItems(used);
 });
 
 /** The zone a text names: in full, or by the last part of its name, such as `tokyo`. */
@@ -101,7 +100,7 @@ const clockOf = (ledger: Hueke, value: TimeParts) => ({
   usual: ledger.settings.timezone,
   field: t("form.clock"),
   zoneNow: () => zoneNow(ledger.settings.timezone),
-  zones: () => zoneItems(ledger),
+  zones: () => ledgerZones(ledger),
   readZone,
 });
 

@@ -67,7 +67,7 @@ import {
   type Words,
 } from "../../ledger/record-words";
 import type { StatusKind } from "../../ledger/status";
-import { accountType } from "../../ledger/tree";
+import { accountMarker, accountType } from "../../ledger/tree";
 import { targetFile } from "../../ledger/write";
 import { clear, createDiv, createEl } from "../dom";
 import type { FormSeed } from "../host";
@@ -684,7 +684,7 @@ export class TransactionForm implements PopupContent {
       items,
       add: addText(t("page.tab.account")),
       single: true,
-      marker: (id: string) => accountType(c.ledger, id) ?? "none",
+      marker: (id: string) => accountMarker(c.ledger, id),
       sheet: t("page.tab.account"),
       read: halfWidth,
       problem: (name: string) => accountProblem(c.ledger, name),

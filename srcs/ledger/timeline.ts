@@ -61,6 +61,16 @@ export const withoutZones = (literal: string): string => literal.replace(/\[[^\]
 export const zoneName = (zone: string): string =>
   zone.slice(zone.lastIndexOf("/") + 1).replace(/_/g, " ");
 
+/** The time zones the platform knows, or none where it cannot list them. */
+export function knownTimeZones(): readonly string[] {
+  const intl = Intl as { supportedValuesOf?: (key: string) => string[] };
+  try {
+    return intl.supportedValuesOf?.("timeZone") ?? [];
+  } catch {
+    return [];
+  }
+}
+
 /** Rows by date, in their order; consecutive rows of one date share a day. */
 export function byDate<T extends { readonly date: string } = PostingRow>(
   rows: readonly T[],
