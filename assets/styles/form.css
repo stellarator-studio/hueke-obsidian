@@ -1002,6 +1002,37 @@ textarea.hueke-form-note-text {
   padding-top: var(--size-4-2);
 }
 
+/* A new ledger's parts stand apart, each with what it is for close under its field. */
+.hueke-new-ledger {
+  gap: var(--size-4-4);
+}
+
+.hueke-new-ledger-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+}
+
+/* As high as what is in it: the parts are one under the other. */
+.hueke-new-ledger .hueke-new-ledger-part > .hueke-form-field {
+  flex: none;
+}
+
+/* The language to name the roots in, on a line above them. */
+.hueke-root-language {
+  flex: 1 0 100%;
+}
+
+/* A new ledger's account roots, in columns as wide as each other, as many as fit. */
+.hueke-root-names {
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-columns: repeat(auto-fit, minmax(7em, 1fr));
+  align-items: start;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-1);
+}
+
 /* What the switches do, and the button that creates a ledger at the end of the line. */
 .hueke-ledger-bar {
   display: flex;

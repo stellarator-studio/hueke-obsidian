@@ -26,8 +26,22 @@ export const nan: Bilingual = {
   "manageLedgers.more": { hani: "猶有 {count} 本", latn: "Iáu ū {count} pún" },
   "newLedger.file": { hani: "檔案", latn: "Tóng-àn" },
   "newLedger.desc": {
-    hani: "Vault 內底的路徑。數簿的時區會是 {zone}，會使佇數簿設定改。",
-    latn: "Vault lāi-té ê lōo-kìng. Siàu-phōo ê sî-khu ē sī {zone}, ē-sái tī siàu-phōo siat-tīng kái.",
+    hani: "Vault 內底的路徑。",
+    latn: "Vault lāi-té ê lōo-kìng.",
+  },
+  "newLedger.roots": { hani: "口座的 root", latn: "Kháu-tsō ê root" },
+  "newLedger.roots.desc": {
+    hani: "逐種口座名的第一段，親像 Assets:Cash 的 Assets。無寫就用顯示的名。",
+    latn: "Ta̍k tsióng kháu-tsō miâ ê tē-it tuānn, tshin-tshiūnn Assets:Cash ê Assets. Bô siá tō iōng hián-sī ê miâ.",
+  },
+  "newLedger.roots.language": { hani: "名用的語言", latn: "Miâ iōng ê gí-giân" },
+  "newLedger.roots.unreadable": {
+    hani: "愛用字母抑是漢字起頭，袂使有空格抑是冒號這款符號，嘛袂使是 option 這款 Hueke 的關鍵字。",
+    latn: "Ài iōng jī-bó ia̍h-sī Hàn-jī khí-thâu, bē-sái ū khang-keh ia̍h-sī mōo-hō tsit khuán hû-hō, mā bē-sái sī option tsit khuán Hueke ê kuan-kiàn-jī.",
+  },
+  "newLedger.roots.taken": {
+    hani: "別種口座已經用這个名矣。",
+    latn: "Pa̍t tsióng kháu-tsō í-king iōng tsit ê miâ--ah.",
   },
   "newLedger.create": { hani: "建立", latn: "Kiàn-li̍p" },
   "newLedger.exists": { hani: "{file} 已經有檔案矣。", latn: "{file} í-king ū tóng-àn--ah." },

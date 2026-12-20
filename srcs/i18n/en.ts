@@ -13,8 +13,14 @@ export const en = {
   "manageLedgers.show": "Show in the menu",
   "manageLedgers.more": "{count} more",
   "newLedger.file": "File",
-  "newLedger.desc":
-    "A path in the vault. The ledger's time zone will be {zone}; its settings can change it.",
+  "newLedger.desc": "A path in the vault.",
+  "newLedger.roots": "Account roots",
+  "newLedger.roots.desc":
+    "The first part of account names, by type, such as Assets in Assets:Cash. Empty: the name shown.",
+  "newLedger.roots.language": "Names in",
+  "newLedger.roots.unreadable":
+    "Start with a letter, without spaces or marks such as colons; not a Hueke keyword such as option.",
+  "newLedger.roots.taken": "Another type has this name.",
   "newLedger.create": "Create",
   "newLedger.exists": "There is already a file at {file}.",
   "newLedger.hidden": "The name of a file or folder cannot start with a period.",

@@ -14,8 +14,14 @@ export const es: Messages = {
   "manageLedgers.show": "Mostrar en el menú",
   "manageLedgers.more": "{count} más",
   "newLedger.file": "Archivo",
-  "newLedger.desc":
-    "Una ruta del vault. La zona horaria del libro será {zone}; se puede cambiar en sus ajustes.",
+  "newLedger.desc": "Una ruta del vault.",
+  "newLedger.roots": "Raíces de las cuentas",
+  "newLedger.roots.desc":
+    "La primera parte del nombre de las cuentas, por tipo, como Assets en Assets:Cash. Vacío: el nombre que se muestra.",
+  "newLedger.roots.language": "Nombres en",
+  "newLedger.roots.unreadable":
+    "Debe empezar por una letra, sin espacios ni signos como los dos puntos, y no ser una palabra clave de Hueke como option.",
+  "newLedger.roots.taken": "Otro tipo ya tiene este nombre.",
   "newLedger.create": "Crear",
   "newLedger.exists": "Ya hay un archivo en {file}.",
   "newLedger.hidden": "El nombre de un archivo o carpeta no puede empezar por un punto.",

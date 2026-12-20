@@ -16,7 +16,7 @@ The plugin works on desktop and mobile.
 ### Ledgers
 
 - Finds the ledgers in the vault: every `.hueke` file that no other file includes is a ledger root. The settings can limit the search to folders, or name root files directly. Ledgers reload when a `.hueke` file changes.
-- With no ledger in the vault, the ledger page has a button that creates one: a `.hueke` file with the device's time zone. Obsidian's new tab, the ledger page's settings menu and the plugin's settings create one too.
+- With no ledger in the vault, the ledger page has a button that creates one: a `.hueke` file with a time zone, at first the device's, and names for the account roots, such as `資產` for `Assets`. The names are filled in in the interface language, or in another chosen for them alone; a root left empty keeps its built-in name. Obsidian's new tab, the ledger page's settings menu and the plugin's settings create one too.
 - The ledger page's settings menu lists the three ledgers used last. "Manage ledgers" there opens the page that lists them all, the one shown until a ledger is chosen, each with a switch that hides it from the menu; the hidden ones are folded together. A hidden ledger's files are left as they are, and it still opens.
 - Group ledgers (Hueke's [`docs/core/group-ledgers.md`](https://github.com/stellarator-studio/hueke/blob/0.1.0/docs/core/group-ledgers.md)): a group ledger that a shared account refers to belongs to that ledger; one that nothing refers to is a ledger of its own.
 - Receivables and payables are the accounts declared with `obligation` in the ledger (Hueke's [`docs/core/obligations.md`](https://github.com/stellarator-studio/hueke/blob/0.1.0/docs/core/obligations.md)); an account only named like one is an ordinary account.

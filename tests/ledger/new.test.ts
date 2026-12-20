@@ -3,9 +3,13 @@ import {
   isHiddenPath,
   ledgerPath,
   newLedgerText,
+  ROOT_LANGUAGES,
+  rootProblems,
+  withRootsIn,
   scopeWith,
   usualPath,
 } from "../../srcs/ledger/new";
+import { LOCALES } from "../../srcs/i18n";
 import { LedgerStore } from "../../srcs/ledger/store";
 import { DEFAULT_LEDGER_SETTINGS } from "../../srcs/ui/settings";
 import { memory } from "../helpers";
@@ -61,5 +65,58 @@ describe("newLedgerText", () => {
     store.want("main.hueke");
     await store.reload();
     expect(store.ledgers.get("main.hueke")?.diagnostics).toEqual([]);
+  });
+
+  it("declares the roots named otherwise than the built-in ones, with their types", async () => {
+    const roots = { asset: " 資產 ", liability: "", income: "Income", expense: "費用" };
+    const text = newLedgerText("main.hueke", "Asia/Taipei", roots);
+    expect(text).toBe(
+      "option timezone Asia/Taipei\n\naccount-root 資產 asset\n\naccount-root 費用 expense\n",
+    );
+    const store = new LedgerStore(memory({ "main.hueke": text }), () => DEFAULT_LEDGER_SETTINGS);
+    store.want("main.hueke");
+    await store.reload();
+    expect(store.ledgers.get("main.hueke")?.diagnostics).toEqual([]);
+  });
+});
+
+describe("rootProblems", () => {
+  it("has none for empty names, the built-in ones, and others Core reads", () => {
+    expect(rootProblems({}).size).toBe(0);
+    expect(rootProblems({ asset: "  ", equity: "Equity", expense: "費用" }).size).toBe(0);
+  });
+
+  it("finds a name that cannot start an account name", () => {
+    for (const name of ["A:B", "A B", "A,B", "1st", "a;b", "option"])
+      expect([name, ...rootProblems({ asset: name })]).toEqual([name, ["asset", "unreadable"]]);
+  });
+
+  it("finds a name two types have, also a built-in one that is kept", () => {
+    expect([...rootProblems({ asset: "Money", expense: "Money" })]).toEqual([
+      ["asset", "taken"],
+      ["expense", "taken"],
+    ]);
+    expect([...rootProblems({ asset: "Income" })]).toEqual([["asset", "taken"]]);
+    expect(rootProblems({ asset: "Income", income: "Earnings" }).size).toBe(0);
+  });
+});
+
+describe("ROOT_LANGUAGES", () => {
+  it("has every interface language", () => {
+    expect(ROOT_LANGUAGES.map((l) => l.code)).toEqual(expect.arrayContaining([...LOCALES]));
+  });
+
+  it("names the roots as Core can read", () => {
+    for (const language of ROOT_LANGUAGES)
+      expect([language.code, ...rootProblems(withRootsIn({}, language))]).toEqual([language.code]);
+  });
+
+  it("changes the names of another language, and keeps the user's own", () => {
+    const [english, spanish, chinese] = ROOT_LANGUAGES;
+    if (!english || !spanish || !chinese) throw new Error("missing a language");
+    const mixed = withRootsIn({ ...chinese.names, asset: "錢" }, spanish);
+    expect(mixed).toEqual({ ...spanish.names, asset: "錢" });
+    expect(withRootsIn(mixed, english)).toEqual({ asset: "錢" });
+    expect(withRootsIn({ asset: "Assets", income: " " }, chinese)).toEqual(chinese.names);
   });
 });
