@@ -82,6 +82,7 @@ export class BalanceForm implements PopupContent {
       add: addText(t("page.tab.account")),
       single: true,
       fixed: true,
+      sheet: t("page.tab.account"),
       onChange: (selected) => {
         this.#account = selected[0] ?? "";
         this.#foot.changed();
@@ -183,6 +184,7 @@ export function padAccountChip(
     problem: (name) => accountProblem(ledger, name),
     add: padAccount === undefined ? add : `${add} (${padAccount})`,
     single: true,
+    sheet: t("options.padAccount"),
     onChange: (selected) => {
       onChange(selected[0] ?? "");
     },

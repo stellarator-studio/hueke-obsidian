@@ -55,6 +55,11 @@
   flex: none;
 }
 
+/* Chips are as wide as they are; the list in their place takes the room it needs. */
+.hueke-conditions .hueke-picker-field-wrap:not(.hueke-time, :has(.hueke-picker)) {
+  flex: 0 1 auto;
+}
+
 .hueke-mode-bar .hueke-tabs {
   flex: 0 1 auto;
 }

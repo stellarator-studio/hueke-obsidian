@@ -54,22 +54,6 @@
   border: var(--input-border-width) solid var(--background-modifier-border);
   border-radius: var(--input-radius);
   background: var(--background-modifier-form-field);
-  cursor: pointer;
-}
-
-.hueke-picker-field:focus-visible {
-  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
-  outline: none;
-}
-
-.hueke-picker-chips {
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.hueke-picker-placeholder {
-  color: var(--text-faint);
 }
 
 .hueke-picker-chevron {
@@ -85,10 +69,6 @@
   left: 0;
   right: 0;
   min-width: 16em;
-}
-
-.hueke-picker-drop .search-input-container {
-  margin: var(--size-4-2);
 }
 
 .hueke-picker-list {
@@ -412,20 +392,17 @@
   font-size: var(--font-ui-smaller);
 }
 
-/* An inline picker: the chips and the text typed after them share one box, as a text field. */
-/* The chips and the text in an inline picker sit on one line, aligned alike in every picker. */
-.hueke-picker.is-inline .hueke-picker-field {
+/* The chips and the text typed after them share one box, as a text field. */
+.hueke-picker .hueke-picker-field {
   flex-wrap: wrap;
   cursor: text;
-  align-items: center;
-  min-height: var(--input-height);
 }
 
-.hueke-picker.is-inline .hueke-picker-field:focus-within {
+.hueke-picker .hueke-picker-field:focus-within {
   box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
 }
 
-.hueke-picker.is-inline .hueke-picker-chips {
+.hueke-picker .hueke-picker-chips {
   display: contents;
 }
 
@@ -446,13 +423,13 @@
   outline: none;
 }
 
-.hueke-picker.is-inline .hueke-picker-chevron {
+.hueke-picker .hueke-picker-chevron {
   margin-inline-start: auto;
   cursor: pointer;
 }
 
-/* In an inline picker the chips wrap with the text; a long one is cut short instead of overflowing. */
-.hueke-picker.is-inline .hueke-chip {
+/* The chips wrap with the text; a long one is cut short instead of overflowing. */
+.hueke-picker .hueke-chip {
   flex-shrink: 1;
   min-width: 0;
   max-width: 100%;
@@ -481,7 +458,36 @@
   box-shadow: var(--shadow-s);
 }
 
-.hueke-finder .search-input-container[hidden] {
+/* Only the list in it scrolls, however little room the box has: one scrollbar, not one in another. */
+.hueke-picker-drop:not([hidden]),
+.hueke-floating.hueke-finder,
+.hueke-finder .hueke-picker {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.hueke-finder .hueke-picker,
+.hueke-finder .hueke-picker-drop,
+.hueke-picker-list {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+.hueke-finder .hueke-picker-field {
+  flex: none;
+}
+
+/* In a box of its own the list is in the box, under the search, without a frame. */
+.hueke-finder .hueke-picker-drop {
+  position: static;
+  min-width: 0;
+  margin-top: var(--size-4-1);
+  border: none;
+  box-shadow: none;
+}
+
+.hueke-finder .hueke-picker-chevron {
   display: none;
 }
 
@@ -506,10 +512,6 @@
   border-radius: var(--radius-m);
   background: var(--background-primary);
   box-shadow: var(--shadow-s);
-}
-
-.hueke-floating .search-input-container {
-  margin: var(--size-4-1) var(--size-4-1) var(--size-4-2);
 }
 
 .hueke-floating.hueke-month-picker {
@@ -637,8 +639,6 @@
     padding-block: var(--size-4-2);
   }
 
-  .hueke-picker-drop input,
-  .hueke-finder input,
   .hueke-picker-field input.hueke-picker-input,
   .hueke-date input {
     font-size: 16px;

@@ -37,6 +37,7 @@ The plugin works on desktop and mobile.
 - Money coming in and going out, and a posting raising or lowering its account, are in the heatmap's colors: green and red, or blue and orange with the color-blind setting.
 - A time written in another zone than the ledger's shows that zone as a chip with its city, such as `Tokyo`, before the time.
 - A date on a timeline opens the calendar on that day.
+- A value chosen from many, such as an account or a time zone, opens a list with a search: in place or under its button, and on a touch screen from the bottom, with the search above the keyboard.
 - The layout follows the width of each view, so the views work on phones and in narrow sidebars.
 
 ### Languages

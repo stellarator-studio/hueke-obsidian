@@ -44,7 +44,7 @@ describe("choicePicker", () => {
     { id: "NAT", label: "NAT" },
     { id: "AMY", label: "AMY" },
   ];
-  /** An inline picker, open at once, that takes new values. */
+  /** A picker, open at once, that takes new values. */
   function picker(
     o: {
       readonly selected?: readonly string[];
@@ -60,8 +60,6 @@ describe("choicePicker", () => {
       items,
       selected: o.selected ?? [],
       placeholder: "Search",
-      inline: true,
-      open: true,
       ...(o.create !== false && { create: true }),
       ...(o.read && { read: o.read }),
       ...(o.problem && { problem: o.problem }),

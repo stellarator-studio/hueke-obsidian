@@ -885,6 +885,20 @@ textarea.hueke-form-note-text {
   display: contents;
 }
 
+/* Outside the forms a chip is as high as the other controls, as the list in its place is. */
+:is(.hueke-option-control, .hueke-field) .hueke-chip-field > .hueke-chip {
+  box-sizing: border-box;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--input-height);
+  font-size: var(--font-ui-small);
+}
+
+:is(.hueke-option-control, .hueke-field) .hueke-chip-value {
+  color: var(--text-normal);
+}
+
 .hueke-chip-field.is-editing {
   display: flex;
   flex-wrap: wrap;
@@ -906,6 +920,16 @@ textarea.hueke-form-note-text {
 .hueke-chip-field .hueke-chip-text {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Clear enough to tell a chip that opens a list or a menu from one that only shows a value. */
+.hueke-chip .hueke-menu-chevron {
+  color: var(--text-muted);
+}
+
+.hueke-chip .hueke-menu-chevron svg {
+  width: 14px;
+  height: 14px;
 }
 
 .hueke-chip-name {

@@ -308,6 +308,10 @@ button.hueke-menu-button:hover,
   height: 12px;
 }
 
+.hueke-menu-button[aria-expanded="true"] .hueke-menu-chevron {
+  transform: rotate(180deg);
+}
+
 /* The breadcrumb, all bold; its ":" stands out between the names. */
 .hueke-breadcrumb.hueke-path,
 .hueke-crumb.hueke-crumb-parent {

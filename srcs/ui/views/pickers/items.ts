@@ -60,6 +60,13 @@ export function matches(item: PickerItem, query: string): boolean {
   return [item.id, item.label, item.title ?? ""].some((x) => x.toLocaleLowerCase().includes(q));
 }
 
+/** Whether an item's own name has the search in it, or its display name, not the ID's other parts. */
+export function matchesName(item: PickerItem, query: string): boolean {
+  const q = query.trim().toLocaleLowerCase();
+  const names = [item.label, ...(item.title?.split(" \u00b7 ").slice(1) ?? [])];
+  return names.some((x) => x.toLocaleLowerCase().includes(q));
+}
+
 /** A row's label, and its note at the end. */
 export function rowText(row: HTMLElement, item: PickerItem): void {
   if (item.marker !== undefined)

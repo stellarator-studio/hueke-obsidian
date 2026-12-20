@@ -248,7 +248,7 @@ export class OverviewTab implements PageTab<OverviewState> {
     const wrap = createDiv(row, { cls: "hueke-chart-commodity" });
     const button = createEl(wrap, "button", {
       cls: "hueke-menu-button",
-      attr: { "aria-label": t("page.commodity"), "aria-haspopup": "listbox" },
+      attr: { "aria-label": t("page.commodity") },
     });
     icon(createSpan(button, { cls: "hueke-menu-icon" }), "coins");
     if (single !== undefined) createSpan(button, { text: single });
@@ -257,34 +257,20 @@ export class OverviewTab implements PageTab<OverviewState> {
       if (chart && target !== undefined) createSpan(button, { cls: "hueke-unit", text: target });
     }
     icon(createSpan(button, { cls: "hueke-menu-chevron" }), "chevron-down");
-    let open = false;
-    button.addEventListener("click", () => {
-      if (open) {
-        wrap.querySelector(".hueke-floating")?.remove();
-        open = false;
-        return;
-      }
-      open = true;
-      const first = finder(wrap, {
-        items,
-        suggested,
-        current,
-        searchable: items.length > SUGGESTED,
-        onChoose: (x) => {
-          if (x === ALL || x.startsWith(ALL_IN)) {
-            this.#commodity = undefined;
-            const to = x.slice(ALL_IN.length);
-            if (x !== ALL) this.#convertTo = to === report ? undefined : to;
-          } else this.#commodity = x;
-          c.redraw();
-        },
-        onClose: (by) => {
-          open = false;
-          if (by === "escape") button.focus();
-        },
-      });
-      first.focus();
-    });
+    const toggle = finder(button, wrap, t("page.commodity"), () => ({
+      items,
+      suggested,
+      now: current,
+      onChoose: (x) => {
+        if (x === ALL || x.startsWith(ALL_IN)) {
+          this.#commodity = undefined;
+          const to = x.slice(ALL_IN.length);
+          if (x !== ALL) this.#convertTo = to === report ? undefined : to;
+        } else this.#commodity = x;
+        c.redraw();
+      },
+    }));
+    button.addEventListener("click", toggle);
   }
 
   /**

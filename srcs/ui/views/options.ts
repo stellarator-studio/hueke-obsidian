@@ -13,11 +13,12 @@ import {
   type OptionState,
 } from "../../ledger/options";
 import { placeOf, placeText } from "../../ledger/place";
+import { accountMarker } from "../../ledger/tree";
 import { createDiv, createEl, createSpan } from "../dom";
+import { addText, chipField, settingChip } from "./chips";
 import { accountItems } from "./conditions";
 import { diagnosticLine, iconButton, linkTo } from "./controls";
 import type { PageContext, PopupContent } from "./page";
-import { choicePicker } from "./pickers/choice";
 import { zoneItems } from "./pickers/items";
 
 const STRICT_KINDS = ["account", "commodity", "entity"] as const;
@@ -146,28 +147,29 @@ export class LedgerOptions implements PopupContent {
     const set = (value: string | undefined): void => {
       void this.#set(c, state.name, value);
     };
-    const single = (
-      items: Parameters<typeof choicePicker>[1]["items"],
-      value: string | undefined,
-      placeholder: string,
-    ): void => {
-      choicePicker(el, {
-        items,
-        selected: value === undefined ? [] : [value],
-        placeholder,
-        single: true,
-        label: (id) => id,
-        onChange: (selected) => {
-          set(selected[0]);
-        },
-      });
-    };
     switch (state.name) {
       case "timezone":
-        single(zoneItems([settings.timezone]), settings.timezone, t("picker.choose"));
+        // Always one: the button that resets the setting is what takes it away.
+        settingChip(el, {
+          field: t("options.timezone"),
+          items: zoneItems([settings.timezone]),
+          value: settings.timezone,
+          onChange: set,
+        });
         return;
       case "pad-account":
-        single(accountItems(c.ledger), settings.padAccount, t("options.none"));
+        chipField(el, {
+          items: accountItems(c.ledger),
+          selected: settings.padAccount === undefined ? [] : [settings.padAccount],
+          marker: (id) => accountMarker(c.ledger, id),
+          add: addText(t("options.padAccount")),
+          single: true,
+          create: false,
+          sheet: t("options.padAccount"),
+          onChange: ([account]) => {
+            set(account);
+          },
+        });
         return;
       case "week-start":
         this.#select(

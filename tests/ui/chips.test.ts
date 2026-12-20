@@ -28,6 +28,7 @@ function field(o: Partial<ChipFieldOptions> = {}, touch = false) {
     items: [named("NAT"), named("AMY")],
     selected: [],
     add: "+ Entity",
+    sheet: "Entity",
     label: (id) => `@${id}`,
     onChange: (selected) => chosen.push(selected),
     ...o,
@@ -171,6 +172,7 @@ describe("chipField", () => {
       items: [named("trip")],
       selected: [],
       add: "+ Primary tag",
+      sheet: "Primary tag",
       single: true,
       adds: adds as unknown as HTMLElement,
       onChange: (v) => chosen.push(v),
@@ -354,15 +356,11 @@ describe("chipField in a sheet", () => {
     expect(next).toBe(0);
   });
 
-  it("is for touch, and for the fields that ask for it", () => {
+  it("is for touch only", () => {
     const mouse = field({ sheet: "Entities" });
     mouse.open();
     expect(mouse.el.all("hueke-picker")).toHaveLength(1);
     expect(mouse.el.ownerDocument.body.all("hueke-sheet")).toEqual([]);
-    const plain = field({}, true);
-    plain.open();
-    expect(plain.el.all("hueke-picker")).toHaveLength(1);
-    expect(plain.el.ownerDocument.body.all("hueke-sheet")).toEqual([]);
   });
 });
 

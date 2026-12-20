@@ -60,7 +60,6 @@ export class ReconcileTab implements PageTab<ReconcileState> {
     this.#account = state.account;
     this.#at = state.at;
     this.#one.restore(state);
-    this.#crumbs.reset();
   }
 
   /**

@@ -6,6 +6,7 @@
 import { t } from "../../i18n";
 import { activatable, clear, createDiv, createEl, createSpan } from "../dom";
 import type { Host } from "../host";
+import { icon } from "../icons";
 import type { LineParts } from "../../ledger/breakdown-lines";
 import { clockNow, halfWidth, readClock, typedAmount } from "../../ledger/input";
 import { zoneName } from "../../ledger/timeline";
@@ -185,6 +186,8 @@ interface ValueChipOptions {
   readonly edit?: () => void;
   /** Its ×; without it the value stays. */
   readonly remove?: () => void;
+  /** A small ▾ at its end: pressing it opens a list or a menu. */
+  readonly arrow?: boolean;
 }
 
 /** A chip of a value. */
@@ -209,6 +212,7 @@ export function valueChip(parent: HTMLElement, text: string, o: ValueChipOptions
     });
   }
   if (o.remove) removeMark(chip, o.remove);
+  if (o.arrow) icon(createSpan(chip, { cls: "hueke-menu-chevron" }), "chevron-down");
   return chip;
 }
 
@@ -233,6 +237,10 @@ export interface ChipFieldOptions extends AddPlace {
   readonly oneByOne?: boolean;
   /** The value has no ×, such as a posting's account: choosing again replaces it. */
   readonly fixed?: boolean;
+  /** A small ▾ at the end of a value's chip, as where it stands alone as a setting. */
+  readonly arrow?: boolean;
+  /** Choosing an item covers the items under it; a chip pressed then opens the whole list. */
+  readonly nested?: boolean;
   /** Whether a text no item has can be a new value; it can by default. */
   readonly create?: boolean;
   readonly cls?: string;
@@ -250,8 +258,11 @@ export interface ChipFieldOptions extends AddPlace {
    * On a touch screen the list opens in a sheet with this title, at the bottom of the window, in
    * place of the chip.
    */
-  readonly sheet?: string;
-  /** How a value is written on its chip, such as `@NAT`; the value itself by default. */
+  readonly sheet: string;
+  /**
+   * How a value is written on its chip, such as `@NAT`; by default as its item is labelled, or
+   * itself without one.
+   */
   readonly label?: (id: string) => string;
   onChange(selected: readonly string[]): void;
   /** For one value: runs once it is chosen and its chip is back, such as to ask for the next. */
@@ -267,13 +278,14 @@ export function chipField(parent: HTMLElement, o: ChipFieldOptions): Place {
   let selected = [...o.selected];
   /** The value whose chip was pressed, which the next chosen replaces; none to add one. */
   let replaced: string | undefined;
-  const label = (id: string): string => o.label?.(id) ?? id;
+  const item = (id: string): PickerItem | undefined => o.items.find((i) => i.id === id);
+  const label = o.label ?? ((id) => item(id)?.label ?? id);
   const change = (next: readonly string[]): void => {
     selected = [...next];
     o.onChange(selected);
   };
   /** The search list, which ends by bringing the chips back: at once when chosen, or by `leave`. */
-  const list = (p: InnerPlace, leave: () => void): Omit<ChoiceOptions, "inline" | "open"> => {
+  const list = (p: InnerPlace, leave: () => void): ChoiceOptions => {
     let chosen = false;
     const now = replaced;
     const one = o.single === true || o.oneByOne === true || now !== undefined;
@@ -284,6 +296,9 @@ export function chipField(parent: HTMLElement, o: ChipFieldOptions): Place {
       selected: now !== undefined ? [now] : o.fixed || o.oneByOne ? [] : selected,
       placeholder: t("picker.search"),
       create: o.create !== false,
+      ...(o.nested && { nested: true }),
+      // Not in the field, so typing goes at once; marked in the list.
+      ...(o.fixed && selected[0] !== undefined && { now: selected[0] }),
       label,
       ...(o.read && { read: o.read }),
       ...(o.problem && { problem: o.problem }),
@@ -329,17 +344,19 @@ export function chipField(parent: HTMLElement, o: ChipFieldOptions): Place {
       return;
     }
     valueChip(p.box, label(id), {
-      title: id,
+      // Not the value itself: an obligation's own name is never shown.
+      title: item(id)?.title ?? label(id),
       ...(o.chip !== undefined && { cls: o.chip }),
       ...(o.marker && { marker: o.marker(id) }),
       ...(open && { edit }),
       ...(open && !o.fixed && { remove }),
+      ...(open && o.arrow && { arrow: true }),
     });
   };
   const chips = (p: InnerPlace): void => {
     const open = (id?: string): void => {
-      replaced = o.single ? undefined : id;
-      if (o.sheet === undefined || !isTouch(p.box)) {
+      replaced = o.single || o.nested ? undefined : id;
+      if (!isTouch(p.box)) {
         p.open();
         return;
       }
@@ -366,8 +383,6 @@ export function chipField(parent: HTMLElement, o: ChipFieldOptions): Place {
       ...list(p, () => {
         p.leave();
       }),
-      inline: true,
-      open: true,
     });
     if (alone) for (const id of selected.slice(at + 1)) drawValue(p, id);
     return undefined;
@@ -1225,6 +1240,30 @@ export function flagChip(parent: HTMLElement, o: FlagChipOptions): void {
     });
   };
   draw(o.value);
+}
+
+interface SettingChipOptions {
+  readonly field: string;
+  readonly items: readonly PickerItem[];
+  readonly value: string;
+  onChange(value: string): void;
+}
+
+/** One value that is always set, chosen from a search list, such as a ledger's time zone. */
+export function settingChip(parent: HTMLElement, o: SettingChipOptions): void {
+  chipField(parent, {
+    items: o.items,
+    selected: [o.value],
+    add: addText(o.field),
+    single: true,
+    fixed: true,
+    arrow: true,
+    create: false,
+    sheet: o.field,
+    onChange: ([value]) => {
+      if (value !== undefined) o.onChange(value);
+    },
+  });
 }
 
 interface MenuChipOptions<T extends string> {

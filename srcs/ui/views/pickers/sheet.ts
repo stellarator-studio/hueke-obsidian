@@ -155,7 +155,7 @@ export function bottomSheet(anchor: HTMLElement, o: SheetOptions): BottomSheet {
 export function sheetPicker(
   anchor: HTMLElement,
   label: string,
-  o: Omit<ChoiceOptions, "inline" | "open" | "sheet">,
+  o: Omit<ChoiceOptions, "boxed">,
 ): void {
   let closed = false;
   const close = (): void => {
@@ -173,5 +173,5 @@ export function sheetPicker(
     },
   });
   sheet.el.classList.add("hueke-sheet-picker");
-  choicePicker(sheet.el, { ...o, inline: true, open: true, sheet: true, onClose: close });
+  choicePicker(sheet.el, { ...o, boxed: true, onClose: close });
 }
