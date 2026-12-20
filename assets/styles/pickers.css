@@ -478,6 +478,11 @@
   flex: none;
 }
 
+/* For a moment as it opens, to see whether the dialog it is in scrolls without it. */
+.hueke-picker-drop.is-measured {
+  max-height: 0;
+}
+
 /* In a box of its own the list is in the box, under the search, without a frame. */
 .hueke-finder .hueke-picker-drop {
   position: static;

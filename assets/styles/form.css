@@ -12,6 +12,7 @@
  * while one is open, and kept a little after, so a press that closes it lands where it was aimed.
  */
 .hueke-form {
+  padding-bottom: max(var(--hueke-form-keyboard, 0px), var(--hueke-form-room, 0px));
   transition: padding-bottom 0s linear 0.3s;
 }
 
@@ -20,15 +21,17 @@
  * while typing in the form itself: a sheet has its own place, and the form behind it stays still.
  */
 .hueke-form:has(input:focus:not([readonly]), textarea:focus) {
-  padding-bottom: var(--keyboard-height, 0px);
+  --hueke-form-keyboard: var(--keyboard-height, 0px);
 }
 
-.hueke-form:has(
-  .hueke-picker-drop:not([hidden]),
-  .hueke-date-drop:not([hidden]),
-  .hueke-clock-drop:not([hidden])
-) {
-  padding-bottom: 14em;
+.hueke-form:has(.hueke-date-drop:not([hidden]), .hueke-clock-drop:not([hidden])) {
+  --hueke-form-room: 14em;
+  transition-delay: 0s;
+}
+
+/* Under a list only as much as it needs, which is set as it opens. */
+.hueke-form:has(.hueke-picker-drop:not([hidden])) {
+  --hueke-form-room: var(--hueke-list-room, 14em);
   transition-delay: 0s;
 }
 

@@ -3,7 +3,7 @@
 // under the field; in a sheet it is over the fields, away from the keyboard.
 
 import { clear, createDiv, createEl } from "../../dom";
-import { fitBelow } from "./floating";
+import { openBelow } from "./floating";
 import { matches, rowText, type PickerItem } from "./items";
 
 /** How many values are listed at most; typing finds the others. */
@@ -92,9 +92,10 @@ export function suggestInput(parent: HTMLElement, o: SuggestOptions): HTMLInputE
       at = 0;
       rows[at]?.classList.add("is-at");
     }
+    const was = !drop.hidden;
     // Typed in full already, there is nothing left to take.
     setOpen(found.length > 0 && !(typed && found.length === 1 && found[0]?.id === query));
-    if (!drop.hidden && !box.closest(".hueke-sheet")) fitBelow(drop);
+    if (!drop.hidden && !was && !box.closest(".hueke-sheet")) openBelow(drop);
   };
   /** One value gives way to another whole: what is typed goes in its place, not within it. */
   const whole = (): void => {

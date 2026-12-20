@@ -8,7 +8,7 @@ import { activatable, clear, createDiv, createEl, createSpan } from "../../dom";
 import { icon } from "../../icons";
 import { twisty } from "../tree";
 import { matches, matchesName, type PickerItem, rowText, onTyping } from "./items";
-import { closeOnOutside, fitBelow } from "./floating";
+import { closeOnOutside, openBelow } from "./floating";
 import { drawInSteps } from "../steps";
 
 export interface ChoiceOptions {
@@ -124,7 +124,7 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
     // In a sheet nothing scrolls for it: what is behind the sheet stays still.
     if (focus) search.focus({ preventScroll: o.boxed === true });
     drawList();
-    if (!o.boxed) fitBelow(drop);
+    if (!o.boxed && !was) openBelow(drop);
   };
   const change = (next: string[]): void => {
     selected = next;
