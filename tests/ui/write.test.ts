@@ -1133,9 +1133,10 @@ describe("TransactionForm other fields of a posting", () => {
       "a price in total",
       (form) => {
         const box = form.edit(ADD_PRICE, form.partAdds(0));
-        const [kind] = box.tags("select");
-        if (kind) kind.value = "total";
-        kind?.fire("change");
+        box
+          .tags("button")
+          .find((x) => x.textContent === t("form.rate.total"))
+          ?.fire("click");
         const number = box.one("hueke-form-number");
         number.type("310");
         number.fire("keydown", { key: "Enter" });
@@ -2716,6 +2717,29 @@ describe("Forms saying what cannot be read", () => {
     form.fill("a b", "USD");
     await paused();
     expect(form.red()).toEqual([]);
+  });
+
+  it("lists the accounts there are once a new account's name is typed, not before", () => {
+    const form = drawn(new AccountForm({ parent: "Assets" }), ledger(MAIN));
+    const input = form.el.one("hueke-form-name");
+    const drop = form.el.one("hueke-picker-drop");
+    const rows = (): (string | undefined)[] =>
+      form.el.all("hueke-picker-row").map((r) => r.dataset.id);
+    expect(focused(form.el)).toBe(input);
+    input.fire("click");
+    expect(drop.hidden).toBe(true);
+    input.type("cash");
+    expect(drop.hidden).toBe(false);
+    expect(rows()).toEqual(["Assets:Cash"]);
+    // Escape closes the list, not the dialog, and what was typed stays.
+    input.fire("keydown", { key: "Escape" });
+    expect(drop.hidden).toBe(true);
+    expect(input.value).toBe("cash");
+    input.type("Assets:Cash");
+    expect(drop.hidden).toBe(true);
+    input.type("cash");
+    form.el.one("hueke-picker-row").fire("click");
+    expect(input.value).toBe("Assets:Cash");
   });
 
   it("says nothing of a Balance the rest of the ledger would break", async () => {

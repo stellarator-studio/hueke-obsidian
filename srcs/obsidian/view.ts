@@ -13,7 +13,7 @@ import {
   type ViewStateResult,
   type WorkspaceLeaf,
 } from "obsidian";
-import type { MenuItem } from "../ui/host";
+import type { MenuEntry } from "../ui/host";
 import type { LedgerPanel } from "../ui/panel";
 
 /** The sections a panel's groups of menu entries go into, in order; more groups share the last. */
@@ -32,7 +32,7 @@ export const OWN_MENU_SECTIONS = ["open", "action", "view", "system"] as const;
  */
 export function addEntries(
   menu: Menu,
-  entries: readonly MenuItem[],
+  entries: readonly MenuEntry[],
   sections: readonly string[] = MENU_SECTIONS,
 ): void {
   const groups: (string | undefined)[] = [];
@@ -42,7 +42,7 @@ export function addEntries(
     menu.addItem((item) =>
       item
         .setTitle(entryTitle(entry))
-        .setIcon(entry.icon)
+        .setIcon(entry.icon ?? null)
         .setChecked(entry.checked)
         .setSection(section ?? "view")
         .onClick(entry.onClick),
@@ -54,7 +54,7 @@ export function addEntries(
  * An entry's title, with its note in a span the styles put on a line of its own, smaller and
  * fainter.
  */
-function entryTitle(entry: MenuItem): string | DocumentFragment {
+function entryTitle(entry: MenuEntry): string | DocumentFragment {
   if (entry.note === undefined) return entry.title;
   const title = createFragment();
   title.append(entry.title, " ");

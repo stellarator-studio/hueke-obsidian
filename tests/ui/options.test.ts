@@ -13,7 +13,7 @@ account Equity:Opening
 /** The settings dialog on a ledger, and the root file's text after each change. */
 function options(text: string, touch = false) {
   const { el, html } = surface({ touch });
-  const { c } = contextOf(ledger(text));
+  const { c, menus } = contextOf(ledger(text));
   const written: (string | undefined)[] = [];
   const host = {
     ...c.host,
@@ -23,17 +23,30 @@ function options(text: string, touch = false) {
     },
   };
   new LedgerOptions().render({ ...c, host }, html);
-  return { el, written, chips: (): string[] => chipsOf(el) };
+  return { el, written, menus, chips: (): string[] => chipsOf(el) };
 }
 
 describe("LedgerOptions", () => {
-  it("has the time zone as a chip with ▾ and no ×, and the pad account dashed", () => {
+  it("has each setting always set as a chip with ▾ and no ×, and the pad account dashed", () => {
     const { el, chips } = options(TEXT);
-    expect(chips()).toEqual(["Asia/Taipei", "+ Pad account"]);
-    expect(el.all("hueke-menu-chevron")).toHaveLength(1);
+    expect(chips()).toEqual(["Asia/Taipei", "+ Pad account", "Monday", ".", ","]);
+    expect(el.all("hueke-menu-chevron")).toHaveLength(4);
     expect(options(`${TEXT}option pad-account Equity:Opening\n`).chips()[1]).toBe(
       "Equity:Opening×",
     );
+  });
+
+  it("writes one of a few values chosen from the platform's menu", async () => {
+    const { el, written, menus } = options(TEXT);
+    const chip = el.all("hueke-chip-edit").find((x) => x.textContent === "Monday");
+    chip?.fire("click");
+    const menu = menus.at(-1) ?? [];
+    expect(menu).toHaveLength(7);
+    expect(menu.filter((x) => x.checked).map((x) => x.title)).toEqual(["Monday"]);
+    menu.find((x) => x.title === "Sunday")?.onClick();
+    await settle();
+    expect(written).toHaveLength(1);
+    expect(written[0]).toContain("option week-start sunday");
   });
 
   it("writes the one chosen, and takes the pad account away with its ×", async () => {

@@ -16,6 +16,13 @@ interface SuggestOptions {
   readonly cls?: string;
   /** Only a listed value will do, such as a time zone: Enter takes the first one found. */
   readonly listed?: boolean;
+  /** An example of the text, shown while it is empty in place of what it is. */
+  readonly placeholder?: string;
+  /**
+   * A new value is the usual one, such as a new account's name: nothing is listed until something
+   * is typed or the down arrow asks for it, and Escape then closes the list alone.
+   */
+  readonly quiet?: boolean;
   /** The values to list, best first, asked for each time the list is drawn. */
   items(): readonly PickerItem[];
   /** Runs on every change of the text, typed or taken from the list. */
@@ -31,7 +38,7 @@ export function suggestInput(parent: HTMLElement, o: SuggestOptions): HTMLInputE
     type: "text",
     cls: o.cls ?? "",
     value: o.value,
-    placeholder: o.label,
+    placeholder: o.placeholder ?? o.label,
     attr: {
       "aria-label": o.label,
       role: "combobox",
@@ -95,12 +102,12 @@ export function suggestInput(parent: HTMLElement, o: SuggestOptions): HTMLInputE
   };
   input.addEventListener("focus", () => {
     typed = false;
-    show();
+    if (!o.quiet) show();
     // After a tap has put the caret where it was, as no click may follow once the fields moved.
     window.setTimeout(whole);
   });
   input.addEventListener("click", () => {
-    if (drop.hidden) show();
+    if (drop.hidden && !o.quiet) show();
     whole();
   });
   input.addEventListener("blur", () => {
@@ -127,6 +134,10 @@ export function suggestInput(parent: HTMLElement, o: SuggestOptions): HTMLInputE
       // Enter alone ends the field.
       e.stopImmediatePropagation();
       choose(id);
+    } else if (e.key === "Escape" && o.quiet && !drop.hidden) {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
     }
   });
   return input;

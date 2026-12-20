@@ -42,23 +42,6 @@ export function toggleField(
   });
 }
 
-export function selectField(
-  parent: HTMLElement,
-  label: string,
-  value: string,
-  options: readonly (readonly [string, string])[],
-  onChange: (value: string) => void,
-): void {
-  const field = createEl(parent, "label", { cls: "hueke-field" });
-  createSpan(field, { text: label });
-  const select = createEl(field, "select", { cls: "dropdown" });
-  for (const [v, text] of options) createEl(select, "option", { value: v, text });
-  select.value = value;
-  select.addEventListener("change", () => {
-    onChange(select.value);
-  });
-}
-
 /**
  * A row of tabs, `[value, text]` each, the `current` one marked; clicking another runs `choose`
  * with its value.

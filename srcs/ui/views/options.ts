@@ -15,7 +15,7 @@ import {
 import { placeOf, placeText } from "../../ledger/place";
 import { accountMarker } from "../../ledger/tree";
 import { createDiv, createEl, createSpan } from "../dom";
-import { addText, chipField, settingChip } from "./chips";
+import { addText, chipField, menuChip, settingChip } from "./chips";
 import { accountItems } from "./conditions";
 import { diagnosticLine, iconButton, linkTo } from "./controls";
 import type { PageContext, PopupContent } from "./page";
@@ -147,6 +147,18 @@ export class LedgerOptions implements PopupContent {
     const set = (value: string | undefined): void => {
       void this.#set(c, state.name, value);
     };
+    const choice = (
+      value: string,
+      choices: readonly (readonly [value: string, title: string])[],
+    ): void => {
+      menuChip(el, c.host, {
+        choices: choices.map(([value, title]) => ({ value, title })),
+        value,
+        field: t(OPTION_LABELS[state.name]),
+        always: true,
+        onChange: set,
+      });
+    };
     switch (state.name) {
       case "timezone":
         // Always one: the button that resets the setting is what takes it away.
@@ -172,11 +184,9 @@ export class LedgerOptions implements PopupContent {
         });
         return;
       case "week-start":
-        this.#select(
-          el,
+        choice(
           settings.weekStart,
           WEEKDAYS.map((w) => [w, t(`options.weekStart.${w}`)] as const),
-          set,
         );
         return;
       case "strict":
@@ -186,45 +196,20 @@ export class LedgerOptions implements PopupContent {
         this.#incomeExpense(el, state, set);
         return;
       case "decimal-mark":
-        this.#select(
-          el,
-          settings.decimalMark,
-          [
-            [".", "."],
-            [",", ","],
-          ],
-          set,
-        );
+        choice(settings.decimalMark, [
+          [".", "."],
+          [",", ","],
+        ]);
         return;
       case "group-mark":
-        this.#select(
-          el,
-          settings.groupMark ?? "none",
-          [
-            [",", ","],
-            [".", "."],
-            ["'", "'"],
-            ["none", t("options.groupMark.none")],
-          ],
-          set,
-        );
+        choice(settings.groupMark ?? "none", [
+          [",", ","],
+          [".", "."],
+          ["'", "'"],
+          ["none", t("options.groupMark.none")],
+        ]);
         return;
     }
-  }
-
-  #select(
-    el: HTMLElement,
-    value: string,
-    options: readonly (readonly [string, string])[],
-    set: (value: string) => void,
-  ): void {
-    const select = createEl(el, "select", { cls: "dropdown" });
-    for (const [v, text] of options) createEl(select, "option", { value: v, text });
-    select.value = value;
-    select.disabled = this.#busy;
-    select.addEventListener("change", () => {
-      set(select.value);
-    });
   }
 
   /**

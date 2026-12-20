@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { NO_FILTERS, type Filters } from "../../srcs/ledger/filters";
+import { AXES, NO_FILTERS, type Condition, type Filters } from "../../srcs/ledger/filters";
+import { t } from "../../srcs/i18n";
 import { conditionPanel } from "../../srcs/ui/views/conditions";
-import { chipsOf, DECLARATIONS, focused, ledger, surface, type FakeElement } from "../helpers";
+import {
+  chipsOf,
+  contextOf,
+  DECLARATIONS,
+  focused,
+  ledger,
+  surface,
+  type FakeElement,
+} from "../helpers";
 
 const TEXT = `${DECLARATIONS}account Assets:Bank:Joint
     primary NTD
@@ -16,13 +25,19 @@ account Assets:Receivable
 `;
 
 /** The panel with the conditions that are chosen from lists, and what it applies. */
-function panel(filters: Partial<Filters> = {}, touch = false) {
+function panel(
+  filters: Partial<Filters> = {},
+  touch = false,
+  conditions: readonly Condition[] = ["accounts", "who", "tag"],
+) {
   const { el, html } = surface({ touch });
   const applied: Filters[] = [];
+  const { c, menus } = contextOf(ledger(TEXT));
   conditionPanel(html, {
-    ledger: ledger(TEXT),
+    host: c.host,
+    ledger: c.ledger,
     filters: { ...NO_FILTERS, ...filters },
-    conditions: ["accounts", "who", "tag"],
+    conditions,
     weekStart: "monday",
     apply: (f) => applied.push(f),
     close: () => undefined,
@@ -41,6 +56,7 @@ function panel(filters: Partial<Filters> = {}, touch = false) {
   return {
     el,
     applied,
+    menus,
     press,
     choose,
     apply: () => {
@@ -111,5 +127,16 @@ describe("conditionPanel", () => {
     expect(chipsOf(p.el).slice(0, 3)).toEqual(["Assets:Bank×", "Assets:Cash×", "Choose…"]);
     p.apply();
     expect(p.applied[0]?.accounts).toBe("Assets:Bank,Assets:Cash");
+  });
+
+  it("has the axis of time as one of a few, chosen from the platform's menu", () => {
+    const p = panel({}, false, ["axis"]);
+    expect(chipsOf(p.el)).toEqual([t("axis.default")]);
+    p.press(t("axis.default"));
+    p.menus.at(-1)?.[1]?.onClick();
+    // The chip drawn anew has the focus, so the panel's keys still work.
+    expect(focused(p.el)?.textContent).toBe(t(`axis.${AXES[0] ?? "effective"}`));
+    p.apply();
+    expect(p.applied[0]?.axis).toBe(AXES[0]);
   });
 });

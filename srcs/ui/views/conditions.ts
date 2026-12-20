@@ -28,7 +28,8 @@ import { accountMarker } from "../../ledger/tree";
 import { entitiesByUse } from "../../ledger/entities";
 import { keyOfTag, primaryOfKey, tagsByUse, textOfKey } from "../../ledger/tags";
 import { clear, createDiv, createEl, createSpan } from "../dom";
-import { chipField } from "./chips";
+import type { Host } from "../host";
+import { chipField, menuField } from "./chips";
 import { breakdownItems } from "./query/breakdown";
 import { filterChip, tabStrip } from "./controls";
 import { dateField, type DateNote } from "./pickers/date";
@@ -36,6 +37,7 @@ import { countedItems, type PickerItem } from "./pickers/items";
 import type { TabConditions } from "./page";
 
 interface ConditionPanel {
+  readonly host: Host;
   readonly ledger: Hueke;
   readonly filters: Filters;
   /** The conditions offered, in this order. */
@@ -114,11 +116,6 @@ export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
   let draft = p.filters;
   const panel = createDiv(parent, { cls: "hueke-conditions" });
   const fields = createDiv(panel, { cls: "hueke-filters" });
-  const label = (text: string, cls = ""): HTMLLabelElement => {
-    const field = createEl(fields, "label", { cls: `hueke-field ${cls}` });
-    createSpan(field, { text });
-    return field;
-  };
   // A picker's field is not a label: a click inside a label goes to its first control.
   const group = (text: string, cls = ""): HTMLElement => {
     const field = createDiv(fields, {
@@ -181,19 +178,6 @@ export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
       },
       onInput: set,
     });
-  const select = (
-    parent: HTMLElement,
-    value: string,
-    options: readonly (readonly [string, string])[],
-    set: (value: string) => void,
-  ): void => {
-    const e = createEl(parent, "select", { cls: "dropdown" });
-    for (const [v, shown] of options) createEl(e, "option", { value: v, text: shown });
-    e.value = value;
-    e.addEventListener("change", () => {
-      set(e.value);
-    });
-  };
   const check = (parent: HTMLElement, value: boolean, set: (value: boolean) => void): void => {
     const input = createEl(parent, "input", { type: "checkbox" });
     input.checked = value;
@@ -275,16 +259,19 @@ export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
         );
         break;
       case "axis":
-        select(
-          label(t("filter.axis")),
-          draft.axis,
-          [["", t("axis.default")], ...AXES.map((a) => [a, t(`axis.${a}`)] as const)],
-          (v) => {
-            draft = { ...draft, axis: AXES.find((a) => a === v) ?? "" };
+        menuField(fields, p.host, {
+          choices: [
+            { value: "", title: t("axis.default") },
+            ...AXES.map((a) => ({ value: a, title: t(`axis.${a}`) })),
+          ],
+          value: draft.axis,
+          field: t("filter.axis"),
+          onChange: (axis) => {
+            draft = { ...draft, axis };
             // What a time finds depends on the axis.
             for (const refresh of notes) refresh();
           },
-        );
+        });
         break;
       case "who":
         picker(t("filter.who"), entityItems(p.ledger), draft.who, (v) => {
@@ -345,7 +332,7 @@ export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
     }
   });
   // The first control: a chip, which opens its list once pressed, or a field.
-  panel.querySelector<HTMLElement>("input, select, .hueke-chip-edit")?.focus();
+  panel.querySelector<HTMLElement>("input, .hueke-chip-edit")?.focus();
 }
 
 /** The conditions set, as chips with × that removes each. */

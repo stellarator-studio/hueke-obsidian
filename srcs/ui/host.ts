@@ -181,7 +181,7 @@ export interface Host {
   /** Opens the platform's settings of Hueke. */
   openSettings(): void;
   /** Shows a menu of entries under an element, in the platform's own style. */
-  showMenu(entries: readonly MenuItem[], at: HTMLElement): void;
+  showMenu(entries: readonly MenuEntry[], at: HTMLElement): void;
   /**
    * Shows a tooltip over an element, one line per entry, in the platform's own style, until the
    * pointer leaves it. Left out where the platform has none of its own.
@@ -243,24 +243,30 @@ export interface TitlePart {
   readonly menu?: () => readonly MenuItem[];
 }
 
-/** An entry of a view's own menu, such as the tabs of the ledger page. */
-export interface MenuItem {
+/** An entry of a menu. */
+export interface MenuEntry {
   readonly title: string;
   /** Supplementary text after the title, drawn smaller and fainter, such as a ledger's size. */
   readonly note?: string;
-  readonly icon: string;
+  /** None where the titles say it all, such as days of the week. */
+  readonly icon?: string;
   readonly checked: boolean;
   readonly onClick: () => void;
   /** `note` on the title's line, after it, rather than on a line of its own under it. */
   readonly inline?: boolean;
   /**
-   * For a button beside the panel's menu (`actions`): the entries it opens as a menu under it, in
-   * place of `onClick`.
-   */
-  readonly menu?: () => readonly MenuItem[];
-  /**
    * The group the entry is in, a name of the panel's own. Entries of a group follow each other;
    * a platform sets each group apart from the one before, such as with a separator.
    */
   readonly group?: string;
+}
+
+/** An entry of a view's own menu, such as the tabs of the ledger page, or a button beside it. */
+export interface MenuItem extends MenuEntry {
+  readonly icon: string;
+  /**
+   * For a button beside the panel's menu (`actions`): the entries it opens as a menu under it, in
+   * place of `onClick`.
+   */
+  readonly menu?: () => readonly MenuItem[];
 }

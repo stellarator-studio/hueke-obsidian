@@ -7,7 +7,7 @@ import { presenter } from "../srcs/ledger/display";
 import { applyPatches } from "../srcs/ledger/patch";
 import { LedgerStore, type LedgerFiles } from "../srcs/ledger/store";
 import type { FileEdit } from "../srcs/ledger/write";
-import type { Host, MenuItem, PageLink, PopupLink } from "../srcs/ui/host";
+import type { Host, MenuEntry, PageLink, PopupLink } from "../srcs/ui/host";
 import { DEFAULT_LEDGER_SETTINGS, type LedgerSettings } from "../srcs/ui/settings";
 import type { PageContext } from "../srcs/ui/views/page";
 
@@ -489,7 +489,7 @@ export function contextOf(
   } = {},
 ) {
   const written: { edits: readonly FileEdit[]; done: string }[] = [];
-  const menus: (readonly MenuItem[])[] = [];
+  const menus: (readonly MenuEntry[])[] = [];
   const popups: PopupLink[] = [];
   const opened: PageLink[] = [];
   const settings = { ...DEFAULT_LEDGER_SETTINGS, ...o.settings };

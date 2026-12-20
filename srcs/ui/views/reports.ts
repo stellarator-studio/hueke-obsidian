@@ -19,7 +19,8 @@ import {
 import { savedObject, savedText } from "../../ledger/saved";
 import type { Host } from "../host";
 import { barChart } from "./chart";
-import { amountText, button, selectField, table, textField } from "./controls";
+import { menuField } from "./chips";
+import { amountText, button, table, textField } from "./controls";
 import type { PageContext, PageTab, TabConditions } from "./page";
 import { createDiv, createEl } from "../dom";
 
@@ -113,17 +114,16 @@ export class ReportsTab implements PageTab<ReportsState> {
     const saved = this.#saved();
     const current = this.#current();
     if (saved.length > 0)
-      selectField(
-        top,
-        t("reports.report"),
-        current?.id ?? "",
-        saved.map((r) => [r.id, r.name] as const),
-        (id) => {
+      menuField(top, this.#host, {
+        choices: saved.map((r) => ({ value: r.id, title: r.name })),
+        value: current?.id ?? "",
+        field: t("reports.report"),
+        onChange: (id) => {
           this.#id = id;
           this.#draft = undefined;
           c.redraw();
         },
-      );
+      });
     button(top, t("reports.new"), () => {
       const report = newReport(
         `r${Date.now().toString(36)}`,
@@ -150,23 +150,22 @@ export class ReportsTab implements PageTab<ReportsState> {
     textField(grouping, t("reports.name"), current.name, "", (name) => {
       set({ name: name.trim() || current.name });
     });
-    const keyOptions = [
-      [NONE, "—"] as const,
-      ...GROUP_KEYS.map((k) => [k, groupName(k)] as const),
-      [OTHER, t("groupKey.meta")] as const,
+    const keys = [
+      { value: NONE, title: "—" },
+      ...GROUP_KEYS.map((k) => ({ value: k, title: groupName(k) })),
+      { value: OTHER, title: t("groupKey.meta") },
     ];
     for (const i of [0, 1]) {
       const key = current.groupBy[i] ?? NONE;
       const isMeta = key.startsWith(OTHER);
-      selectField(
-        grouping,
-        t(i === 0 ? "reports.groupBy" : "reports.thenBy"),
-        isMeta ? OTHER : key,
-        keyOptions,
-        (v) => {
+      menuField(grouping, this.#host, {
+        choices: keys,
+        value: isMeta ? OTHER : key,
+        field: t(i === 0 ? "reports.groupBy" : "reports.thenBy"),
+        onChange: (v) => {
           set({ groupBy: withKey(current.groupBy, i, v === OTHER ? "meta:key" : v) });
         },
-      );
+      });
       if (isMeta)
         textField(grouping, t("reports.metaKey"), key.slice(OTHER.length), "place", (v) => {
           set({
@@ -174,30 +173,28 @@ export class ReportsTab implements PageTab<ReportsState> {
           });
         }).classList.add("hueke-narrow");
     }
-    selectField(
-      grouping,
-      t("reports.measure"),
-      current.measure,
-      [
-        ["sum", t("measure.sum")],
-        ["count", t("measure.count")],
+    menuField<Measure>(grouping, this.#host, {
+      choices: [
+        { value: "sum", title: t("measure.sum") },
+        { value: "count", title: t("measure.count") },
       ],
-      (v) => {
-        set({ measure: v as Measure });
+      value: current.measure,
+      field: t("reports.measure"),
+      onChange: (measure) => {
+        set({ measure });
       },
-    );
-    selectField(
-      grouping,
-      t("reports.display"),
-      current.display,
-      [
-        ["table", t("display.table")],
-        ["bar", t("display.bar")],
+    });
+    menuField<Display>(grouping, this.#host, {
+      choices: [
+        { value: "table", title: t("display.table") },
+        { value: "bar", title: t("display.bar") },
       ],
-      (v) => {
-        set({ display: v as Display });
+      value: current.display,
+      field: t("reports.display"),
+      onChange: (display) => {
+        set({ display });
       },
-    );
+    });
     if (this.#draft !== saved.find((r) => r.id === current.id))
       createDiv(el, { cls: "hueke-note", text: t("reports.unsaved") });
   }

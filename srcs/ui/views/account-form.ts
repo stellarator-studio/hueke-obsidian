@@ -15,8 +15,9 @@ import { t, type MessageKey } from "../../i18n";
 import { today } from "../../ledger/calendar";
 import { halfWidth, turnedNumber } from "../../ledger/input";
 import { shownAccount } from "../../ledger/navigation";
+import { accountMarker } from "../../ledger/tree";
 import { reportCommodity } from "../../ledger/valuation";
-import { clear, createDiv, createEl } from "../dom";
+import { clear, createDiv } from "../dom";
 import type { AccountSeed } from "../host";
 import { padAccountChip } from "./balance-form";
 import { addChip, addText, amountChip, menuChip, textChip, valueChip } from "./chips";
@@ -34,6 +35,7 @@ import {
 import { commodityItems } from "./form-items";
 import type { PageContext, PopupContent } from "./page";
 import { dateField } from "./pickers/date";
+import { suggestInput } from "./pickers/suggest";
 
 type Obligation = "" | "receivable" | "payable";
 const OBLIGATIONS: readonly {
@@ -45,9 +47,6 @@ const OBLIGATIONS: readonly {
   { value: "receivable", key: "accountInfo.obligation.receivable", icon: "arrow-down-left" },
   { value: "payable", key: "accountInfo.obligation.payable", icon: "arrow-up-right" },
 ];
-
-/** The ID of the list of accounts the name suggests. */
-const ACCOUNTS = "hueke-form-accounts";
 
 export class AccountForm implements PopupContent {
   #ready = false;
@@ -86,20 +85,22 @@ export class AccountForm implements PopupContent {
       this.#ready = true;
     }
     const form = this.#foot.form(el);
-    const accounts = createEl(form, "datalist", { attr: { id: ACCOUNTS } });
-    for (const { id } of ledger.accounts)
-      if (shownAccount(ledger, id) === id) createEl(accounts, "option", { value: id });
     const named = formField(form, t("accountForm.name"));
-    const name = createEl(named.row, "input", {
-      type: "text",
-      cls: "hueke-form-name",
+    const name = suggestInput(named.row, {
       value: this.#name,
+      label: t("accountForm.name"),
       placeholder: "Assets:Bank:Savings",
-      attr: { "aria-label": t("accountForm.name"), list: ACCOUNTS },
-    });
-    name.addEventListener("input", () => {
-      this.#name = halfWidth(name.value);
-      this.#foot.changed();
+      cls: "hueke-form-name",
+      quiet: true,
+      // Those there are, to go on from.
+      items: () =>
+        ledger.accounts
+          .filter(({ id }) => shownAccount(ledger, id) === id)
+          .map(({ id }) => ({ id, label: id, marker: accountMarker(ledger, id) })),
+      onInput: (text) => {
+        this.#name = halfWidth(text);
+        this.#foot.changed();
+      },
     });
     const fields = formRow(form);
     textChip(formField(fields, t("entity.displayName")).row, {

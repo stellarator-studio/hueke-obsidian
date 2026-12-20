@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { t } from "../../srcs/i18n";
-import type { MenuItem } from "../../srcs/ui/host";
+import type { MenuEntry } from "../../srcs/ui/host";
 import {
   addText,
   amountChip,
@@ -754,14 +754,17 @@ describe("rateChip", () => {
     // The usual commodity is there before a number is.
     expect(el.one("hueke-form-commodity").value).toBe("NTD");
     number.type("30");
-    const [kind] = el.tags("select");
-    if (!kind) throw new Error("no choice");
-    expect(kind.tags("option").map((x) => x.textContent)).toEqual([
+    const kinds = el.one("hueke-form-rate");
+    const chosen = (): string | undefined => kinds.one("is-active").textContent;
+    expect(kinds.tags("button").map((x) => x.textContent)).toEqual([
       t("form.rate.unit"),
       t("form.rate.total"),
     ]);
-    kind.value = "total";
-    kind.fire("change");
+    expect(chosen()).toBe(t("form.rate.unit"));
+    kinds.tags("button")[1]?.fire("click");
+    expect(chosen()).toBe(t("form.rate.total"));
+    // The focus stays with the amount, which keeps the keyboard.
+    expect(focused(el)).toBe(number);
     number.fire("keydown", { key: "Enter" });
     expect(got.at(-1)).toEqual({ kind: "total", number: "30", commodity: "NTD" });
     expect(chipsOf(el)).toEqual(["@@ 30 NTD×"]);
@@ -889,7 +892,7 @@ describe("a sheet opened from a dialog", () => {
 describe("menuChip", () => {
   function menu(o: { readonly always?: boolean } = {}) {
     const { el, html } = surface();
-    const menus: (readonly MenuItem[])[] = [];
+    const menus: (readonly MenuEntry[])[] = [];
     const chosen: string[] = [];
     const host = hostOf({
       showMenu: (entries) => {
@@ -906,7 +909,7 @@ describe("menuChip", () => {
       ...o,
       onChange: (v) => chosen.push(v),
     });
-    const open = (): readonly MenuItem[] => {
+    const open = (): readonly MenuEntry[] => {
       el.one("hueke-chip-edit").fire("click");
       return menus.at(-1) ?? [];
     };
@@ -922,6 +925,7 @@ describe("menuChip", () => {
     ]);
     open()[1]?.onClick();
     expect(chipsOf(el)).toEqual(["Receivable×"]);
+    expect(el.all("hueke-menu-chevron")).toEqual([]);
     expect(open().map((m) => m.checked)).toEqual([false, true]);
     el.one("hueke-chip-remove").fire("click");
     expect(chosen).toEqual(["in", ""]);
@@ -935,6 +939,10 @@ describe("menuChip", () => {
     open()[1]?.onClick();
     expect(chipsOf(el)).toEqual(["Receivable"]);
     expect(el.all("hueke-chip-remove")).toEqual([]);
+    expect(el.all("hueke-menu-chevron")).toHaveLength(1);
+    // Choosing what is chosen changes nothing.
+    open()[1]?.onClick();
+    expect(chosen).toEqual(["in"]);
     // The menu is the way back.
     open()[0]?.onClick();
     expect(chipsOf(el)).toEqual(["None"]);

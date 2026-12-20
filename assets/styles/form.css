@@ -173,6 +173,10 @@ body:not(.is-phone) .modal.hueke-dialog:has(.hueke-form) {
   width: 100%;
 }
 
+.hueke-suggest:has(> .hueke-form-name) {
+  flex: 1 1 100%;
+}
+
 /* The title and the comments under it, as one. */
 .hueke-form-head {
   display: flex;
@@ -576,16 +580,26 @@ textarea.hueke-form-meta-value {
   text-align: end;
 }
 
-.hueke-form-amount > select.dropdown {
+/* What a price or cost is for, as tabs beside its amount. */
+.hueke-form-rate {
   flex: none;
-  height: var(--hueke-form-line);
-  font-size: var(--font-ui-small);
 }
 
-.hueke-sheet-fields select.dropdown {
-  flex: 0 0 auto;
+.hueke-form-rate .hueke-tabs {
+  flex-wrap: nowrap;
+}
+
+.hueke-form-rate .hueke-tabs button {
+  height: var(--hueke-form-line);
+  padding-block: 0;
+}
+
+.hueke-sheet-fields .hueke-form-rate {
+  flex: 1 0 100%;
+}
+
+.hueke-sheet-fields .hueke-form-rate .hueke-tabs button {
   height: var(--size-4-10);
-  font-size: 16px;
 }
 
 .hueke-form-postings {

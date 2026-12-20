@@ -728,6 +728,7 @@ export class LedgerPage extends LedgerPanel {
     const header = createDiv(el, { cls: "hueke-sticky" });
     if (conditions && this.#filtering)
       conditionPanel(header, {
+        host: this.host,
         ledger,
         filters: conditions.get(),
         conditions: conditions.offered,

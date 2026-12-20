@@ -10,7 +10,7 @@ import { icon } from "../icons";
 import type { LineParts } from "../../ledger/breakdown-lines";
 import { clockNow, halfWidth, readClock, typedAmount } from "../../ledger/input";
 import { zoneName } from "../../ledger/timeline";
-import { amountInto, button } from "./controls";
+import { amountInto, button, tabStrip } from "./controls";
 import { choicePicker, type ChoiceOptions } from "./pickers/choice";
 import { clockWheel } from "./pickers/clock";
 import { onTyping, type PickerItem } from "./pickers/items";
@@ -1044,14 +1044,21 @@ export function rateChip(parent: HTMLElement, o: RateChipOptions): Place {
     o.onChange(value);
   };
   const fields = (el: HTMLElement, close: () => void): void => {
-    const kind = createEl(el, "select", { cls: "dropdown", attr: { "aria-label": name } });
-    for (const k of ["unit", "total"] as const)
-      createEl(kind, "option", { value: k, text: t(`form.rate.${k}`) });
-    kind.value = value.kind;
-    kind.addEventListener("change", () => {
-      set({ kind: kind.value === "total" ? "total" : "unit" });
-    });
-    onDone(kind, close, ["Escape"]);
+    const kinds = createDiv(el, { cls: "hueke-form-rate", attr: { "aria-label": name } });
+    const drawKinds = (): void => {
+      const focused = kinds.contains(kinds.ownerDocument.activeElement);
+      clear(kinds);
+      const tabs = (["unit", "total"] as const).map((k) => [k, t(`form.rate.${k}`)] as const);
+      const strip = tabStrip(kinds, tabs, value.kind, (kind) => {
+        set({ kind: kind === "total" ? "total" : "unit" });
+        drawKinds();
+      });
+      if (focused) strip.querySelector<HTMLElement>(".is-active")?.focus();
+    };
+    drawKinds();
+    // Pressed while the amount is typed, the focus and the keyboard stay with the amount.
+    keepFocus(kinds);
+    onDone(kinds, close, ["Escape"]);
     const commodity = value.commodity === "" && value.number === "" ? o.usual : value.commodity;
     amountInputs(
       el,
@@ -1271,13 +1278,13 @@ interface MenuChipOptions<T extends string> {
   readonly choices: readonly {
     readonly value: T;
     readonly title: string;
-    readonly icon: string;
+    readonly icon?: string;
     /** Draws its icon before its title on the chip, such as a status's, in its color. */
     readonly lead?: (el: HTMLElement) => void;
   }[];
   readonly value: T;
   readonly field: string;
-  /** One is always chosen, the first at least, such as not cleared: there is no ×. */
+  /** One is always chosen, the first at least, such as not cleared: there is ▾ in place of ×. */
   readonly always?: boolean;
   onChange(value: T): void;
 }
@@ -1293,16 +1300,20 @@ export function menuChip<T extends string>(
   const set = (next: T): void => {
     value = next;
     o.onChange(next);
+    // The focus stays on the chip, which is drawn anew; the menu may have left it nowhere.
+    const { activeElement, body } = box.ownerDocument;
+    const focused = activeElement === body || box.contains(activeElement);
     draw();
+    if (focused) box.querySelector<HTMLElement>(".hueke-chip-edit")?.focus();
   };
   const ask = (): void => {
     host.showMenu(
       o.choices.map((choice) => ({
         title: choice.title,
-        icon: choice.icon,
+        ...(choice.icon !== undefined && { icon: choice.icon }),
         checked: choice.value === value,
         onClick: () => {
-          set(choice.value);
+          if (choice.value !== value) set(choice.value);
         },
       })),
       box.querySelector<HTMLElement>(".hueke-chip") ?? box,
@@ -1326,6 +1337,7 @@ export function menuChip<T extends string>(
       }),
       title: `${o.field}: ${now.title}`,
       edit: ask,
+      ...(o.always && { arrow: true }),
       ...(none &&
         !o.always && {
           remove: () => {
@@ -1335,4 +1347,18 @@ export function menuChip<T extends string>(
     });
   };
   draw();
+}
+
+/** A field with its name before a chip of one of a few values, such as how a report is shown. */
+export function menuField<T extends string>(
+  parent: HTMLElement,
+  host: Host,
+  o: Omit<MenuChipOptions<T>, "always">,
+): void {
+  const field = createDiv(parent, {
+    cls: "hueke-field",
+    attr: { role: "group", "aria-label": o.field },
+  });
+  createSpan(field, { text: o.field });
+  menuChip(field, host, { ...o, always: true });
 }
