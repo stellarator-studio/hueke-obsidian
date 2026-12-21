@@ -59,6 +59,16 @@ function declarationPlace(
   return found ? placeOf(ledger, ledger.root, span) : undefined;
 }
 
+/** The diagnostics Core reports at a place: on the record that starts where `span` does. */
+export const diagnosticsAt = (
+  diagnostics: readonly Diagnostic[],
+  source: string | undefined,
+  span: { readonly start: number } | undefined,
+): Diagnostic[] =>
+  span === undefined
+    ? []
+    : diagnostics.filter((d) => d.source === source && d.span?.start === span.start);
+
 export function diagnosticPlace(ledger: Hueke, d: Diagnostic): Place | undefined {
   return placeOf(ledger, d.source, d.span);
 }

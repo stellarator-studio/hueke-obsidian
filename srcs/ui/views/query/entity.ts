@@ -3,9 +3,9 @@
 
 import { t } from "../../../i18n";
 import { entityIndex } from "../../../ledger/memo";
-import { entityPlace, placeText } from "../../../ledger/place";
-import { createEl, createSpan } from "../../dom";
-import { factList, linkTo } from "../controls";
+import { entityPlace } from "../../../ledger/place";
+import { createEl } from "../../dom";
+import { declaredFact, factList } from "../controls";
 import type { PageContext } from "../page";
 
 /** The entity's declaration; an entity only used is said to be undeclared. Unknown, nothing. */
@@ -17,12 +17,5 @@ export function entityFacts(c: PageContext, el: HTMLElement, id: string): void {
   fact(t("entity.displayName"), entity.displayName);
   for (const [key, value] of Object.entries(entity.meta)) fact(key, value);
   const place = entityPlace(c.ledger, entity);
-  fact(t("transaction.source"), undefined, (dd) => {
-    if (!place) {
-      dd.textContent = t("entity.undeclared");
-      return;
-    }
-    const link = createSpan(dd, { text: placeText(place) });
-    linkTo(link, c.host, place);
-  });
+  declaredFact(fact, c.host, t("transaction.source"), place, t("entity.undeclared"));
 }

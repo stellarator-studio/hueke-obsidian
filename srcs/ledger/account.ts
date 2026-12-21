@@ -4,7 +4,7 @@
 
 import type { Account, Diagnostic, Hueke, Posting, Transaction } from "@hueke/hueke";
 import { accountIndex } from "./memo";
-import { accountPlace, type Place } from "./place";
+import { accountPlace, diagnosticsAt, type Place } from "./place";
 
 /**
  * The metadata key that names the keys an account's postings show, by the convention Core's CLI
@@ -35,13 +35,7 @@ export function accountDetails(
     account,
     ...(place && { place }),
     viewMeta: viewMetaKeys(account),
-    diagnostics: diagnostics.filter(
-      (d) =>
-        place !== undefined &&
-        d.source === place.source &&
-        d.span !== undefined &&
-        d.span.start === account.span?.start,
-    ),
+    diagnostics: place ? diagnosticsAt(diagnostics, place.source, account.span) : [],
   };
 }
 

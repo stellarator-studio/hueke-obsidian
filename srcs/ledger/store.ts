@@ -8,6 +8,7 @@
 
 import { check, parse, type Diagnostic, type Hueke, type ModuleData } from "@hueke/hueke";
 import { countTransactions } from "./files";
+import { messageOf } from "./format";
 import { collect, initLedger, type Parsed } from "./load";
 import { findRoots, inScope, scopeEntries } from "./roots";
 
@@ -385,8 +386,4 @@ function sameRoots(
       return false;
   }
   return true;
-}
-
-function messageOf(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
 }

@@ -14,6 +14,7 @@ import {
   type PostingData,
   type TransactionData,
 } from "@hueke/hueke";
+import { messageOf } from "./format";
 import { perLedger } from "./memo";
 
 const ROOT = "form.hueke";
@@ -49,7 +50,7 @@ function problemOf(ledger: Hueke, record: string, lost: string): string | undefi
     if (!found) return undefined;
     return found.code === "parse.orphan-line" ? lost : found.message;
   } catch (e) {
-    return e instanceof Error ? e.message : String(e);
+    return messageOf(e);
   }
 }
 

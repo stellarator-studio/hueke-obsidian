@@ -5,10 +5,11 @@
 
 import type { Hueke, TextPatch } from "@hueke/hueke";
 import { t } from "../../i18n";
+import { messageOf } from "../../ledger/format";
 import { inputProblem } from "../../ledger/input";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { icon } from "../icons";
-import { button } from "./controls";
+import { button, dialogHeading } from "./controls";
 import { highlighted } from "./module";
 import type { PageContext } from "./page";
 import { isTouch } from "./pickers/sheet";
@@ -41,9 +42,7 @@ interface FootOptions {
 
 /** The dialog's title: what is written, small and faint, then what is done, in parentheses. */
 export function formHeading(el: HTMLElement, what: string, action: string): void {
-  el.textContent = "";
-  createSpan(el, { cls: "hueke-dialog-context", text: `${what} |` });
-  createSpan(el, { cls: "hueke-dialog-subject", text: `(${action})` });
+  dialogHeading(el, what, `(${action})`);
 }
 
 /** A row of fields side by side, onto the next line where they do not fit. */
@@ -199,7 +198,7 @@ export class FormFoot {
       try {
         highlighted(preview, o.text().trimEnd(), false);
       } catch (e) {
-        refused = e instanceof Error ? e.message : String(e);
+        refused = messageOf(e);
       }
       // What is written now may be readable again: what was wrong is not said longer than it is.
       if (refused === undefined) problem.textContent = "";

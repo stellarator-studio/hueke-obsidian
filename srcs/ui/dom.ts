@@ -1,6 +1,8 @@
 // Building elements without a platform's DOM extensions, so the views run in Obsidian and in a
 // plain browser page alike.
 
+import { messageOf } from "../ledger/format";
+
 interface ElementInfo {
   readonly cls?: string;
   readonly text?: string;
@@ -40,7 +42,7 @@ export function createSpan(parent: HTMLElement, info: ElementInfo = {}): HTMLSpa
 export function errorBox(parent: HTMLElement, e: unknown): HTMLDivElement {
   return createDiv(parent, {
     cls: "hueke-error",
-    text: e instanceof Error ? e.message : String(e),
+    text: messageOf(e),
   });
 }
 

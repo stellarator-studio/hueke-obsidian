@@ -395,10 +395,10 @@ export class OverviewTab implements PageTab<OverviewState> {
     const end = periodEnd(ledger, this.#bucket, chosen.date);
 
     // The bars follow the color-blind setting, as the figures' colors do.
-    const blind = c.host.settings().colorBlind;
-    const stats = createDiv(el, {
-      cls: `hueke-section hueke-dashboard-section is-first${blind ? " is-color-blind" : ""}`,
-    });
+    const blind = c.host.settings().colorBlind ? " is-color-blind" : "";
+    const part = (cls = ""): HTMLElement =>
+      createDiv(el, { cls: `hueke-section hueke-dashboard-section${cls}${blind}` });
+    const stats = part(" is-first");
     // Over the figures, at the right: what the chart counts, behind a button.
     const bar = createDiv(stats, { cls: "hueke-kpis-bar" });
     const about = createDiv(stats, { cls: "hueke-kpis-about" });
@@ -479,9 +479,7 @@ export class OverviewTab implements PageTab<OverviewState> {
     if (commodity !== undefined && flows)
       this.#donuts(
         c,
-        createDiv(el, {
-          cls: `hueke-section hueke-dashboard-section${blind ? " is-color-blind" : ""}`,
-        }),
+        part(),
         chosen.label,
         flowMeasure ?? asWritten(commodity),
         end,
@@ -500,22 +498,13 @@ export class OverviewTab implements PageTab<OverviewState> {
     if (converted && sheetMeasure !== undefined && at >= 0)
       commodityWorth(
         c,
-        createDiv(el, {
-          cls: `hueke-section hueke-dashboard-section${blind ? " is-color-blind" : ""}`,
-        }),
+        part(),
         worthByCommodity(ledger, this.#bucket, periods, at, sheetMeasure),
         sheetMeasure.commodity,
       );
     // The assets and liabilities at the period's end, in the line's commodity.
     if (sheetMeasure !== undefined && worth !== undefined)
-      this.#sheet(
-        c,
-        createDiv(el, {
-          cls: `hueke-section hueke-dashboard-section${blind ? " is-color-blind" : ""}`,
-        }),
-        sheetMeasure,
-        period,
-      );
+      this.#sheet(c, part(), sheetMeasure, period);
   }
 
   /**

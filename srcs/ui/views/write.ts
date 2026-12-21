@@ -5,6 +5,7 @@
 
 import type { Diagnostic, TextPatch } from "@hueke/hueke";
 import { t } from "../../i18n";
+import { messageOf } from "../../ledger/format";
 import { fileEdits, newProblems, type FileEdit } from "../../ledger/write";
 import { createDiv } from "../dom";
 import type { PageContext } from "./page";
@@ -114,7 +115,7 @@ export class WriteFlow {
       return ("source" in made ? [made] : made).filter((p) => p.text !== p.expect);
     } catch (e) {
       this.problems = undefined;
-      this.message = e instanceof Error ? e.message : String(e);
+      this.message = messageOf(e);
       c.redraw();
       return undefined;
     }
@@ -130,9 +131,7 @@ export class WriteFlow {
       return newProblems(c.ledger, edits, c.diagnostics, c.host.settings().strict);
     } catch (e) {
       this.#failed = true;
-      this.message = t("write.checkFailed", {
-        message: e instanceof Error ? e.message : String(e),
-      });
+      this.message = t("write.checkFailed", { message: messageOf(e) });
       return [];
     } finally {
       this.busy = false;

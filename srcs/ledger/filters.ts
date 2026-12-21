@@ -9,6 +9,7 @@ import {
   type Query,
   type Transaction,
 } from "@hueke/hueke";
+import { messageOf } from "./format";
 import { savedObject, savedText } from "./saved";
 import { isEvent } from "./events";
 import { keyOfPrimary, keyOfTag, primaryOfKey, tagKey, taggedOrPrimary } from "./tags";
@@ -172,7 +173,7 @@ export function checkTime(
     q = time.ranged ? q.within(text) : q.until(text);
     return { ok: true, count: [...q].length };
   } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+    return { ok: false, message: messageOf(e) };
   }
 }
 

@@ -11,25 +11,30 @@ export function precisionOf(ledger: Hueke): (commodity: string) => number {
   return (commodity) => commodities.get(commodity)?.precision ?? 0;
 }
 
+/** What a thrown value says, for a message. */
+export const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/** An exact value, a decimal or a fraction, as whole numbers: its sign apart, not reduced. */
+function ratioOf(value: string): { negative: boolean; numerator: bigint; denominator: bigint } {
+  const negative = value.startsWith("-");
+  const unsigned = negative ? value.slice(1) : value;
+  const [over = "", under] = unsigned.split("/");
+  if (under !== undefined) return { negative, numerator: BigInt(over), denominator: BigInt(under) };
+  const [whole = "0", fraction = ""] = unsigned.split(".");
+  return {
+    negative,
+    numerator: BigInt(`${whole}${fraction}` || "0"),
+    denominator: BigInt(10) ** BigInt(fraction.length),
+  };
+}
+
 /**
  * An exact value, a decimal or a fraction such as `"-1000/3"`, rounded to `places` decimal
  * places, halves away from zero, as a decimal without trailing zeros. For display only, as the
  * presenter writes every amount: the arithmetic is on whole numbers, never floating point.
  */
 export function roundedValue(value: string, places: number): string {
-  const negative = value.startsWith("-");
-  const unsigned = negative ? value.slice(1) : value;
-  const slash = unsigned.indexOf("/");
-  let numerator: bigint;
-  let denominator: bigint;
-  if (slash >= 0) {
-    numerator = BigInt(unsigned.slice(0, slash));
-    denominator = BigInt(unsigned.slice(slash + 1));
-  } else {
-    const [whole = "0", fraction = ""] = unsigned.split(".");
-    numerator = BigInt(`${whole}${fraction}` || "0");
-    denominator = BigInt(10) ** BigInt(fraction.length);
-  }
+  const { negative, numerator, denominator } = ratioOf(value);
   const scaled = numerator * BigInt(10) ** BigInt(places);
   let units = scaled / denominator;
   if ((scaled % denominator) * BigInt(2) >= denominator) units += BigInt(1);
@@ -64,19 +69,8 @@ export function mixedParts(value: string): { whole: string; rest: string } | und
  * `maxDenominator`, undefined when the denominator is above it.
  */
 export function reducedFraction(value: string, maxDenominator?: number): string | undefined {
-  const negative = value.startsWith("-");
-  const unsigned = negative ? value.slice(1) : value;
-  const slash = unsigned.indexOf("/");
-  let numerator: bigint;
-  let denominator: bigint;
-  if (slash >= 0) {
-    numerator = BigInt(unsigned.slice(0, slash));
-    denominator = BigInt(unsigned.slice(slash + 1));
-  } else {
-    const [whole = "0", fraction = ""] = unsigned.split(".");
-    numerator = BigInt(`${whole}${fraction}` || "0");
-    denominator = BigInt(10) ** BigInt(fraction.length);
-  }
+  const { negative, ...ratio } = ratioOf(value);
+  let { numerator, denominator } = ratio;
   let a = numerator;
   let b = denominator;
   while (b !== BigInt(0)) [a, b] = [b, a % b];

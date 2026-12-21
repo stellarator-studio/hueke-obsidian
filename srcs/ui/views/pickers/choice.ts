@@ -6,7 +6,7 @@
 import { t } from "../../../i18n";
 import { activatable, clear, createDiv, createEl, createSpan } from "../../dom";
 import { icon } from "../../icons";
-import { twisty } from "../tree";
+import { keepFound, twisty } from "../tree";
 import { itemsUnder, matches, matchesName, type PickerItem, rowText, onTyping } from "./items";
 import { closeOnOutside, openBelow } from "./floating";
 import { drawInSteps } from "../steps";
@@ -224,15 +224,6 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
       return matchesName(item, query) || (value !== "" && matchesName(item, value));
     return matches(item, query) || (value !== "" && matches(item, value));
   };
-  /** The items a search keeps: matches with all under them, and what leads to them. */
-  const kept = (items: readonly PickerItem[]): PickerItem[] => {
-    const keep = (i: PickerItem): PickerItem | undefined => {
-      if (found(i)) return i;
-      const children = (i.children ?? []).flatMap((c) => keep(c) ?? []);
-      return children.length === 0 ? undefined : { ...i, children };
-    };
-    return items.flatMap((i) => keep(i) ?? []);
-  };
   /** Opens or closes an item of a tree; the list stays where it was scrolled to. */
   const toggle = (id: string): void => {
     const items = o.opened ?? toggled;
@@ -350,7 +341,7 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
     const items = byLevel
       ? levelItems(searching)
       : searching
-        ? kept(o.items)
+        ? keepFound(o.items, found)
         : (o.suggested ?? o.items);
     adds = o.newItem !== undefined && drawNew(o.newItem) && items.length === 0;
     // A new value: what is typed, when no item is it, first in the list.

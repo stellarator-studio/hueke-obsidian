@@ -3,6 +3,7 @@
 
 import type { AccountType } from "@hueke/hueke";
 import { locale, t } from "../../i18n";
+import { messageOf } from "../../ledger/format";
 import {
   builtinRoots,
   deviceZone,
@@ -49,7 +50,7 @@ async function createLedger(
     return { path };
   } catch (e) {
     // Such as a name the platform does not allow.
-    return { problem: e instanceof Error ? e.message : String(e) };
+    return { problem: messageOf(e) };
   }
 }
 

@@ -7,11 +7,20 @@ import type { AccountType, BillingCycle, Due } from "@hueke/hueke";
 import { t, type MessageKey } from "../../../i18n";
 import { accountDetails } from "../../../ledger/account";
 import { today } from "../../../ledger/calendar";
-import { placeOf, placeText } from "../../../ledger/place";
+import { placeOf } from "../../../ledger/place";
 import { statementsOf, viewsAt } from "../../../ledger/statements";
 import { activatable, createDiv, createEl, createSpan } from "../../dom";
 import { accountLink, statementLink } from "../../host";
-import { amountText, diagnosticLine, factList, linkTo, table } from "../controls";
+import {
+  amountText,
+  declaredFact,
+  diagnosticLine,
+  dialogHeading,
+  factList,
+  linkTo,
+  metadataFact,
+  table,
+} from "../controls";
 import type { PageContext, PopupContent } from "../page";
 import { statementName } from "../reconcile/account";
 
@@ -33,9 +42,7 @@ export class AccountInfo implements PopupContent {
   }
 
   heading(_c: PageContext, el: HTMLElement): void {
-    el.textContent = "";
-    createSpan(el, { cls: "hueke-dialog-context", text: `${this.title()} |` });
-    createSpan(el, { cls: "hueke-dialog-subject", text: this.id });
+    dialogHeading(el, this.title(), this.id);
   }
 
   render(c: PageContext, el: HTMLElement): void {
@@ -49,12 +56,13 @@ export class AccountInfo implements PopupContent {
       createDiv(el, { cls: "hueke-account-name", text: account.displayName });
 
     const fact = factList(createEl(el, "dl", { cls: "hueke-facts" }));
-    if (details.place) {
-      const place = details.place;
-      fact(t("accountInfo.declared"), undefined, (dd) => {
-        linkTo(createSpan(dd, { text: placeText(place) }), c.host, place);
-      });
-    } else fact(t("accountInfo.declared"), t("accountInfo.undeclared"));
+    declaredFact(
+      fact,
+      c.host,
+      t("accountInfo.declared"),
+      details.place,
+      t("accountInfo.undeclared"),
+    );
     fact(
       t("accountInfo.type"),
       t(account.type === undefined ? "accountInfo.type.unknown" : TYPES[account.type]),
@@ -77,11 +85,7 @@ export class AccountInfo implements PopupContent {
         });
       });
     if (details.viewMeta.length > 0) fact(t("accountInfo.viewMeta"), details.viewMeta.join(", "));
-    const meta = Object.entries(account.meta);
-    if (meta.length > 0)
-      fact(t("accountInfo.metadata"), undefined, (dd) => {
-        for (const [key, value] of meta) createDiv(dd, { text: `${key}: ${value}` });
-      });
+    metadataFact(fact, t("accountInfo.metadata"), account.meta);
 
     const billing = account.statement;
     if (billing)

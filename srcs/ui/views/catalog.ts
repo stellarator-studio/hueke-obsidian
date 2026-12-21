@@ -27,7 +27,7 @@ import { primaryOfKey, tagList } from "../../ledger/tags";
 import { searchText, type FileHits } from "../../ledger/text-search";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { icon } from "../icons";
-import { twisty } from "./tree";
+import { keepFound, twisty } from "./tree";
 import { LedgerPanel } from "../panel";
 import { drawInSteps } from "./steps";
 import { onTyping } from "./pickers/items";
@@ -577,12 +577,7 @@ export class CatalogView extends LedgerPanel {
 export function searchEntries(entries: readonly Entry[], query: string): Entry[] {
   const q = query.trim().toLocaleLowerCase();
   if (q === "") return [...entries];
-  const matches = (e: Entry): boolean =>
-    e.label.toLocaleLowerCase().includes(q) || (e.title?.toLocaleLowerCase().includes(q) ?? false);
-  const keep = (e: Entry): Entry | undefined => {
-    if (matches(e)) return e;
-    const children = (e.children ?? []).flatMap((c) => keep(c) ?? []);
-    return children.length === 0 ? undefined : { ...e, children };
-  };
-  return entries.flatMap((e) => keep(e) ?? []);
+  return keepFound(entries, (e) =>
+    [e.label, e.title ?? ""].some((x) => x.toLocaleLowerCase().includes(q)),
+  );
 }

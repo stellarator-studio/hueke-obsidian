@@ -195,6 +195,43 @@ export function factList(
   };
 }
 
+/** A dialog's title: what it is of, small and faint, then its subject. */
+export function dialogHeading(el: HTMLElement, what: string, subject: string): void {
+  el.textContent = "";
+  createSpan(el, { cls: "hueke-dialog-context", text: `${what} |` });
+  createSpan(el, { cls: "hueke-dialog-subject", text: subject });
+}
+
+type Fact = ReturnType<typeof factList>;
+
+/** Where something is declared, which opens the file there; without a place, `undeclared`. */
+export function declaredFact(
+  fact: Fact,
+  host: Host,
+  label: string,
+  place: Place | undefined,
+  undeclared: string,
+): void {
+  if (place)
+    fact(label, undefined, (dd) => {
+      linkTo(createSpan(dd, { text: placeText(place) }), host, place);
+    });
+  else fact(label, undeclared);
+}
+
+/** Metadata, a line for each key; nothing for none. */
+export function metadataFact(
+  fact: Fact,
+  label: string,
+  meta: Readonly<Record<string, string>>,
+): void {
+  const entries = Object.entries(meta);
+  if (entries.length > 0)
+    fact(label, undefined, (dd) => {
+      for (const [key, value] of entries) createDiv(dd, { text: `${key}: ${value}` });
+    });
+}
+
 /** A time zone as a chip, `Tokyo`, with its full name as the tooltip. */
 export function zoneChip(parent: HTMLElement, zone: string): HTMLElement {
   return createSpan(parent, {

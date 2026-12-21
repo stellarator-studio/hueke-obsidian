@@ -5,10 +5,9 @@
 
 import { t } from "../../i18n";
 import { commodityDetails, type CommodityDetails } from "../../ledger/commodity";
-import { placeText } from "../../ledger/place";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { commodityLink } from "../host";
-import { diagnosticLine, factList, linkTo } from "./controls";
+import { declaredFact, diagnosticLine, dialogHeading, factList, metadataFact } from "./controls";
 import type { PageContext, PopupContent } from "./page";
 import { CommodityPrices } from "./prices";
 
@@ -24,9 +23,7 @@ export class CommodityInfo implements PopupContent {
   }
 
   heading(_c: PageContext, el: HTMLElement): void {
-    el.textContent = "";
-    createSpan(el, { cls: "hueke-dialog-context", text: `${this.title()} |` });
-    createSpan(el, { cls: "hueke-dialog-subject", text: this.id });
+    dialogHeading(el, this.title(), this.id);
   }
 
   render(c: PageContext, el: HTMLElement): void {
@@ -40,12 +37,7 @@ export class CommodityInfo implements PopupContent {
       createDiv(el, { cls: "hueke-commodity-name", text: commodity.displayName });
 
     const fact = factList(createEl(el, "dl", { cls: "hueke-facts" }));
-    if (details.place) {
-      const place = details.place;
-      fact(t("commodity.declared"), undefined, (dd) => {
-        linkTo(createSpan(dd, { text: placeText(place) }), c.host, place);
-      });
-    } else fact(t("commodity.declared"), t("commodity.undeclared"));
+    declaredFact(fact, c.host, t("commodity.declared"), details.place, t("commodity.undeclared"));
     const parent = commodity.parent;
     if (parent !== undefined)
       fact(t("commodity.parent"), undefined, (dd) => {
@@ -76,11 +68,7 @@ export class CommodityInfo implements PopupContent {
           )
           .join(", "),
       );
-    const meta = Object.entries(commodity.meta);
-    if (meta.length > 0)
-      fact(t("commodity.metadata"), undefined, (dd) => {
-        for (const [key, value] of meta) createDiv(dd, { text: `${key}: ${value}` });
-      });
+    metadataFact(fact, t("commodity.metadata"), commodity.meta);
     fact(t("commodity.transactions"), undefined, (dd) => {
       const text = t("transactions.count", { count: details.transactions });
       if (details.transactions === 0) {

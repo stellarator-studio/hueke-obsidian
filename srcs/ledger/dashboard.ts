@@ -401,7 +401,6 @@ const rawShares = perLedgerKey((ledger: Hueke, key: string): RawShare[] => {
 
 /** One part of an account: its own postings, or a sub-account with what it is made of. */
 export interface BalancePart {
-  readonly name: string;
   readonly amount: Amount; // as in the ledger
   readonly change: Amount; // in the period, as in the ledger
   readonly parts?: readonly BalancePart[];
@@ -693,7 +692,7 @@ function partsOf(x: SheetContext, node: TreeNode): BalancePart[] | undefined {
   if (!x.obligations.has(node.account)) return balanceParts(node, x.commodity, x.changes);
   const groups = entityGroups(x, node.account);
   if (groups.length === 0) return undefined;
-  return groups.map((g) => ({ name: g.entities.join(", "), amount: g.balance, change: g.change }));
+  return groups.map((g) => ({ amount: g.balance, change: g.change }));
 }
 
 /** The node of `account` in a tree, if any. */
@@ -723,14 +722,12 @@ function balanceParts(
   });
   const out: BalancePart[] = [];
   const own = of(node.own);
-  if (own)
-    out.push({ name: node.name, amount: own, change: changeOf(changes.get(node.account)?.own) });
+  if (own) out.push({ amount: own, change: changeOf(changes.get(node.account)?.own) });
   for (const child of node.children) {
     const amount = of(child.total);
     if (!amount) continue;
     const parts = balanceParts(child, commodity, changes);
     out.push({
-      name: child.name,
       amount,
       change: changeOf(changes.get(child.account)?.total),
       ...(parts !== undefined && { parts }),

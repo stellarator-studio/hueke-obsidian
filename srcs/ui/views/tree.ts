@@ -44,6 +44,21 @@ export function twisty(el: HTMLElement, owner?: HTMLElement): (open: boolean) =>
 }
 
 /**
+ * The items of a tree a search keeps: those `found` finds with everything under them, and those
+ * above them with only what leads to one.
+ */
+export function keepFound<T extends { readonly children?: readonly T[] }>(
+  items: readonly T[],
+  found: (item: T) => boolean,
+): T[] {
+  return items.flatMap((item) => {
+    if (found(item)) return [item];
+    const children = keepFound(item.children ?? [], found);
+    return children.length === 0 ? [] : [{ ...item, children }];
+  });
+}
+
+/**
  * Balance rows as a tree, in the `commodities` given only, all when none; when nothing is left,
  * that no postings match.
  */
