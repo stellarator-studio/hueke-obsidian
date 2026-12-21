@@ -204,6 +204,7 @@ export const nan: Bilingual = {
     latn: "Tī siàu-phōo tóng-àn lāi-té phah-khui",
   },
   "transaction.effective": { hani: "交易時間", latn: "Kau-i̍k sî-kan" },
+  "transaction.time": { hani: "交易時間", latn: "Kau-i̍k sî-kan" },
   "transaction.accounting": { hani: "會計時間", latn: "Huē-kè sî-kan" },
   "transaction.status": { hani: "狀態", latn: "Tsōng-thài" },
   "transaction.id": { hani: "ID", latn: "ID" },
@@ -218,6 +219,7 @@ export const nan: Bilingual = {
   "transaction.breakdown.quantity": { hani: "數量", latn: "Sòo-liōng" },
   "transaction.breakdown.unitPrice": { hani: "單價", latn: "Tan-kè" },
   "transaction.breakdown.total": { hani: "小計", latn: "Sió-kè" },
+  "transaction.breakdown.details": { hani: "詳細", latn: "Siông-sè" },
   "transaction.breakdown.derived": {
     hani: "用數量 × 單價算出來的，數簿內底無寫",
     latn: "Iōng sòo-liōng × tan-kè sǹg--tshut-lâi ê, siàu-phōo lāi-té bô siá",

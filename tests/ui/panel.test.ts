@@ -767,7 +767,7 @@ describe("LedgerPage menus", () => {
     dialog?.draw(body.html, title.html, place.html);
     expect(buttons(place.el)).toEqual(all.map((key) => t(key)));
     expect(buttons(body.el)).toEqual([]);
-    expect(title.el.textContent).toBe("Transaction |Taxi");
+    expect(title.el.textContent).toBe("Transaction");
 
     const alone = surface();
     dialog?.draw(alone.html, surface().html);

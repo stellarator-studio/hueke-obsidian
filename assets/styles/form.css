@@ -223,6 +223,21 @@ body:not(.is-phone) .modal.hueke-dialog:has(.hueke-form) {
   border-bottom-color: var(--interactive-accent);
 }
 
+/* A description to read, where the form has it to type. */
+.hueke-read-title {
+  min-width: 0;
+  padding: var(--size-4-1) 0;
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+}
+
+.hueke-read-comment {
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .hueke-form-title .is-active,
 .hueke-form-tools .is-active {
   color: var(--interactive-accent);
@@ -752,7 +767,7 @@ textarea.hueke-form-note-text {
   gap: var(--size-4-3);
 }
 
-.hueke-form.is-read .hueke-chip {
+.hueke-form.is-read .hueke-chip:not(.hueke-framed) {
   min-height: 0;
   padding: 0;
   border: none;

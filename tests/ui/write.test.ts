@@ -531,6 +531,8 @@ const ADD_TAG = t("form.addTag");
 const NOT_CLEARED = t("status.pending");
 /** The names of the transaction form's fields. */
 const TIME = t("filter.time");
+/** A transaction's time, named apart from a Balance's. */
+const TX_TIME = t("transaction.time");
 const STATUS = t("transaction.status");
 const ID = t("transaction.id");
 const ENTITIES = t("transaction.entities");
@@ -3471,15 +3473,17 @@ describe("TransactionDetails laid out as the form", () => {
   it("has the fields of the form in its order, then the postings, then the rest of it", () => {
     const { el } = laidOut("t_taxi");
     expect(fields(el)).toEqual([
-      [`${TIME} 2026-10-12 09:00Tokyo`, `${ACCOUNTING} 2026-11`],
+      [`${TX_TIME} 2026-10-12 09:00Tokyo`, `${ACCOUNTING} 2026-11`],
       [`${STATUS} Cleared`, `${ID} %t_taxi`],
       [`${ENTITIES} @NAT`],
       [`${TAGS} ^trip#food#refund:t_old`],
       [`${META} plateABC`],
     ]);
-    // The description is the dialog's title; the comments come first, as they explain it.
-    expect(el.one("hueke-form").firstElementChild?.className).toBe("hueke-note-block");
-    expect(el.all("hueke-note-block")[0]?.textContent).toBe("night\nthe ride home");
+    // The description and the comments come first, where the form has them.
+    const head = el.one("hueke-form").firstElementChild;
+    expect(head?.className).toBe("hueke-form-head");
+    expect(head?.one("hueke-read-title").textContent).toBe('Taxi "late"');
+    expect(head?.one("hueke-read-comment").textContent).toBe("night\nthe ride home");
     expect(el.tags("h4").map((x) => x.textContent)).toEqual([
       t("transaction.postings"),
       t("transaction.other"),
@@ -3497,7 +3501,7 @@ describe("TransactionDetails laid out as the form", () => {
     }
     const { el } = laidOut("t_old");
     expect(fields(el)).toEqual([
-      [`${TIME} 2026-10-01`],
+      [`${TX_TIME} 2026-10-01`],
       [`${STATUS} ${NOT_CLEARED}`, `${ID} %t_old`],
     ]);
     expect(others(el).map(([name]) => name)).toEqual([t("transaction.source")]);
