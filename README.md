@@ -72,7 +72,7 @@ Each view opens from the command palette, as "Hueke: Open ledger", "Hueke: Open 
 
 One ledger in tabs. It opens from Hueke's icon in the ribbon, from the header button of a root file, or from a root file's menu, and each tab has its own command, which opens the page at that tab.
 
-The tabs follow the day's work: write what happened on the **Calendar**, **Reconcile** it with the bank, and look back in the **Overview**; then those to look things up: **Account**, **Obligations** and **Query**. The diagnostics open from the status bar, the settings menu or their command.
+The tabs follow the day's work: write what happened on the **Calendar**, **Reconcile** it with the bank, and look back in the **Overview**; then those to look things up: **Account** and **Query**. The diagnostics open from the status bar, the settings menu or their command.
 
 - The ledger is chosen from the settings menu, which the page's name in the view's title opens, or in "Manage ledgers"; that menu also has the ledger's settings and Hueke's. The ⋯ menu shows the catalog, and the eye button in the header hides the amounts.
 - The view's header names the tab after the page, as a note's names its folder (`Hueke ledger / Calendar`).
@@ -100,8 +100,11 @@ Shown first. A month in whole weeks, with the month as the pinned title, ‹ ›
 
 #### Reconcile
 
-- With no account chosen: the asset and liability accounts, as of a date, in three groups: those with something left to do, such as postings not cleared or a Balance that does not hold; those reconciled; and those never reconciled. Each has its balance in the books.
+With no account chosen, two views as tabs, **Accounts** and **Obligations**, as of the same date, today unless another is chosen.
+
+- **Accounts**: the asset and liability accounts, as of a date, in three groups: those with something left to do, such as postings not cleared or a Balance that does not hold; those reconciled; and those never reconciled. Each has its balance in the books.
 - With one account, as of a date: type the bank's balance to see how far the books are from it; mark postings cleared, add a missing transaction, and write the balance as an assertion. Below are the opening, the postings of the period and the closing, and apart, the earlier postings not yet cleared. The period is a calendar month, up to the date; ‹ › and a menu move between months, and the date with them, so the next account opens on the same month. An account with a billing cycle is reconciled a statement at a time instead, with what is paid of it and what is left.
+- **Obligations**: each entity with the total left of its obligations, the one with the most recent posting first, opening to them, one a row: when it began and what about, as its first transaction says, whether it is settled, and what is left. An obligation's own name is never shown; a row opens its linked records, with its payments.
 
 #### Overview
 
@@ -111,10 +114,6 @@ The chosen period as the pinned title, between ‹ ›, which all its views but 
 - **Account changes**: how much each account changed in the chosen period, on the accounting time, as a tree.
 - **Cash flow**: each asset account's net change in the chosen period, on the effective time, as a tree.
 - **Custom**: saved queries grouped by account, entity, tag, time period or metadata, totalled or counted, as a table or bar chart, saved in the plugin settings. A report's accounts and filters are its conditions.
-
-#### Obligations
-
-Each entity with the total left of its obligations, the one with the most recent posting first, opening to them, one a row: when it began and what about, as its first transaction says, whether it is settled, and what is left. An obligation's own name is never shown; a row opens its linked records, with its payments.
 
 #### Query
 
@@ -134,7 +133,7 @@ Every diagnostic of the ledger, by severity; the status bar's count opens it.
 
 #### Conditions
 
-The custom reports and the account, obligations and query tabs each keep their own conditions.
+The custom reports, the obligations, and the account and query tabs each keep their own conditions.
 
 - The filter button left of the ⋯ menu opens a panel at the top of the pinned header, like a note's find bar, and applied conditions show as removable chips on its first row.
 - Accounts are chosen one level at a time: pressing one with accounts under it opens its level, where it comes first, and the search looks only under the level open. Commodities, entities, tags and breakdown names are chosen from a list, those used most first, with a search. Several can be chosen at once.

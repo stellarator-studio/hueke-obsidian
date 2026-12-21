@@ -135,14 +135,14 @@ export default class HuekePlugin extends Plugin {
     });
     // A command for each tab of the page, in the menu's order, so each can have a hotkey. The
     // ids of the tabs that were views of their own once stay as they were; the custom reports are
-    // now a view of the overview.
+    // now a view of the overview, and the obligations one of the reconcile tab.
     const tabs: readonly (readonly [string, PageLink, MessageKey])[] = [
       ["calendar", { tab: "calendar" }, "command.calendar"],
       ["reconcile", { tab: "reconcile" }, "command.reconcile"],
       ["flow", { tab: "flow" }, "command.flow"],
       ["reports", { tab: "flow", view: "reports" }, "command.reports"],
       ["account", { tab: "account" }, "command.account"],
-      ["obligations", { tab: "obligations" }, "command.obligations"],
+      ["obligations", { tab: "reconcile", view: "obligations" }, "command.obligations"],
       ["query", { tab: "query" }, "command.query"],
       ["diagnostics", { tab: "diagnostics" }, "command.diagnostics"],
     ];

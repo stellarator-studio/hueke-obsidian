@@ -145,7 +145,7 @@
   background-color: var(--nav-item-background-hover);
 }
 
-/* The obligations tab: entities as a tree, each opening to its obligations. */
+/* The obligations of the reconcile tab: entities as a tree, each opening to its obligations. */
 .hueke-obligation-tree .hueke-tree-row.is-clickable {
   cursor: var(--cursor);
   border-radius: var(--radius-s);

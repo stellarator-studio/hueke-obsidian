@@ -135,15 +135,6 @@ describe("inCommodities", () => {
   });
 });
 
-describe("the date as of which, alone", () => {
-  it("is set by `at` and removed without touching the period", () => {
-    const f = { ...NO_FILTERS, at: "2026-10-31", period: "2026-10" };
-    expect(isSet(f, "at")).toBe(true);
-    expect(withoutCondition(f, "at")).toEqual({ ...f, at: "" });
-    expect(onlyConditions(f, ["at"])).toEqual({ ...NO_FILTERS, at: "2026-10-31" });
-  });
-});
-
 describe("the breakdown condition", () => {
   const shop = ledger(`${DECLARATIONS}
 2026-10-01 * "Lunch"

@@ -141,6 +141,10 @@ export class FakeElement {
     return this.root || (this.parent?.isConnected ?? false);
   }
 
+  hasChildNodes(): boolean {
+    return this.textContent !== "" || this.childElementCount > 0;
+  }
+
   get childElementCount(): number {
     return this.children.filter((c) => c instanceof FakeElement).length;
   }

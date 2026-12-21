@@ -1,37 +1,40 @@
-// The obligations tab: obligations (`obligations`) grouped by entity, as a tree: each entity with
-// the total left of its obligations, opening to them, one a row: when it began and what about, as
-// its first transaction says, whether it is settled, and what is left. An obligation with several
-// entities is under each; the most recent first. Its conditions: the accounts, the entities, the
-// date as of which, settled ones, and display names. A click on an obligation opens its linked
-// records, its payment history among them.
+// The obligations of the reconcile tab (`obligations`), as of the tab's date, grouped by entity, as
+// a tree: each entity with the total left of its obligations, opening to them, one a row: when it
+// began and what about, as its first transaction says, whether it is settled, and what is left. An
+// obligation with several entities is under each; the most recent first. Their conditions: the
+// accounts, the entities, settled ones, and display names. A click on an obligation opens its
+// linked records, its payment history among them.
 
-import { t } from "../../i18n";
+import { t } from "../../../i18n";
+import { today } from "../../../ledger/calendar";
 import {
   filtersFrom,
   list,
   onlyConditions,
   type Condition,
   type Filters,
-} from "../../ledger/filters";
-import { shownName } from "../../ledger/format";
-import { obligationRows, obligationsByEntity, type Obligation } from "../../ledger/obligations";
-import { linkedSubject } from "../../ledger/linked";
-import { savedObject } from "../../ledger/saved";
-import { dateOf, zonesOf } from "../../ledger/timeline";
-import { activatable, createDiv, createSpan } from "../dom";
-import { amountText, zoneChip } from "./controls";
-import { keptConditions } from "./conditions";
-import { transactionTitle } from "./feed";
-import { twisty } from "./tree";
-import type { PageContext, PageTab } from "./page";
+} from "../../../ledger/filters";
+import { shownName } from "../../../ledger/format";
+import { obligationRows, obligationsByEntity, type Obligation } from "../../../ledger/obligations";
+import { linkedSubject } from "../../../ledger/linked";
+import { savedObject } from "../../../ledger/saved";
+import { dateOf, zonesOf } from "../../../ledger/timeline";
+import { activatable, createDiv, createSpan } from "../../dom";
+import { amountText, zoneChip } from "../controls";
+import { keptConditions } from "../conditions";
+import { transactionTitle } from "../feed";
+import { twisty } from "../tree";
+import type { PageContext } from "../page";
+import { asOfFields, type AsOf } from "./fields";
 
-const CONDITIONS: readonly Condition[] = ["accounts", "who", "at", "all", "names"];
+const CONDITIONS: readonly Condition[] = ["accounts", "who", "all", "names"];
 
-interface ObligationsState {
+/** What is saved of them. */
+export interface ObligationsState {
   readonly filters: Filters;
 }
 
-export class ObligationsTab implements PageTab<ObligationsState> {
+export class ObligationsList {
   /** The entities whose obligations are shown; "" for obligations with no entity. Not saved. */
   readonly #open = new Set<string>();
 
@@ -49,9 +52,10 @@ export class ObligationsTab implements PageTab<ObligationsState> {
     this.conditions.set(state.filters);
   }
 
-  render(c: PageContext, el: HTMLElement): void {
+  render(c: PageContext, el: HTMLElement, o: AsOf): void {
     const { ledger, show } = c;
-    const at = this.conditions.get().at.trim();
+    asOfFields(c, el, o);
+    const at = o.at === "" ? today() : o.at;
     const rows = obligationRows(ledger, {
       accounts: list(this.conditions.get().accounts),
       entities: list(this.conditions.get().who),

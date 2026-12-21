@@ -252,16 +252,6 @@ export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
         draw(false);
         break;
       }
-      case "at":
-        date(
-          group(t("filter.at"), "hueke-time"),
-          { ranged: false, text: draft.at },
-          today(),
-          (v) => {
-            draft = { ...draft, at: v };
-          },
-        );
-        break;
       case "axis":
         menuField(fields, p.host, {
           choices: [
@@ -368,8 +358,6 @@ function chipText(ledger: Hueke, f: Filters, c: Condition): string {
       return f.period.trim() !== ""
         ? `${t("filter.period")}: ${f.period}`
         : `${t("filter.at")}: ${f.at}`;
-    case "at":
-      return `${t("filter.at")}: ${f.at}`;
     case "axis":
       return `${t("filter.axis")}: ${f.axis === "" ? "" : t(`axis.${f.axis}`)}`;
     case "who":

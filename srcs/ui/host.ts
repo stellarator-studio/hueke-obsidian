@@ -10,8 +10,7 @@ import type { LedgerStore } from "../ledger/store";
 import type { FileEdit } from "../ledger/write";
 
 /** The tabs of the ledger page. */
-export type PageTabName =
-  "calendar" | "reconcile" | "flow" | "account" | "obligations" | "query" | "diagnostics";
+export type PageTabName = "calendar" | "reconcile" | "flow" | "account" | "query" | "diagnostics";
 
 /**
  * A place on the ledger page: a tab, with what it shows. Views link to the page with it, and the
@@ -22,6 +21,8 @@ export type PageLink =
   | { readonly tab: PageTabName }
   /** The overview on the custom reports, as they were left. */
   | { readonly tab: "flow"; readonly view: "reports" }
+  /** The reconcile tab on the obligations, with their conditions as they were left. */
+  | { readonly tab: "reconcile"; readonly view: "obligations" }
   /**
    * The account tab on one account, with these conditions; with `focus`, scrolled to that record
    * on its timeline.

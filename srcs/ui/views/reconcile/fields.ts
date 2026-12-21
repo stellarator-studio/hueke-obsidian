@@ -1,6 +1,6 @@
 // The fields over a reconciliation, laid out as the transaction form's: each with its name right
-// above its value. The date as of which is the first of them, in the list of accounts and on one
-// account alike.
+// above its value. The date as of which is the first of them, in the list of accounts, on one
+// account and over the obligations alike.
 
 import { t } from "../../../i18n";
 import { datesWithTransactions, lastDayOf, quickTimes, today } from "../../../ledger/calendar";

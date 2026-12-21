@@ -303,7 +303,6 @@ describe("LedgerPage menus", () => {
       "ledger / Reconcile",
       "ledger / Overview",
       "lookup / Account",
-      "lookup / Obligations",
       "lookup / Query",
     ]);
   });
@@ -316,7 +315,7 @@ describe("LedgerPage menus", () => {
       transaction: { id: "t_lunch" },
     });
     expect(entries(page)[0]).toBe("ledger / Calendar ✓");
-    expect(entries(page)).toHaveLength(6);
+    expect(entries(page)).toHaveLength(5);
   });
 
   it("lists the tabs in its own menu too, with the catalog and what adds to the ledger", () => {
@@ -329,7 +328,6 @@ describe("LedgerPage menus", () => {
       "ledger / Reconcile",
       "ledger / Overview",
       "lookup / Account",
-      "lookup / Obligations",
       "lookup / Query",
       "lookup / Catalog",
       "lookup / New transaction",
@@ -526,11 +524,14 @@ describe("LedgerPage menus", () => {
     const page = new Page(hostOf());
     page.setState(pageState("a.hueke", { tab: "diagnostics" }));
     expect(page.actions()).toMatchObject(COMMON);
-    page.setState(pageState("a.hueke", { tab: "obligations" }));
+    // The reconciliation has them for its obligations alone.
+    page.setState(pageState("a.hueke", { tab: "reconcile", view: "obligations" }));
     expect(page.actions()).toMatchObject([
       ...COMMON,
       { title: "Filter", icon: "filter", checked: false },
     ]);
+    page.setState(pageState("a.hueke", reconcileLink("")));
+    expect(page.actions()).toMatchObject(COMMON);
     page.setState(
       pageState("a.hueke", { tab: "query", filters: { ...NO_FILTERS, commodity: "USD" } }),
     );
@@ -1098,6 +1099,62 @@ describe("LedgerPage links", () => {
     expect(page.settings(undefined).find((m) => m.title === "Order")?.note).toBe("Oldest first");
   });
 
+  it("opens the obligations in the reconcile tab, as of the date there, and an account from them", () => {
+    const page = new Page(hostOf());
+    page.setState(pageState("a.hueke", reconcileLink("Bank", "2026-10-31")));
+    page.setState(pageState("a.hueke", { tab: "reconcile", view: "obligations" }));
+    expect(page.getState()).toMatchObject({
+      tab: "reconcile",
+      reconcile: { view: "obligations", account: "", at: "2026-10-31" },
+    });
+    page.setState(pageState("a.hueke", reconcileLink("Bank")));
+    expect(page.getState()).toMatchObject({
+      reconcile: { view: "accounts", account: "Bank", at: "" },
+    });
+  });
+
+  it("closes the panel of conditions when a step goes to the other view of the tab", async () => {
+    const store = new LedgerStore(
+      memory({ "a.hueke": DECLARATIONS }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    await store.reload();
+    const page = new Page(hostOf({ store }));
+    const { el, html } = surface();
+    page.mount(html);
+    const obligations = pageState("a.hueke", { tab: "reconcile", view: "obligations" });
+    page.setState(obligations);
+    // The ledger loads once the page asks for it.
+    await vi.waitFor(() => {
+      expect(el.all("hueke-tabs")).toHaveLength(1);
+    });
+    page
+      .actions()
+      .find((a) => a.icon === "filter")
+      ?.onClick();
+    expect(el.all("hueke-conditions")).toHaveLength(1);
+    page.setState(pageState("a.hueke", reconcileLink("")));
+    page.setState(obligations);
+    expect(el.all("hueke-obligation-tree").length + el.all("hueke-empty").length).toBe(1);
+    expect(el.all("hueke-conditions")).toEqual([]);
+  });
+
+  it("clears the obligations' conditions for another ledger, shown or not", () => {
+    const page = new Page(hostOf());
+    page.setState({
+      ...pageState("a.hueke"),
+      tab: "reconcile",
+      reconcile: { obligations: { filters: { ...NO_FILTERS, who: "NAT" } } },
+    });
+    expect(page.getState()).toMatchObject({
+      reconcile: { view: "accounts", obligations: { filters: { who: "NAT" } } },
+    });
+    page.chooseLedger("b.hueke");
+    expect(page.getState()).toMatchObject({
+      reconcile: { obligations: { filters: { who: "" } } },
+    });
+  });
+
   it("keeps only the conditions the query offers from a link", () => {
     const page = new Page(hostOf());
     page.setState(
@@ -1144,6 +1201,21 @@ describe("LedgerPage links", () => {
       tab: "reconcile",
       reconcile: { account: "Bank", at: "2026-10-31", statement: "2026-10", statementOf: "Bank" },
     });
+    // The obligations' date is the tab's now.
+    const filters = { ...NO_FILTERS, who: "NAT", at: "2026-10-31" };
+    expect(
+      opened({ tab: "obligations", obligations: { filters }, reconcile: { account: "Bank" } }),
+    ).toMatchObject({
+      tab: "reconcile",
+      reconcile: {
+        view: "obligations",
+        account: "",
+        at: "2026-10-31",
+        obligations: { filters: { who: "NAT", at: "" } },
+      },
+    });
+    const month = { tab: "obligations", obligations: { filters: { at: "2026-09" } } };
+    expect(opened(month)).toMatchObject({ reconcile: { at: "2026-09-30" } });
   });
 
   it("falls back to the tab shown for a tab that is no longer there", () => {

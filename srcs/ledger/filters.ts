@@ -67,16 +67,14 @@ export function filtersFrom(state: unknown): Filters {
 
 /**
  * The conditions a view offers, as a person sets them: `time` is the period or the date as of
- * which (`period` and `at`); `at` is the date as of which alone, for a view that has no period;
- * `involves` keeps the transactions that have every commodity chosen; each other condition is one
- * field.
+ * which (`period` and `at`); `involves` keeps the transactions that have every commodity chosen;
+ * each other condition is one field.
  */
 export type Condition =
   | "accounts"
   | "commodity"
   | "involves"
   | "time"
-  | "at"
   | "axis"
   | "who"
   | "tag"
@@ -90,7 +88,6 @@ const FIELDS: Readonly<Record<Condition, readonly (keyof Filters)[]>> = {
   commodity: ["commodity"],
   involves: ["involves"],
   time: ["period", "at"],
-  at: ["at"],
   axis: ["axis"],
   who: ["who"],
   tag: ["tag"],

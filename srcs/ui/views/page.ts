@@ -1,10 +1,10 @@
 // The Hueke ledger page: one ledger in tabs, in the order the bookkeeping goes. The calendar, shown
 // first: a month, what is due, and the chosen day. The reconciliation: the accounts left to
-// check against their bank, and one account's. The overview: charts, each account's changes by
-// accounting time, cash flow by effective time, and custom reports. Then what looks things up: one
-// account's postings, and with none, the balances of every account; the obligations; the query,
-// where accounts, entities, tags and breakdown names are conditions. The diagnostics are a tab too,
-// opened from the settings menu. One transaction's details, and the records linked to one, open in
+// check against their bank, one account's, and the obligations. The overview: charts, each
+// account's changes by accounting time, cash flow by effective time, and custom reports. Then what
+// looks things up: one account's postings, and with none, the balances of every account; the
+// query, where accounts, entities, tags and breakdown names are conditions. The diagnostics are a
+// tab too, opened from the settings menu. One transaction's details, and the records linked to one, open in
 // dialogs over the page, which are not steps of navigation; one opened from another shows above it.
 // The view's title names the tab, after the page, whose name opens a menu of the ledgers and the
 // settings; the title opens the list of tabs, which the view's menu also has, with the catalog and
@@ -15,7 +15,7 @@
 
 import type { Diagnostic, Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
-import { monthOf } from "../../ledger/calendar";
+import { lastDayOf, monthOf } from "../../ledger/calendar";
 import type { Presenter } from "../../ledger/display";
 import { clear, createDiv, errorBox } from "../dom";
 import type { Host, MenuItem, PageLink, PageTabName, PopupLink, TitlePart } from "../host";
@@ -32,7 +32,6 @@ import { conditionChips, conditionPanel } from "./conditions";
 import { DiagnosticsTab } from "./diagnostics";
 import { LinkedRecords } from "./linked";
 import { LedgerOptions } from "./options";
-import { ObligationsTab } from "./obligations";
 import {
   filtersFrom,
   isSet,
@@ -62,20 +61,11 @@ type Tab = PageTabName;
 const LEDGERS_LISTED = 3;
 
 /** The tabs in the menu's order, a group's tabs together; the diagnostics are not in it. */
-const TABS: readonly Tab[] = [
-  "calendar",
-  "reconcile",
-  "flow",
-  "account",
-  "obligations",
-  "query",
-  "diagnostics",
-];
+const TABS: readonly Tab[] = ["calendar", "reconcile", "flow", "account", "query", "diagnostics"];
 const ICONS: Readonly<Record<Tab, string>> = {
   calendar: "calendar-days",
   reconcile: "list-checks",
   flow: "layout-dashboard",
-  obligations: "handshake",
   account: "wallet",
   query: "search",
   diagnostics: "alert-triangle",
@@ -89,7 +79,6 @@ const GROUPS: Readonly<Record<Tab, "ledger" | "lookup" | undefined>> = {
   reconcile: "ledger",
   flow: "ledger",
   account: "lookup",
-  obligations: "lookup",
   query: "lookup",
   diagnostics: undefined,
 };
@@ -271,6 +260,8 @@ export interface PageTab<S> {
    * while what the tab shows has none, such as the overview beside the custom reports.
    */
   readonly conditions?: TabConditions | undefined;
+  /** Clears the conditions of a view not shown, which `conditions` does not give. */
+  clearConditions?(): void;
   /**
    * What a new transaction starts from on this tab, such as the day or the account it shows;
    * nothing without.
@@ -293,7 +284,7 @@ export class LedgerPage extends LedgerPanel {
   override readonly navigable = true;
   readonly icon = ICON;
   #tab: Tab = "calendar";
-  /** Whether the panel of conditions is open; it closes when the tab changes. */
+  /** Whether the panel of conditions is open; it closes when what is shown has others. */
   #filtering = false;
   /** The dialogs open over the page, the newest last. */
   readonly #dialogs: OpenDialog[] = [];
@@ -319,7 +310,6 @@ export class LedgerPage extends LedgerPanel {
     calendar: new CalendarTab(),
     reconcile: new ReconcileTab(),
     flow: new OverviewTab(this.host),
-    obligations: new ObligationsTab(),
     account: new AccountTab(),
     query: new QueryTab(),
     diagnostics: new DiagnosticsTab(),
@@ -643,15 +633,16 @@ export class LedgerPage extends LedgerPanel {
   protected override applyState(state: Record<string, unknown>): void {
     state = movedState(state);
     this.#managing = state.managing === true;
-    const tab = TABS.find((x) => x === state.tab) ?? this.#tab;
-    if (tab !== this.#tab) this.#filtering = false;
-    this.#tab = tab;
+    const { conditions } = this.#tabs[this.#tab];
+    this.#tab = TABS.find((x) => x === state.tab) ?? this.#tab;
     for (const tab of TABS) {
       const own = state[tab];
       if (typeof own !== "object" || own === null) continue;
       const kept = this.#tabs[tab].save();
       this.#tabs[tab].restore(this.#tabs[tab].parse({ ...savedObject(kept), ...own }));
     }
+    // Another tab, or another view of the tab.
+    if (this.#tabs[this.#tab].conditions !== conditions) this.#filtering = false;
   }
 
   protected buildControls(): void {
@@ -693,7 +684,11 @@ export class LedgerPage extends LedgerPanel {
   /** Shows another ledger, or none; the tab stays, with every tab's conditions cleared. */
   chooseLedger(root: string): void {
     if (root !== this.shownRoot()) {
-      for (const tab of TABS) this.#tabs[tab].conditions?.set(NO_FILTERS);
+      for (const name of TABS) {
+        const tab = this.#tabs[name];
+        tab.conditions?.set(NO_FILTERS);
+        tab.clearConditions?.();
+      }
       this.#filtering = false;
     }
     this.#managing = false;
@@ -944,8 +939,8 @@ export class LedgerPage extends LedgerPanel {
 
 /**
  * A state saved before tabs moved, as they are now: the balances of every account are at the
- * account tab's top, the custom reports a view of the overview, and an account's reconciliation
- * a tab of its own.
+ * account tab's top, the custom reports a view of the overview, an account's reconciliation a tab
+ * of its own, and the obligations a view of that tab, whose date they follow.
  */
 function movedState(state: Record<string, unknown>): Record<string, unknown> {
   if (state.tab === "balances") return { ...state, tab: "account", account: { account: "" } };
@@ -955,6 +950,22 @@ function movedState(state: Record<string, unknown>): Record<string, unknown> {
       tab: "flow",
       flow: { ...savedObject(state.flow), view: "reports", reports: savedObject(state.reports) },
     };
+  if (state.tab === "obligations") {
+    const { filters } = savedObject(state.obligations);
+    const { at } = savedObject(filters);
+    return {
+      ...state,
+      tab: "reconcile",
+      reconcile: {
+        ...savedObject(state.reconcile),
+        account: "",
+        view: "obligations",
+        obligations: { filters },
+        // A month or a year was as of its last day.
+        at: typeof at === "string" ? (lastDayOf(at.trim()) ?? "") : "",
+      },
+    };
+  }
   const account = savedObject(state.account);
   if (state.tab === "account" && account.mode === "reconcile") {
     const { filters, ...old } = savedObject(account.reconcile);
@@ -982,6 +993,7 @@ function linkState(link: PageLink): Record<string, unknown> {
   // An account is reconciled as of the link's date or today; a statement, on the one named.
   if (link.tab === "reconcile" && "account" in link)
     state.reconcile = {
+      view: "accounts",
       account: link.account,
       at: link.at ?? "",
       ...(link.statement !== undefined && {
@@ -996,6 +1008,8 @@ function linkState(link: PageLink): Record<string, unknown> {
       shown: 0,
       focus: link.focus ?? null,
     };
+  else if (link.tab === "reconcile" && "view" in link)
+    state.reconcile = { view: link.view, account: "" };
   else if ("view" in link) state.flow = { view: link.view };
   // A new query opens on its summary, with its donuts' own side.
   else if ("filters" in link)
