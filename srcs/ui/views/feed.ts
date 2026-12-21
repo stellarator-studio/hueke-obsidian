@@ -597,7 +597,7 @@ export function assertionCard(
         },
       ],
     }),
-    chips: padding ? ["#system:balance"] : [],
+    tags: padding ? [{ text: "#system:balance" }] : [],
     ...(padding
       ? // With a pad price in another commodity the pad is an exchange; the asserted account's
         // commodity is the difference on top, so only the price's keeps its amount.
