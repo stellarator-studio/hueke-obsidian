@@ -21,7 +21,16 @@ import { today } from "../../srcs/ledger/calendar";
 import { t } from "../../srcs/i18n";
 import { CalendarTab } from "../../srcs/ui/views/calendar";
 import type { PageContext } from "../../srcs/ui/views/page";
-import { DECLARATIONS, hostOf, memory, surface, type FakeElement } from "../helpers";
+import type { Place } from "../../srcs/ledger/place";
+import {
+  DECLARATIONS,
+  focused,
+  hostOf,
+  memory,
+  surface,
+  typed,
+  type FakeElement,
+} from "../helpers";
 
 /** The page with its choice of ledger reachable, and a history like a platform's. */
 class Page extends LedgerPage {
@@ -855,6 +864,93 @@ describe("CatalogView state", () => {
     view.setState({ kind: "entities" });
     view.setState({ kind: "nothing" });
     expect(view.getState()).toMatchObject({ kind: "entities" });
+  });
+});
+
+describe("CatalogView text search", () => {
+  const FILES = {
+    "main.hueke": `${DECLARATIONS}include 2026.hueke
+
+2026-10-11 * "Taxi"
+    Expenses:Transport    300 NTD
+    Assets:Cash
+`,
+    "2026.hueke": `2026-10-12 * "Lunch" ; taxi money
+    Expenses:Food    180 NTD
+    Assets:Cash
+`,
+  };
+
+  /** The catalog on the ledger of `FILES`, mounted, and where it opened files. */
+  async function mounted(): Promise<{ view: CatalogView; el: FakeElement; revealed: Place[] }> {
+    const store = new LedgerStore(memory(FILES), () => DEFAULT_LEDGER_SETTINGS);
+    await store.reload();
+    const revealed: Place[] = [];
+    const view = new CatalogView(
+      hostOf({
+        store,
+        activeRoot: () => "main.hueke",
+        reveal: (place) => {
+          revealed.push(place);
+        },
+      }),
+    );
+    const { el, html } = surface();
+    view.mount(html);
+    // The ledger is read once a view asks for it.
+    await vi.waitFor(() => {
+      expect(el.one("hueke-catalog-ledger").textContent).toBe("main.hueke");
+    });
+    return { view, el, revealed };
+  }
+  /** Each row as it reads, the line rows after their numbers, with their matches in brackets. */
+  const rows = (el: FakeElement): string[] =>
+    el
+      .one("hueke-catalog")
+      .all("hueke-tree-row")
+      .map((row) => {
+        const name = row.one("hueke-tree-name");
+        const text = name.children
+          .map((c) => ("text" in c ? c.text : `[${c.textContent}]`))
+          .join("");
+        const lead = row.all("hueke-catalog-lead")[0]?.textContent;
+        const aside = row.all("hueke-catalog-aside")[0]?.textContent;
+        return [lead, text, aside].filter((x) => x !== undefined).join(" ");
+      });
+
+  it("finds the lines of the ledger's files, by file, and opens a file at its line", async () => {
+    const { view, el, revealed } = await mounted();
+    view.searchText();
+    const input = el.one("hueke-catalog-search").tags("input")[0];
+    if (!input) throw new Error("no search box");
+    expect(focused(el)).toBe(input);
+    expect(el.one("hueke-empty").textContent).toBe(t("catalog.text.hint"));
+
+    input.type("TAXI");
+    await typed();
+    expect(rows(el)).toEqual([
+      "main.hueke (1)",
+      '16 2026-10-11 * "[Taxi]"',
+      "2026.hueke (1)",
+      '1 2026-10-12 * "Lunch" ; [taxi] money',
+    ]);
+    el.one("hueke-catalog").all("hueke-tree-row")[3]?.click();
+    expect(revealed).toEqual([{ source: "2026.hueke", line: 1, column: 24 }]);
+    expect(view.getState()).toMatchObject({ kind: "text" });
+  });
+
+  it("offers the text search from another kind's search, with the same search", async () => {
+    const { view, el } = await mounted();
+    el.all("nav-action-button").at(-1)?.click();
+    el.one("hueke-catalog-search").tags("input")[0]?.type("lunch");
+    await typed();
+    expect(el.one("hueke-empty").textContent).toBe(t("catalog.search.none"));
+    const offer = el.one("hueke-catalog-text-search");
+    expect(offer.textContent).toBe(t("catalog.text.search", { query: "lunch" }));
+    offer.click();
+    expect(view.getState()).toMatchObject({ kind: "text" });
+    expect(rows(el)).toEqual(["2026.hueke (1)", '1 2026-10-12 * "[Lunch]" ; taxi money']);
+    expect(el.all("hueke-catalog-text-search")).toEqual([]);
   });
 });
 

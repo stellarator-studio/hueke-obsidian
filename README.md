@@ -150,11 +150,12 @@ A transaction converted from a group ledger has a "Shared" chip on its shared ac
 
 ### Hueke catalog
 
-What the ledger has, by kind: accounts, entities, tags, commodities, metadata keys, breakdown names, files. In the right sidebar.
+What the ledger has, by kind: accounts, entities, tags, commodities, metadata keys, breakdown names, files, and a search of the files' text. In the right sidebar.
 
 - A click on an account, entity, tag or breakdown name opens the query on it, and on a commodity its dialog; on a phone the drawer then closes.
 - The files are the ledger's root and the files it includes, as a tree of includes, each with how many transactions it writes; a click opens the file. A file included but not found is marked so, and opens the `include` line that names it.
 - The group ledgers the root's shared accounts refer to stand under the root at their accounts, marked as group ledgers; one not found opens its account.
+- Obsidian's search does not look into `.hueke` files. The catalog's text search does: it finds the lines of the ledger's files that have the search in them, by file, and a click opens the file at the line. A search of another kind offers to search the text instead, and "Hueke: Search ledger text" opens it.
 
 ## Development
 

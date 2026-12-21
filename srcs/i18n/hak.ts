@@ -200,6 +200,7 @@ export const hak: Messages = {
   "command.reports": "打開自家个統計",
   "command.diagnostics": "打開診斷",
   "command.catalog": "打開目錄",
+  "command.searchText": "尋數簿个文字",
   "command.reload": "重新載入數簿",
 
   "settings.scope": "數簿範圍",
@@ -228,6 +229,9 @@ export const hak: Messages = {
   "catalog.metadata": "Metadata",
   "catalog.breakdowns": "明細",
   "catalog.files": "檔案",
+  "catalog.text": "文字",
+  "catalog.text.hint": "尋這本數簿檔案个文字。",
+  "catalog.text.search": "在數簿个文字裡尋「{query}」",
   "list.more": "顯示較多（還有 {count} 項）",
   "catalog.ledger.page": "「Hueke 數簿」頁顯示个數簿",
   "catalog.ledger.active": "這下个檔案所屬个數簿",

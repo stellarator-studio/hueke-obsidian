@@ -311,6 +311,7 @@ export const nan: Bilingual = {
   "command.reports": { hani: "拍開家己的統計", latn: "Phah-khui ka-tī ê thóng-kè" },
   "command.diagnostics": { hani: "拍開診斷", latn: "Phah-khui tsín-tuān" },
   "command.catalog": { hani: "拍開目錄", latn: "Phah-khui bo̍k-lo̍k" },
+  "command.searchText": { hani: "揣數簿的文字", latn: "Tshuē siàu-phōo ê bûn-jī" },
   "command.reload": { hani: "重新載入數簿", latn: "Tîng-sin tsài-ji̍p siàu-phōo" },
 
   "settings.scope": { hani: "數簿範圍", latn: "Siàu-phōo huān-uî" },
@@ -358,6 +359,15 @@ export const nan: Bilingual = {
   "catalog.metadata": { hani: "Metadata", latn: "Metadata" },
   "catalog.breakdowns": { hani: "明細", latn: "Bîng-sè" },
   "catalog.files": { hani: "檔案", latn: "Tóng-àn" },
+  "catalog.text": { hani: "文字", latn: "Bûn-jī" },
+  "catalog.text.hint": {
+    hani: "揣這本數簿檔案的文字。",
+    latn: "Tshuē tsit pún siàu-phōo tóng-àn ê bûn-jī.",
+  },
+  "catalog.text.search": {
+    hani: "佇數簿的文字內底揣「{query}」",
+    latn: "Tī siàu-phōo ê bûn-jī lāi-té tshuē “{query}”",
+  },
   "list.more": {
     hani: "顯示較濟（猶有 {count} 項）",
     latn: "Hián-sī khah tsē (iáu ū {count} hāng)",

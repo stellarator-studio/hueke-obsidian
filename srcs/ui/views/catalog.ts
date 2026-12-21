@@ -1,12 +1,13 @@
 // The catalog: what a ledger has, by kind (accounts, entities, tags, commodities, metadata keys,
-// breakdown names, files), nested where the kind is nested. A header fixed above the list, like
-// that of Obsidian's own sidebar views, has icons as tabs, one kind listed at a time and accounts
-// at first, and a search button that shows a search box; a search keeps the entries that match,
-// with everything under them and the entries above them, all open. Meant for a sidebar. A click
-// on an account opens it in the ledger page's account tab; a click on a file opens it in the
-// editor; a click on a commodity opens its dialog over the ledger page; a click on another entry
-// opens the query tab with it as the one condition: the catalog is where the ledger's things are
-// found, and the condition panel narrows them.
+// breakdown names, files), nested where the kind is nested, and a search of the files' text. A
+// header fixed above the list, like that of Obsidian's own sidebar views, has icons as tabs, one
+// kind listed at a time and accounts at first, and a search button that shows a search box; a
+// search keeps the entries that match, with everything under them and the entries above them, all
+// open, and offers to search the text instead. Meant for a sidebar. A click on an account opens it
+// in the ledger page's account tab; a click on a file, or on a line the text search found, opens
+// it in the editor; a click on a commodity opens its dialog over the ledger page; a click on
+// another entry opens the query tab with it as the one condition: the catalog is where the
+// ledger's things are found, and the condition panel narrows them.
 // The catalog has no choice of ledger: it shows the ledger the ledger page shows, so the two stay
 // on the same ledger, and the active file's when no page is open.
 
@@ -23,6 +24,7 @@ import {
 import { fileTree, type FileNode } from "../../ledger/files";
 import { placeText } from "../../ledger/place";
 import { primaryOfKey, tagList } from "../../ledger/tags";
+import { searchText, type FileHits } from "../../ledger/text-search";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { icon } from "../icons";
 import { twisty } from "./tree";
@@ -42,6 +44,7 @@ const KINDS = [
   { kind: "metadata", icon: "braces" },
   { kind: "breakdowns", icon: "shopping-basket" },
   { kind: "files", icon: "files" },
+  { kind: "text", icon: "text-search" },
 ] as const;
 type Kind = (typeof KINDS)[number]["kind"];
 
@@ -54,7 +57,7 @@ const TOP = 1;
 /** How long the search waits after a keystroke before the list follows, in milliseconds. */
 const TYPING_PAUSE = 150;
 
-/** How many top-level entries the catalog draws at a time. */
+/** How many rows the catalog draws at a time: top-level entries, or the text search's rows. */
 const ROWS_PER_STEP = 100;
 
 export interface Entry {
@@ -68,6 +71,10 @@ export interface Entry {
   readonly note?: string;
   /** Faint text at the end of the row, such as an entity's `@id`; cut short when too long. */
   readonly aside?: string;
+  /** Faint text before the label, such as a line's number. */
+  readonly lead?: string;
+  /** Parts of the label marked as matching a search, as start and end offsets, in order. */
+  readonly marks?: readonly (readonly [number, number])[];
   readonly onOpen?: () => void;
   readonly children?: readonly Entry[];
 }
@@ -81,8 +88,15 @@ export class CatalogView extends LedgerPanel {
   #query = "";
   /** Entries the user closed during the current search, which shows every entry open. */
   #closedInSearch = new Set<string>();
-  /** How many top-level entries are drawn; another kind or search starts again. */
+  /** How many of those rows are drawn; another kind or search starts again. */
   #shown = 0;
+  /** Shows the tabs with the kind listed chosen; set with the header. */
+  #showTabs = (): void => {};
+  /**
+   * Shows the search box, or keeps it, and puts the cursor in it, its text chosen when `select`;
+   * set with the header.
+   */
+  #openSearch = (_select: boolean): void => {};
 
   readonly type = CATALOG_VIEW;
   readonly icon = "library";
@@ -138,25 +152,43 @@ export class CatalogView extends LedgerPanel {
       });
       icon(tab, k.icon);
       tab.addEventListener("click", () => {
-        if (k.kind === this.#kind) return;
-        this.#kind = k.kind;
-        this.#shown = 0;
-        show();
-        this.refresh();
-        this.scrollTo(0);
-        this.onStateChange();
+        this.#choose(k.kind);
       });
       return { kind: k.kind, tab };
     });
-    this.#searchBox(header, bar);
-    const show = (): void => {
+    this.#showTabs = (): void => {
       for (const { kind, tab } of tabs) {
         const on = kind === this.#kind;
         tab.classList.toggle("is-active", on);
         tab.setAttribute("aria-pressed", String(on));
       }
     };
-    show();
+    this.#searchBox(header, bar);
+    this.#showTabs();
+  }
+
+  /**
+   * Lists a kind, from the top. The text search has nothing to list without a search, so choosing
+   * it, even again, shows the search box with the cursor in it.
+   */
+  #choose(kind: Kind): void {
+    if (kind === "text") this.#openSearch(false);
+    if (kind === this.#kind) return;
+    this.#kind = kind;
+    this.#shown = 0;
+    this.#showTabs();
+    this.refresh();
+    this.scrollTo(0);
+    this.onStateChange();
+  }
+
+  /**
+   * Lists the text search, with the search box shown, the cursor in it and its text chosen, so
+   * that typing starts another search.
+   */
+  searchText(): void {
+    this.#choose("text");
+    this.#openSearch(true);
   }
 
   protected render(entry: LedgerEntry, el: HTMLElement): void {
@@ -229,7 +261,7 @@ export class CatalogView extends LedgerPanel {
         children: n.children.map(file),
       };
     };
-    const lists: Readonly<Record<Kind, () => Entry[]>> = {
+    const lists: Readonly<Record<Exclude<Kind, "text">, () => Entry[]>> = {
       // An obligation account without its obligations, whose own names are never shown.
       accounts: () => accountsWithoutObligations(ledger).map(account),
       entities: () =>
@@ -278,23 +310,93 @@ export class CatalogView extends LedgerPanel {
       commodities: () => c.commodityTree.map(commodity),
       files: () => fileTree(ledger).map(file),
     };
+    if (this.#kind === "text") {
+      this.#drawText(el, searchText(ledger, this.#query));
+      return;
+    }
     const all = lists[this.#kind]();
-    if (all.length === 0) {
-      createDiv(el, { cls: "hueke-empty", text: t("catalog.none") });
-      return;
-    }
     const entries = searchEntries(all, this.#query);
-    if (entries.length === 0) {
-      createDiv(el, { cls: "hueke-empty", text: t("catalog.search.none") });
+    if (all.length === 0 || entries.length === 0)
+      createDiv(el, {
+        cls: "hueke-empty",
+        text: t(all.length === 0 ? "catalog.none" : "catalog.search.none"),
+      });
+    else
+      this.#drawRows(
+        el,
+        entries.map((e) => [e, TOP] as const),
+      );
+    // What is searched for may also be in the ledger's text.
+    if (this.#query !== "") {
+      const row = createDiv(el, {
+        cls: "hueke-tree-row is-clickable hueke-catalog-text-search",
+      });
+      icon(createSpan(row, { cls: "hueke-catalog-text-search-icon" }), "text-search");
+      createDiv(row, {
+        cls: "hueke-tree-label",
+        text: t("catalog.text.search", { query: this.#query }),
+      });
+      activatable(row, () => {
+        this.#choose("text");
+      });
+    }
+  }
+
+  /**
+   * What the text search found: each file, by its name with its path as the title and how many
+   * lines it has with the search in them, then those lines, each by its number and its text with
+   * the matches marked. A click on a file opens it, and on a line, the file at the first match.
+   */
+  #drawText(el: HTMLElement, files: readonly FileHits[]): void {
+    if (this.#query === "" || files.length === 0) {
+      createDiv(el, {
+        cls: "hueke-empty",
+        text: t(this.#query === "" ? "catalog.text.hint" : "catalog.search.none"),
+      });
       return;
     }
-    const tree = createDiv(el, { cls: "hueke-tree hueke-catalog" });
+    const rows = files.flatMap(({ path, hits }) => [
+      [
+        {
+          key: `text-file:${path}`,
+          label: path.split("/").pop() ?? path,
+          title: path,
+          aside: `(${String(hits.length)})`,
+          onOpen: () => {
+            this.host.reveal({ source: path });
+          },
+        },
+        TOP,
+      ] as const,
+      ...hits.map(
+        (h) =>
+          [
+            {
+              key: `text-line:${path}:${String(h.line)}`,
+              label: h.text,
+              title: `${path}:${String(h.line)}`,
+              lead: String(h.line),
+              marks: h.marks,
+              onOpen: () => {
+                this.host.reveal({ source: path, line: h.line, column: h.column });
+              },
+            },
+            TOP + 1,
+          ] as const,
+      ),
+    ]);
+    this.#drawRows(el, rows, "hueke-catalog-text");
+  }
+
+  /** Rows, each entry at its depth, drawn a step at a time. */
+  #drawRows(el: HTMLElement, rows: readonly (readonly [Entry, number])[], cls = ""): void {
+    const tree = createDiv(el, { cls: `hueke-tree hueke-catalog ${cls}`.trim() });
     // Hundreds of entries, such as entities, are drawn a step at a time.
     drawInSteps(
       tree,
-      entries,
-      (e) => {
-        this.#entry(tree, e, TOP);
+      rows,
+      ([e, depth]) => {
+        this.#entry(tree, e, depth);
       },
       {
         shown: this.#shown,
@@ -329,9 +431,12 @@ export class CatalogView extends LedgerPanel {
       this.refresh();
       this.scrollTo(0);
     };
+    /** The search box's field, while the box is shown. */
+    let input: HTMLInputElement | undefined;
     const hide = (): void => {
       box?.remove();
       box = undefined;
+      input = undefined;
       button.classList.remove("is-active");
       button.setAttribute("aria-pressed", "false");
       search("");
@@ -339,10 +444,11 @@ export class CatalogView extends LedgerPanel {
     };
     const show = (focus: boolean): void => {
       box = createDiv(header, { cls: "search-input-container hueke-catalog-search" });
-      const input = createEl(box, "input", {
+      const field = createEl(box, "input", {
         attr: { type: "search", enterkeyhint: "search", placeholder: t("picker.search") },
       });
-      input.value = this.#query;
+      input = field;
+      field.value = this.#query;
       const clearButton = createDiv(box, {
         cls: "search-input-clear-button",
         attr: { "aria-label": t("catalog.search.clear") },
@@ -351,34 +457,40 @@ export class CatalogView extends LedgerPanel {
         e.preventDefault();
       });
       clearButton.addEventListener("click", () => {
-        input.value = "";
+        field.value = "";
         search("");
-        input.focus();
+        field.focus();
       });
       // While typing, the list follows after a short pause, as Obsidian's own search boxes do.
       stopTyping = onTyping(
-        input,
+        field,
         () => {
-          search(input.value);
+          search(field.value);
         },
         TYPING_PAUSE,
       );
-      input.addEventListener("keydown", (e) => {
+      field.addEventListener("keydown", (e) => {
         if (e.key !== "Escape" || e.isComposing) return;
         e.preventDefault();
         hide();
       });
       button.classList.add("is-active");
       button.setAttribute("aria-pressed", "true");
-      if (focus) input.focus();
+      if (focus) field.focus();
     };
     button.setAttribute("aria-pressed", "false");
     button.addEventListener("click", () => {
       if (box) hide();
       else show(true);
     });
-    // Built again with a search on, such as after the state was set: the box stays.
-    if (this.#query !== "") show(false);
+    this.#openSearch = (select) => {
+      if (!input) show(true);
+      input?.focus();
+      if (select) input?.select();
+    };
+    // Built again with a search on, such as after the state was set, the box stays; the text
+    // search has it at all times, but for being hidden on purpose.
+    if (this.#query !== "" || this.#kind === "text") show(false);
   }
 
   #entry(el: HTMLElement, e: Entry, depth: number): void {
@@ -392,10 +504,18 @@ export class CatalogView extends LedgerPanel {
     const label = createDiv(row, { cls: "hueke-tree-label" });
     if (e.marker !== undefined)
       createSpan(label, { cls: `hueke-tree-marker hueke-type-${e.marker}` });
+    if (e.lead !== undefined) createSpan(label, { cls: "hueke-catalog-lead", text: e.lead });
     const name = createSpan(label, {
       cls: e.onOpen ? "hueke-tree-name hueke-link" : "hueke-tree-name",
-      text: e.label,
     });
+    // The label, with the parts that match a search marked.
+    let at = 0;
+    for (const [start, end] of e.marks ?? []) {
+      if (start > at) name.append(e.label.slice(at, start));
+      createEl(name, "mark", { text: e.label.slice(start, end) });
+      at = end;
+    }
+    if (at < e.label.length) name.append(e.label.slice(at));
     if (e.title !== undefined) name.setAttribute("title", e.title);
     // The whole row is what is clicked, not only the name: it opens the entry, or, for a group
     // without a page of its own, opens and closes it.

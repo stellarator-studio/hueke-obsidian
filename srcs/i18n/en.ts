@@ -208,6 +208,7 @@ export const en = {
   "command.reports": "Open custom reports",
   "command.diagnostics": "Open diagnostics",
   "command.catalog": "Open catalog",
+  "command.searchText": "Search ledger text",
   "command.reload": "Reload ledgers",
 
   "settings.scope": "Ledger scope",
@@ -237,6 +238,9 @@ export const en = {
   "catalog.metadata": "Metadata",
   "catalog.breakdowns": "Breakdown",
   "catalog.files": "Files",
+  "catalog.text": "Text",
+  "catalog.text.hint": "Search the text of this ledger's files.",
+  "catalog.text.search": "Search the ledger's text for “{query}”",
   "list.more": "Show more ({count} left)",
   "catalog.ledger.page": "The ledger shown on the Hueke ledger page",
   "catalog.ledger.active": "The ledger of the active file",

@@ -167,6 +167,11 @@ export default class HuekePlugin extends Plugin {
       name: t("command.catalog"),
       callback: () => void this.openCatalog(),
     });
+    this.addCommand({
+      id: "search-text",
+      name: t("command.searchText"),
+      callback: () => void this.searchText(),
+    });
     // The page keeps the ledger chosen in it; a new one has none chosen.
     this.addRibbonIcon(ICON, t("open.page"), () => {
       void this.openView(LEDGER_VIEW);
@@ -557,6 +562,19 @@ export default class HuekePlugin extends Plugin {
     if (leaf.view.getViewType() !== CATALOG_VIEW)
       await leaf.setViewState({ type: CATALOG_VIEW, active: true });
     await workspace.revealLeaf(leaf);
+  }
+
+  /**
+   * Shows the catalog on the text search, with the cursor in its search box: Obsidian's own search
+   * does not read `.hueke` files.
+   */
+  async searchText(): Promise<void> {
+    await this.openCatalog();
+    for (const leaf of this.app.workspace.getLeavesOfType(CATALOG_VIEW))
+      if (leaf.view instanceof PanelView && leaf.view.panel instanceof CatalogView) {
+        leaf.view.panel.searchText();
+        return;
+      }
   }
 
   /** Opens a module at a place, in a tab already showing it when there is one. */

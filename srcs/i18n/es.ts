@@ -210,6 +210,7 @@ export const es: Messages = {
   "command.reports": "Abrir informes personalizados",
   "command.diagnostics": "Abrir diagnósticos",
   "command.catalog": "Abrir el catálogo",
+  "command.searchText": "Buscar en el texto de los libros",
   "command.reload": "Recargar los libros",
 
   "settings.scope": "Alcance de libros",
@@ -239,6 +240,9 @@ export const es: Messages = {
   "catalog.metadata": "Metadatos",
   "catalog.breakdowns": "Desglose",
   "catalog.files": "Archivos",
+  "catalog.text": "Texto",
+  "catalog.text.hint": "Busca en el texto de los archivos de este libro.",
+  "catalog.text.search": "Buscar «{query}» en el texto del libro",
   "list.more": "Mostrar más (quedan {count})",
   "catalog.ledger.page": "El libro que muestra la página del libro de Hueke",
   "catalog.ledger.active": "El libro del archivo activo",
