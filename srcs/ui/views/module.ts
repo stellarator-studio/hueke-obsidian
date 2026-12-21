@@ -25,7 +25,6 @@ import { placeOf, placeText, type Place } from "../../ledger/place";
 import { tokens } from "../../ledger/tokens";
 import { activatable, clear, createDiv, createEl, createSpan } from "../dom";
 import { entityLink, type Host } from "../host";
-import { ICON } from "../icon";
 import { diagnosticLine, factList, iconButton, linkTo } from "./controls";
 import { OPTION_LABELS } from "./options";
 
@@ -174,14 +173,6 @@ export class ModuleReader {
         this.host.openPage(root, { tab: "flow" });
       });
     }
-    const buttons = createDiv(top, { cls: "hueke-reader-buttons" });
-    if (root !== undefined)
-      iconButton(buttons, ICON, t("open.page"), () => {
-        this.host.openPage(root, { tab: "flow" });
-      });
-    iconButton(buttons, "pencil", t("reader.edit"), () => {
-      this.source.edit();
-    });
     if (s.note !== undefined) createDiv(head, { cls: "hueke-reader-note", text: s.note });
 
     const fact = factList(createEl(head, "dl", { cls: "hueke-facts" }));

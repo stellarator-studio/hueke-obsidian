@@ -20,6 +20,8 @@ describe("ModuleReader", () => {
     reader.mount(html);
     expect(el.one("inline-title").textContent).toBe("01");
     expect(el.one("hueke-reader-path").textContent).toBe("books/2026/01.hueke");
+    // The platform's header has the buttons that open the ledger and edit the file.
+    expect(el.one("hueke-reader-head").all("clickable-icon")).toEqual([]);
   });
 
   it("draws nothing until the platform has read the file, then what is in it", () => {

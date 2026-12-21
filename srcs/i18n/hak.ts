@@ -318,7 +318,6 @@ export const hak: Messages = {
   "reader.dates": "交易",
   "reader.problems": "問題",
   "reader.problems.count": "{errors} 隻錯誤、{warnings} 隻警告",
-  "reader.edit": "編輯",
   "reader.settings": "設定",
   "reader.settings.ignored": "無效：淨 root 檔案个設定有效。",
   "reader.directives": "指令",

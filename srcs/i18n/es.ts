@@ -330,7 +330,6 @@ export const es: Messages = {
   "reader.dates": "Transacciones",
   "reader.problems": "Problemas",
   "reader.problems.count": "{errors} errores, {warnings} avisos",
-  "reader.edit": "Editar",
   "reader.settings": "Ajustes",
   "reader.settings.ignored": "Sin efecto: solo cuentan los ajustes del archivo raíz.",
   "reader.directives": "Directivas",

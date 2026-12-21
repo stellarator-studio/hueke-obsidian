@@ -481,7 +481,6 @@ export const nan: Bilingual = {
     hani: "{errors} 个錯誤、{warnings} 个警告",
     latn: "{errors} ê tshò-ngōo, {warnings} ê kíng-kò",
   },
-  "reader.edit": { hani: "編輯", latn: "Pian-tsi̍p" },
   "reader.settings": { hani: "設定", latn: "Siat-tīng" },
   "reader.settings.ignored": {
     hani: "無效：干焦 root 檔案的設定有效。",

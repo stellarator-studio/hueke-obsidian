@@ -327,7 +327,6 @@ export const en = {
   "reader.dates": "Transactions",
   "reader.problems": "Problems",
   "reader.problems.count": "{errors} errors, {warnings} warnings",
-  "reader.edit": "Edit",
   "reader.settings": "Settings",
   "reader.settings.ignored": "Not in effect: only the root file's settings apply.",
   "reader.directives": "Directives",
