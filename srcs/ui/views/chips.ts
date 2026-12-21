@@ -280,7 +280,7 @@ export interface ChipFieldOptions extends AddPlace {
   readonly sheet: string;
   /**
    * How a value is written on its chip, such as `@NAT`; by default as its item is labelled, or
-   * itself without one.
+   * itself without one; of a tree gone through by `levels`, itself.
    */
   readonly label?: (id: string) => string;
   onChange(selected: readonly string[]): void;
@@ -346,7 +346,7 @@ export function chipField(parent: HTMLElement, o: ChipFieldOptions): Place {
   /** The value whose chip was pressed, which the next chosen replaces; none to add one. */
   let replaced: string | undefined;
   const item = (id: string): PickerItem | undefined => o.items.find((i) => i.id === id);
-  const label = o.label ?? ((id) => item(id)?.label ?? id);
+  const label = o.label ?? ((id) => (o.levels === undefined ? (item(id)?.label ?? id) : id));
   const change = (next: readonly string[]): void => {
     selected = [...next];
     o.onChange(selected);

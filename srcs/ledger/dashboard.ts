@@ -332,7 +332,7 @@ interface RawShare {
  */
 function categoriesOf(ledger: Hueke, q: Query): RawShare[] {
   const out: RawShare[] = [];
-  for (const root of buildTree(balance(ledger, q))) {
+  for (const root of buildTree(ledger, balance(ledger, q))) {
     out.push({ account: root.account, name: root.name, amounts: root.own });
     for (const child of root.children)
       out.push({ account: child.account, name: child.name, amounts: child.total });
@@ -546,29 +546,20 @@ function amountTree(
     new Map([...own].map(([a, v]) => [a, sumValues(v)] as const)),
     commodity,
   );
-  type Building = {
-    -readonly [K in keyof TreeNode]: K extends "children" ? Building[] : TreeNode[K];
-  };
-  const nodes = new Map<Id, Building>();
-  const roots: Building[] = [];
-  for (const account of [...totals.keys()].sort(compareText)) {
-    const values = own.get(account);
-    const node: Building = {
-      account,
-      name: account.split(":").pop() ?? account,
-      depth: account.split(":").length - 1,
-      total: [totals.get(account) ?? { value: "0", commodity }],
-      own: values === undefined ? [] : [{ value: sumValues(values), commodity }],
-      children: [],
-    };
-    nodes.set(account, node);
-    const parent = account.includes(":")
-      ? nodes.get(account.slice(0, account.lastIndexOf(":")))
-      : undefined;
-    if (parent) parent.children.push(node);
-    else roots.push(node);
-  }
-  return roots;
+  // As the rows of Core's `balance`: an account's subtotal, then its own row when it has one.
+  const rows = [...totals]
+    .sort(([a], [b]) => compareText(a, b))
+    .flatMap(([account, total]) => {
+      const row = { account, depth: account.split(":").length };
+      const values = own.get(account);
+      return [
+        { ...row, subtotal: true, amounts: [total] },
+        ...(values === undefined
+          ? []
+          : [{ ...row, subtotal: false, amounts: [{ value: sumValues(values), commodity }] }]),
+      ];
+    });
+  return buildTree(ledger, rows);
 }
 
 /** The entities of each obligation, sorted by ID, kept per ledger: they do not change by period. */

@@ -5,6 +5,7 @@
 import type { Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
 import { breakdownsByUse } from "../../ledger/breakdowns";
+import { rootRank } from "../../ledger/catalog";
 import { commoditiesByUse, halfWidth, metaKeys, metaValues } from "../../ledger/input";
 import { isBelow, obligationAccounts } from "../../ledger/navigation";
 import { accountMarker } from "../../ledger/tree";
@@ -71,8 +72,7 @@ export function parentItems(ledger: Hueke): PickerItem[] {
   const roots = ledger.roots.filter(
     (r) => !there.has(r.name) && (!r.builtin || !declared.has(r.type)),
   );
-  const order = new Map(ledger.roots.map((r, i) => [r.name, i]));
-  const rank = (id: string): number => order.get(id) ?? order.size;
+  const rank = rootRank(ledger);
   return [
     ...items,
     ...roots.map((r) => ({ id: r.name, label: r.name, title: r.name, marker: r.type })),

@@ -867,6 +867,36 @@ describe("CatalogView state", () => {
   });
 });
 
+describe("CatalogView accounts", () => {
+  it("lists an account by its display name, with its written name beside it", async () => {
+    const files = {
+      "main.hueke": `${DECLARATIONS}account Assets:Bank
+    display-name Cathay
+
+account Assets:Purse
+    display-name Purse
+`,
+    };
+    const store = new LedgerStore(memory(files), () => DEFAULT_LEDGER_SETTINGS);
+    await store.reload();
+    const view = new CatalogView(hostOf({ store, activeRoot: () => "main.hueke" }));
+    const { el, html } = surface();
+    view.mount(html);
+    await vi.waitFor(() => {
+      expect(el.one("hueke-catalog-ledger").textContent).toBe("main.hueke");
+    });
+    const rows = el
+      .all("hueke-tree-row")
+      .map((row) => [
+        row.one("hueke-tree-name").textContent,
+        row.one("hueke-tree-name").getAttribute("title"),
+        row.all("hueke-catalog-aside")[0]?.textContent,
+      ]);
+    expect(rows).toContainEqual(["Cathay", "Assets:Bank · Cathay", "Bank"]);
+    expect(rows).toContainEqual(["Purse", "Assets:Purse · Purse", undefined]);
+  });
+});
+
 describe("CatalogView text search", () => {
   const FILES = {
     "main.hueke": `${DECLARATIONS}include 2026.hueke

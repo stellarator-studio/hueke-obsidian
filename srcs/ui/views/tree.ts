@@ -68,7 +68,7 @@ export function balanceTree(
   commodities: readonly string[],
   o: TreeOptions,
 ): void {
-  const all = buildTree(rows);
+  const all = buildTree(o.ledger, rows);
   const tree = commodities.length === 0 ? all : onlyCommodity(all, commodities);
   if (tree.length === 0) createDiv(el, { cls: "hueke-empty", text: t("empty.postings") });
   else treeView(el, tree, o);

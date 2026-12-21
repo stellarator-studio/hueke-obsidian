@@ -19,14 +19,37 @@ const hueke = ledger(`${DECLARATIONS}
     Assets:Cash                -15 NTD
 `);
 
+/** Accounts with display names at some of their levels. */
+const NAMED = ledger(`${DECLARATIONS}
+account Assets:Bank
+    display-name Cathay Bank
+
+account Assets:Bank:Savings
+    display-name Rainy days
+
+2026-10-01 * "Opening"
+    Assets:Bank:Savings    100 NTD
+    Assets:Bank:Checking    50 NTD
+    Equity:Opening
+`);
+
 describe("breadcrumb", () => {
   it("names each level with the account up to it", () => {
-    expect(breadcrumb("Expenses:Food:Lunch")).toEqual([
+    expect(breadcrumb(hueke, "Expenses:Food:Lunch")).toEqual([
       { name: "Expenses", account: "Expenses" },
       { name: "Food", account: "Expenses:Food" },
       { name: "Lunch", account: "Expenses:Food:Lunch" },
     ]);
-    expect(breadcrumb("")).toEqual([]);
+    expect(breadcrumb(hueke, "")).toEqual([]);
+  });
+
+  it("names a level by its display name when it has one", () => {
+    expect(breadcrumb(NAMED, "Assets:Bank:Savings").map((c) => [c.name, c.account])).toEqual([
+      ["Assets", "Assets"],
+      ["Cathay Bank", "Assets:Bank"],
+      ["Rainy days", "Assets:Bank:Savings"],
+    ]);
+    expect(breadcrumb(NAMED, "Assets:Bank:Checking").at(-1)?.name).toBe("Checking");
   });
 });
 

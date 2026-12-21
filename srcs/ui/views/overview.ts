@@ -73,6 +73,7 @@ import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { finder } from "./pickers/finder";
 import type { PickerItem } from "./pickers/items";
 import { commodityIndex } from "../../ledger/memo";
+import { accountName } from "../../ledger/navigation";
 import { icon } from "../icons";
 import { today } from "../../ledger/calendar";
 import { savedObject, savedText } from "../../ledger/saved";
@@ -939,7 +940,8 @@ export class OverviewTab implements PageTab<OverviewState> {
     const segments = at.split(":");
     for (let i = 1; i < segments.length; i++) {
       createSpan(crumbs, { cls: "hueke-treemap-sep", text: "›" });
-      step(segments[i] ?? "", segments.slice(0, i + 1).join(":"), i === segments.length - 1);
+      const level = segments.slice(0, i + 1).join(":");
+      step(accountName(c.ledger, level), level, i === segments.length - 1);
     }
     iconButton(crumbs, "arrow-up-right", t("overview.openAccount"), () => {
       links.open(at);

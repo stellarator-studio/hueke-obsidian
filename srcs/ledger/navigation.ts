@@ -2,21 +2,32 @@
 // is on. Where an account stands among obligations is Core's `obligationPlace`.
 
 import { inAccount, obligationPlace, type Hueke, type Id } from "@hueke/hueke";
-import { perLedger } from "./memo";
+import { listedName } from "./format";
+import { accountIndex, perLedger } from "./memo";
 
 /** Whether `id` is one of the sub-accounts of `account`, at any depth, not `account` itself. */
 export function isBelow(id: Id, account: Id): boolean {
   return id !== account && inAccount(id, account);
 }
 
+/**
+ * An account's own name, as a level of the hierarchy or where room is short: its display name,
+ * else the last segment of its name.
+ */
+export const accountName = (ledger: Hueke, account: Id): string =>
+  listedName(account, accountIndex(ledger).get(account)?.displayName).label;
+
 export interface Crumb {
-  readonly name: string; // one segment
-  readonly account: Id; // the account up to that segment
+  readonly name: string; // the level's own name (`accountName`)
+  readonly account: Id; // the account up to that level
 }
 
-export function breadcrumb(account: Id): Crumb[] {
+export function breadcrumb(ledger: Hueke, account: Id): Crumb[] {
   const parts = account === "" ? [] : account.split(":");
-  return parts.map((name, i) => ({ name, account: parts.slice(0, i + 1).join(":") }));
+  return parts.map((_, i) => {
+    const level = parts.slice(0, i + 1).join(":");
+    return { name: accountName(ledger, level), account: level };
+  });
 }
 
 /**

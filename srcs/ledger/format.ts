@@ -98,11 +98,29 @@ export function shownName(
   };
 }
 
+/** How a list shows an account or a commodity, by its display name when it has one. */
+export interface ListedName {
+  /** Its display name, else the last segment of its ID. */
+  readonly label: string;
+  /** The last segment of its ID, where the label shows another name. */
+  readonly written?: string;
+  /** Its whole ID, followed by ` · ` and its display name when it has one. */
+  readonly title: string;
+}
+
+export function listedName(id: Id, displayName: string | undefined): ListedName {
+  const segment = id.slice(id.lastIndexOf(":") + 1);
+  if (displayName === undefined) return { label: segment, title: id };
+  return {
+    label: displayName,
+    ...(displayName !== segment && { written: segment }),
+    title: `${id} · ${displayName}`,
+  };
+}
+
 /**
  * A commodity as a list names it: its code, followed by ` · ` and its display name when it has
  * one, as `TWSE:0050 · Yuanta Taiwan 50`.
  */
-export function commodityTitle(ledger: Hueke, id: string): string {
-  const name = commodityIndex(ledger).get(id)?.displayName;
-  return name === undefined ? id : `${id} · ${name}`;
-}
+export const commodityTitle = (ledger: Hueke, id: Id): string =>
+  listedName(id, commodityIndex(ledger).get(id)?.displayName).title;

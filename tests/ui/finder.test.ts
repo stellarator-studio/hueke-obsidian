@@ -8,7 +8,7 @@ const TREE = [
     label: "Bank",
     title: "Assets:Bank",
     children: [
-      { id: "Assets:Bank:Joint", label: "Joint", title: "Assets:Bank:Joint · Ours" },
+      { id: "Assets:Bank:Joint", label: "Ours", note: "Joint", title: "Assets:Bank:Joint · Ours" },
       { id: "Assets:Bank:Mine", label: "Mine", title: "Assets:Bank:Mine" },
     ],
   },

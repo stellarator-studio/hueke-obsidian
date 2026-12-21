@@ -117,7 +117,8 @@
   color: var(--text-faint);
 }
 
-.hueke-picker-row > .hueke-picker-check + .hueke-picker-enter {
+.hueke-picker-row > .hueke-picker-check + .hueke-picker-enter,
+.hueke-picker-row > .hueke-picker-note + .hueke-picker-enter {
   margin-inline-start: 0;
 }
 

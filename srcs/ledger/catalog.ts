@@ -4,16 +4,14 @@
 
 import { compareText, type AccountType, type Hueke, type Id } from "@hueke/hueke";
 import { entityList } from "./entities";
+import { listedName, type ListedName } from "./format";
 import { accountIndex, perLedger } from "./memo";
 import { obligationAccounts } from "./navigation";
 import { writtenCounts } from "./order";
 import { accountType } from "./tree";
 
-export interface AccountNode {
+export interface AccountNode extends ListedName {
   readonly account: Id;
-  readonly name: string; // the last segment
-  /** Absent for a parent that exists only through its sub-accounts, or that has none. */
-  readonly displayName?: string;
   /** The type of its root; absent when the root is unknown. */
   readonly type?: AccountType;
   readonly children: readonly AccountNode[];
@@ -29,9 +27,8 @@ interface CommodityEntry {
  * A commodity code in the tree of codes, by their `:` segments (hueke docs/core/commodities.md,
  * "Commodity hierarchy").
  */
-export interface CommodityNode {
+export interface CommodityNode extends ListedName {
   readonly id: Id;
-  readonly name: string; // the last segment
   /** Absent for a code that is only above other commodities, not a commodity of the ledger. */
   readonly commodity?: CommodityEntry;
   readonly children: readonly CommodityNode[];
@@ -83,67 +80,64 @@ function metadataKeys(ledger: Hueke): MetadataKey[] {
 }
 
 /**
+ * Names in segments, such as accounts and commodity codes, as a tree, with the names above them
+ * that are not among them; each level sorted by code point.
+ */
+function nested<T>(ids: Iterable<Id>, node: (id: Id, children: readonly T[]) => T): T[] {
+  const childrenOf = new Map<Id, Set<Id>>();
+  for (const id of ids) {
+    const parts = id.split(":");
+    for (let i = 1; i <= parts.length; i++) {
+      const parent = parts.slice(0, i - 1).join(":");
+      const children = childrenOf.get(parent) ?? new Set<Id>();
+      children.add(parts.slice(0, i).join(":"));
+      childrenOf.set(parent, children);
+    }
+  }
+  const under = (parent: Id): T[] =>
+    [...(childrenOf.get(parent) ?? [])].sort(compareText).map((id) => node(id, under(id)));
+  return under("");
+}
+
+/** Where an account at the top stands: in the order of the ledger's roots, any other after them. */
+export function rootRank(ledger: Hueke): (account: Id) => number {
+  const order = new Map(ledger.roots.map((r, i) => [r.name, i]));
+  return (account) => order.get(account) ?? order.size;
+}
+
+/**
  * Every account as a tree by its name segments, including parents that exist only through their
  * children. Roots follow the ledger's roots; the rest are sorted by code point.
  */
 function accountNodes(ledger: Hueke): AccountNode[] {
   const accounts = accountIndex(ledger);
-  const ids = new Set<Id>();
-  for (const a of ledger.accounts) {
-    const parts = a.id.split(":");
-    for (let i = 1; i <= parts.length; i++) ids.add(parts.slice(0, i).join(":"));
-  }
-  const childrenOf = new Map<Id, Id[]>();
-  for (const id of ids) {
-    const parent = id.includes(":") ? id.slice(0, id.lastIndexOf(":")) : "";
-    const list = childrenOf.get(parent) ?? [];
-    list.push(id);
-    childrenOf.set(parent, list);
-  }
-  const node = (id: Id): AccountNode => {
-    const declared = accounts.get(id);
-    const type = accountType(ledger, id);
+  const rank = rootRank(ledger);
+  return nested<AccountNode>(accounts.keys(), (account, children) => {
+    const type = accountType(ledger, account);
     return {
-      account: id,
-      name: id.split(":").pop() ?? id,
-      ...(declared?.displayName !== undefined && { displayName: declared.displayName }),
+      account,
+      ...listedName(account, accounts.get(account)?.displayName),
       ...(type !== undefined && { type }),
-      children: (childrenOf.get(id) ?? []).sort(compareText).map(node),
+      children,
     };
-  };
-  const order = new Map(ledger.roots.map((r, i) => [r.name, i]));
-  const rank = (id: Id): number => order.get(id) ?? order.size;
-  return (childrenOf.get("") ?? [])
-    .sort((a, b) => rank(a) - rank(b) || compareText(a, b))
-    .map(node);
+  }).sort((a, b) => rank(a.account) - rank(b.account));
 }
 
 /**
  * The commodities as a tree by their code's segments, including codes above them that are not
- * commodities of the ledger; each level sorted by code point.
+ * commodities of the ledger.
  */
 function commodityNodes(commodities: readonly CommodityEntry[]): CommodityNode[] {
   const entries = new Map(commodities.map((c) => [c.id, c]));
-  const childrenOf = new Map<Id, Set<Id>>();
-  for (const c of commodities) {
-    const parts = c.id.split(":");
-    for (let i = 1; i <= parts.length; i++) {
-      const parent = parts.slice(0, i - 1).join(":");
-      const set = childrenOf.get(parent) ?? new Set<Id>();
-      set.add(parts.slice(0, i).join(":"));
-      childrenOf.set(parent, set);
-    }
-  }
-  const node = (id: Id): CommodityNode => {
+  return nested<CommodityNode>(entries.keys(), (id, children) => {
     const commodity = entries.get(id);
     return {
       id,
-      name: id.slice(id.lastIndexOf(":") + 1),
+      ...listedName(id, commodity?.displayName),
       ...(commodity && { commodity }),
-      children: [...(childrenOf.get(id) ?? [])].sort(compareText).map(node),
+      children,
     };
-  };
-  return [...(childrenOf.get("") ?? [])].sort(compareText).map(node);
+  });
 }
 
 /**

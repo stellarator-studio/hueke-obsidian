@@ -38,7 +38,7 @@ entity NAT
 /** Each account with its depth, in tree order. */
 function outline(nodes: readonly AccountNode[], depth = 0): string[] {
   return nodes.flatMap((n) => [
-    `${"  ".repeat(depth)}${n.name}`,
+    `${"  ".repeat(depth)}${n.written ?? n.label}`,
     ...outline(n.children, depth + 1),
   ]);
 }
@@ -66,8 +66,13 @@ describe("catalog", () => {
   it("gives an account its root's type and its display name", () => {
     const bank = c.accounts.find((n) => n.account === "Bank");
     expect(bank?.type).toBe("asset");
-    expect(bank?.children[0]?.displayName).toBe("Main checking account");
-    expect(bank && "displayName" in bank).toBe(false);
+    expect(bank?.children[0]).toMatchObject({
+      label: "Main checking account",
+      written: "Checking",
+      title: "Bank:Checking · Main checking account",
+    });
+    expect(bank).toMatchObject({ label: "Bank", title: "Bank" });
+    expect(bank).not.toHaveProperty("written");
     // A root the ledger does not know comes after the known ones, with no type.
     expect(c.accounts.find((n) => n.account === "Spending")).not.toHaveProperty("type");
   });
@@ -176,7 +181,7 @@ commodity CAMERA
   /** Each code with its depth, in tree order, marking those that are not commodities. */
   function codes(nodes: readonly CommodityNode[], depth = 0): string[] {
     return nodes.flatMap((n) => [
-      `${"  ".repeat(depth)}${n.name}${n.commodity ? "" : " (none)"}`,
+      `${"  ".repeat(depth)}${n.written ?? n.label}${n.commodity ? "" : " (none)"}`,
       ...codes(n.children, depth + 1),
     ]);
   }

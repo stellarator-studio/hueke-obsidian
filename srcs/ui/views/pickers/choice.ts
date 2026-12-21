@@ -30,7 +30,7 @@ export interface ChoiceOptions {
   /** Choosing an item covers the items under it, as an account covers its sub-accounts. */
   readonly nested?: boolean;
   /**
-   * A tree is gone through one level at a time, its IDs the labels on the way joined by ":", as
+   * A tree is gone through one level at a time, its IDs the names on the way joined by ":", as
    * accounts' are: pressing an item with others under it opens its level, where it comes first, to
    * be chosen itself, and a search looks only under it. This is the name of the top, in the path
    * above the list that leads back.
@@ -187,7 +187,9 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
         cls: "hueke-chip hueke-filter-chip",
         attr: { title: item?.title ?? o.label?.(id) ?? id },
       });
-      createSpan(chip, { cls: "hueke-chip-text", text: item?.label ?? o.label?.(id) ?? id });
+      // An item gone through by levels is labelled as one step of its ID: its chip has it whole.
+      const text = (o.levels === undefined ? item?.label : undefined) ?? o.label?.(id) ?? id;
+      createSpan(chip, { cls: "hueke-chip-text", text });
       const remove = createSpan(chip, {
         cls: "hueke-chip-remove",
         text: "×",
@@ -254,6 +256,7 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
     if (level === undefined) return;
     const crumb = (name: string, id: string | undefined): void => {
       const el = createSpan(pathEl, { cls: "hueke-crumb hueke-crumb-parent", text: name });
+      if (id !== undefined) el.setAttribute("title", id);
       // The focus stays in the text, so typing goes on.
       el.addEventListener("mousedown", (e) => {
         e.preventDefault();
@@ -269,7 +272,11 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
     };
     crumb(top, undefined);
     for (const id of ancestors(level).reverse()) crumb(byId.get(id)?.label ?? id, id);
-    createSpan(pathEl, { cls: "hueke-crumb-name", text: byId.get(level)?.label ?? level });
+    createSpan(pathEl, {
+      cls: "hueke-crumb-name",
+      text: byId.get(level)?.label ?? level,
+      attr: { title: level },
+    });
   };
   /** What is typed as a new item's name, under the level open. */
   const newName = (): string => {

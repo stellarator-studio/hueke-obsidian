@@ -24,7 +24,7 @@ const shape = (nodes: readonly TreeNode[]): unknown[] =>
 
 describe("buildTree", () => {
   it("nests accounts and merges a parent's subtotal with its own postings", () => {
-    const tree = buildTree(balance(hueke));
+    const tree = buildTree(hueke, balance(hueke));
     expect(shape(tree)).toEqual([
       ["Assets", ["300"], [], [["Cash", ["300"], ["300"], []]]],
       [
@@ -37,18 +37,33 @@ describe("buildTree", () => {
     ]);
   });
 
+  it("names an account by its display name when it has one, in the order of the names", () => {
+    const named = ledger(`${DECLARATIONS}
+account Assets:Bank
+    display-name Zenith
+
+2026-10-01 * "Opening"
+    Assets:Bank:Savings    100 NTD
+    Assets:Cash             50 NTD
+    Equity:Opening
+`);
+    const [assets] = buildTree(named, balance(named));
+    expect(assets?.children.map((n) => [n.name, n.account])).toEqual([
+      ["Zenith", "Assets:Bank"],
+      ["Cash", "Assets:Cash"],
+    ]);
+    expect(assets?.children[0]?.children.map((n) => n.name)).toEqual(["Savings"]);
+  });
+
   it("keeps one commodity, leaving out accounts without it", () => {
-    const tree = buildTree(
-      balance(
-        ledger(`${DECLARATIONS}
+    const mixed = ledger(`${DECLARATIONS}
 2026-10-01 * "Opening"
     Assets:Cash        300 NTD
     Assets:Wallet       20 USD
     Equity:Opening    -300 NTD
     Equity:Opening     -20 USD
-`),
-      ),
-    );
+`);
+    const tree = buildTree(mixed, balance(mixed));
     expect(shape(onlyCommodity(tree, ["USD"]))).toEqual([
       ["Assets", ["20"], [], [["Wallet", ["20"], ["20"], []]]],
       ["Equity", ["-20"], [], [["Opening", ["-20"], ["-20"], []]]],

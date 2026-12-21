@@ -22,6 +22,7 @@ import {
   type CommodityNode,
 } from "../../ledger/catalog";
 import { fileTree, type FileNode } from "../../ledger/files";
+import type { ListedName } from "../../ledger/format";
 import { placeText } from "../../ledger/place";
 import { primaryOfKey, tagList } from "../../ledger/tags";
 import { searchText, type FileHits } from "../../ledger/text-search";
@@ -199,34 +200,34 @@ export class CatalogView extends LedgerPanel {
       "title",
       t(this.host.pageRoot() === root ? "catalog.ledger.page" : "catalog.ledger.active"),
     );
+    // An account or a commodity by its display name with the last segment of its ID beside it, or
+    // by the segment alone.
+    const listed = (n: ListedName): Pick<Entry, "label" | "title" | "aside"> => ({
+      label: n.label,
+      title: n.title,
+      ...(n.written !== undefined && { aside: n.written }),
+    });
     const account = (n: AccountNode): Entry => ({
       key: `account:${n.account}`,
-      label: n.name,
-      title: n.displayName === undefined ? n.account : `${n.account} · ${n.displayName}`,
+      ...listed(n),
       marker: n.type ?? "none",
       onOpen: () => {
         this.host.openPage(root, accountLink(n.account));
       },
       children: n.children.map(account),
     });
-    // A commodity by the last segment of its code, or by its display name with that segment
-    // beside it; a code that is only above other commodities opens nothing.
-    const commodity = (n: CommodityNode): Entry => {
-      const name = n.commodity?.displayName;
-      return {
-        key: `commodity:${n.id}`,
-        label: name ?? n.name,
-        title: name === undefined ? n.id : `${n.id} · ${name}`,
-        ...(name !== undefined && { aside: n.name }),
-        ...(n.commodity?.item === true && { note: t("catalog.item") }),
-        ...(n.commodity && {
-          onOpen: () => {
-            this.host.openPopup(root, { kind: "commodity", id: n.id });
-          },
-        }),
-        children: n.children.map(commodity),
-      };
-    };
+    // A code that is only above other commodities opens nothing.
+    const commodity = (n: CommodityNode): Entry => ({
+      key: `commodity:${n.id}`,
+      ...listed(n),
+      ...(n.commodity?.item === true && { note: t("catalog.item") }),
+      ...(n.commodity && {
+        onOpen: () => {
+          this.host.openPopup(root, { kind: "commodity", id: n.id });
+        },
+      }),
+      children: n.children.map(commodity),
+    });
     // A file by its name, with its path as the title; one that was not loaded opens the
     // `include` line that names it.
     const file = (n: FileNode): Entry => {

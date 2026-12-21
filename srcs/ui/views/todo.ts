@@ -7,6 +7,7 @@ import { setOccurrence, type TextPatch, type Transaction } from "@hueke/hueke";
 import { t } from "../../i18n";
 import { today } from "../../ledger/calendar";
 import { transactionIndex } from "../../ledger/memo";
+import { accountName } from "../../ledger/navigation";
 import { pendingAt, type Pending } from "../../ledger/pending";
 import { isWritable } from "../../ledger/write";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
@@ -20,12 +21,6 @@ import { WriteFlow } from "./write";
 
 /** The most rows drawn until the rest are asked for. */
 const MAX_ROWS = 5;
-
-/** An account's name where room is short: its display name, else its last segment. */
-export const shortAccount = (account: {
-  readonly id: string;
-  readonly displayName?: string;
-}): string => account.displayName ?? account.id.split(":").at(-1) ?? account.id;
 
 export class TodoList {
   /** Whether every row is drawn; not saved. */
@@ -65,7 +60,7 @@ export class TodoList {
     const note = createDiv(what, { cls: "hueke-todo-note" });
     createSpan(note, { cls: p.overdue ? "hueke-error" : "", text: p.date });
     if (p.kind === "statement") {
-      title.textContent = t("calendar.due", { account: shortAccount(p.account) });
+      title.textContent = t("calendar.due", { account: accountName(c.ledger, p.account.id) });
       note.append(` · ${statementName(p.label)}`);
       amountText(open, c.show, p.remaining, undefined, { cls: "hueke-amount" });
       activatable(open, () => {

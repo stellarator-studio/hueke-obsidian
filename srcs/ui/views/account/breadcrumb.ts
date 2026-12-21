@@ -36,7 +36,7 @@ export class AccountBreadcrumb {
     const obligation = obligationOf(c.ledger, account);
     const crumbs: readonly Crumb[] = [
       { name: t("account.all"), account: "" },
-      ...breadcrumb(shownAccount(c.ledger, account)),
+      ...breadcrumb(c.ledger, shownAccount(c.ledger, account)),
       ...(obligation === undefined ? [] : [{ name: t("obligation.history"), account: obligation }]),
     ];
     const parents = crumbs.slice(0, -1);

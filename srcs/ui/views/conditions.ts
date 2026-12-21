@@ -23,6 +23,7 @@ import {
   type TimeCondition,
 } from "../../ledger/filters";
 import { datesWithTransactions, quickTimes, today } from "../../ledger/calendar";
+import { commodityTitle } from "../../ledger/format";
 import { accountText } from "../../ledger/navigation";
 import { accountMarker } from "../../ledger/tree";
 import { entitiesByUse } from "../../ledger/entities";
@@ -49,14 +50,15 @@ interface ConditionPanel {
 }
 
 /**
- * The ledger's accounts as a tree for a picker, each with the marker of its type; obligation
- * accounts without the obligations under them.
+ * The ledger's accounts as a tree for a picker, each by its display name, with its name there
+ * beside it, and the marker of its type; obligation accounts without the obligations under them.
  */
 export function accountItems(ledger: Hueke): PickerItem[] {
   const item = (n: AccountNode): PickerItem => ({
     id: n.account,
-    label: n.name,
-    title: n.displayName === undefined ? n.account : `${n.account} · ${n.displayName}`,
+    label: n.label,
+    ...(n.written !== undefined && { note: n.written }),
+    title: n.title,
     marker: n.type ?? "none",
     children: n.children.map(item),
   });
@@ -106,7 +108,7 @@ function commodityItems(ledger: Hueke): PickerItem[] {
     return {
       id: c.id,
       label: c.id,
-      ...(c.displayName !== undefined && { title: `${c.id} · ${c.displayName}` }),
+      title: commodityTitle(ledger, c.id),
       ...(note.length > 0 && { note: note.join(" · ") }),
     };
   });

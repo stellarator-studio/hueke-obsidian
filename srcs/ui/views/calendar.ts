@@ -13,6 +13,7 @@
 // a month's rent, and an event, a transaction with no postings, are bars across their days, like a
 // calendar's all-day events.
 
+import type { Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
 import {
   addDays,
@@ -42,6 +43,7 @@ import {
 import { assertionCard, occurrenceClass, transactionCard, transactionTitle } from "./feed";
 import { timeline } from "./timeline";
 import { isEvent } from "../../ledger/events";
+import { accountName } from "../../ledger/navigation";
 import { timeOf } from "../../ledger/timeline";
 import { statementMarks, type StatementMark } from "../../ledger/statements";
 import { activatable, clear, createDiv, createEl, createSpan } from "../dom";
@@ -52,7 +54,7 @@ import { iconButton } from "./controls";
 import { monthChooser } from "./pickers/date";
 import { floating } from "./pickers/floating";
 import { savedObject, savedText } from "../../ledger/saved";
-import { shortAccount, TodoList } from "./todo";
+import { TodoList } from "./todo";
 
 /**
  * The lines a day's cell has room for under its number: lanes of bars, then transactions, then
@@ -272,7 +274,7 @@ export class CalendarTab implements PageTab<CalendarState> {
         for (const m of shownMarks)
           createDiv(cell, {
             cls: `hueke-entry hueke-statement-mark${m.overdue ? " is-overdue" : ""}`,
-            text: markText(m),
+            text: markText(c.ledger, m),
           });
         const shown = fitting - shownMarks.length;
         for (const tx of list.slice(0, shown))
@@ -367,8 +369,8 @@ export class CalendarTab implements PageTab<CalendarState> {
 }
 
 /** A statement's closing or due date as a day's cell shows it: what it is and the account. */
-function markText(m: StatementMark): string {
-  const account = shortAccount(m.account);
+function markText(ledger: Hueke, m: StatementMark): string {
+  const account = accountName(ledger, m.account.id);
   return t(m.kind === "closes" ? "calendar.closes" : "calendar.due", { account });
 }
 
@@ -380,7 +382,7 @@ function statementEntry(c: PageContext, el: HTMLElement, m: StatementMark): void
   const line = createDiv(el, {
     cls: `hueke-statement-entry hueke-link${m.overdue ? " is-overdue" : ""}`,
   });
-  createSpan(line, { cls: "hueke-statement-entry-kind", text: markText(m) });
+  createSpan(line, { cls: "hueke-statement-entry-kind", text: markText(c.ledger, m) });
   createSpan(line, { cls: "hueke-statement-entry-name", text: statementName(m.label) });
   if (m.overdue)
     createSpan(line, {

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { t } from "../../srcs/i18n";
+import { accountItems } from "../../srcs/ui/views/conditions";
 import { choicePicker, type ChoiceOptions } from "../../srcs/ui/views/pickers/choice";
 import { countedItems, type PickerItem } from "../../srcs/ui/views/pickers/items";
-import { focused, surface, typed, type FakeElement } from "../helpers";
+import { DECLARATIONS, focused, ledger, surface, typed, type FakeElement } from "../helpers";
 
 describe("countedItems", () => {
   const entries = [
@@ -247,6 +248,41 @@ describe("choicePicker one level at a time", () => {
     p.press("Assets:Bank");
     expect(p.chosen).toEqual([["Assets:Bank"]]);
     expect(p.isOpen()).toBe(false);
+  });
+
+  it("shows accounts by their display names, their written names beside, and finds both", async () => {
+    const named = ledger(`${DECLARATIONS}
+account Assets:Bank
+    display-name Cathay
+
+account Assets:Bank:Savings
+    display-name Rainy days
+
+account Assets:Purse
+    display-name Purse
+`);
+    const p = picker({ items: accountItems(named) });
+    /** Each row's label and, where it has one, the note beside it. */
+    const shown = (): string[][] =>
+      p.el
+        .one("hueke-picker-list")
+        .all("hueke-picker-row")
+        .map((r) =>
+          [...r.all("hueke-picker-label"), ...r.all("hueke-picker-note")].map((x) => x.textContent),
+        );
+    p.press("Assets");
+    // The same name is not written twice.
+    expect(shown()).toEqual([["Assets"], ["Cathay", "Bank"], ["Cash"], ["Purse"], ["Receivable"]]);
+    p.press("Assets:Bank");
+    expect(p.path()).toBe("All:Assets:Cathay");
+    p.el.all("hueke-crumb-parent")[0]?.fire("click");
+    const savings = ["Assets:Cathay:Rainy days", "Savings"];
+    for (const text of ["rainy", "savings", "Bank:Sav", "Cathay:Rai"]) {
+      await p.type(text);
+      expect(shown()).toEqual([savings]);
+    }
+    p.key("Enter");
+    expect(p.chosen).toEqual([["Assets:Bank:Savings"]]);
   });
 
   it("goes back by the path, or by Backspace while nothing is typed", async () => {

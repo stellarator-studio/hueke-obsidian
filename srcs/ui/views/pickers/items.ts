@@ -13,8 +13,13 @@ export interface PickerItem {
   readonly title?: string;
   /** The account type of the marker before the label. */
   readonly marker?: string;
-  /** Faint text at the end of the row, such as an entity's `@id`; cut short when too long. */
+  /**
+   * Faint text at the end of the row, such as an entity's `@id` or an account's name as written;
+   * cut short when too long.
+   */
   readonly note?: string;
+  /** The way to it as written, where its label is a way with other names on it (`itemsUnder`). */
+  readonly path?: string;
   /**
    * How many there are of it, shown last as `(count)`, such as how often a tag is written; or how
    * many of them pass a view's conditions and how many there are in all, as `(passed/all)`.
@@ -60,28 +65,36 @@ export function matches(item: PickerItem, query: string): boolean {
   return [item.id, item.label, item.title ?? ""].some((x) => x.toLocaleLowerCase().includes(q));
 }
 
-/** Whether an item's own name has the search in it, or its display name, not the ID's other parts. */
+/**
+ * Whether an item of a tree has the search in its own name, as shown or as written, which is its
+ * note, not in the ID's other parts.
+ */
 export function matchesName(item: PickerItem, query: string): boolean {
   const q = query.trim().toLocaleLowerCase();
-  const names = [item.label, ...(item.title?.split(" \u00b7 ").slice(1) ?? [])];
-  return names.some((x) => x.toLocaleLowerCase().includes(q));
+  return [item.label, item.path ?? item.note ?? ""].some((x) => x.toLocaleLowerCase().includes(q));
 }
 
 /**
  * The items of a tree a search finds, with all under them, one after another: each labelled by
- * the way to it from `items`, such as `Bank:Savings`, which `found` gets as its label.
+ * the way to it from `items`, such as `Bank:Savings`, which `found` gets as its label, and with
+ * the way as written as its path, where a level on it shows another name.
  */
 export function itemsUnder(
   items: readonly PickerItem[],
   found: (item: PickerItem) => boolean,
 ): PickerItem[] {
-  const under = (item: PickerItem, above: string, all: boolean): PickerItem[] => {
+  const under = (item: PickerItem, above: string, written: string, all: boolean): PickerItem[] => {
     const { children = [], ...rest } = item;
-    const flat = { ...rest, label: `${above}${item.label}` };
+    const label = `${above}${item.label}`;
+    const path = `${written}${item.note ?? item.label}`;
+    const flat = { ...rest, label, ...(path !== label && { path }) };
     const kept = all || found(flat);
-    return [...(kept ? [flat] : []), ...children.flatMap((c) => under(c, `${flat.label}:`, kept))];
+    return [
+      ...(kept ? [flat] : []),
+      ...children.flatMap((c) => under(c, `${label}:`, `${path}:`, kept)),
+    ];
   };
-  return items.flatMap((i) => under(i, "", false));
+  return items.flatMap((i) => under(i, "", "", false));
 }
 
 /** A row's label, and its note at the end. */
