@@ -187,7 +187,8 @@ body:not(.is-phone) .modal.hueke-dialog:has(.hueke-form) {
   gap: var(--size-4-1);
 }
 
-.hueke-form-head > textarea.hueke-form-note-text {
+.hueke-form-head > textarea.hueke-form-note-text,
+.hueke-form-posting-note > textarea.hueke-form-note-text {
   min-height: 0;
   padding: var(--size-2-1) 0;
   border: none;
@@ -254,7 +255,7 @@ body:not(.is-phone) .modal.hueke-dialog:has(.hueke-form) {
     :has(> :not(.is-optional), .hueke-chip-value, .hueke-chip-card, .hueke-chip-field.is-editing)
   ),
 .hueke-form-more:not(.hueke-form-adds):not(
-    :has(.hueke-chip-value, .hueke-chip-card, .hueke-form-note, .hueke-chip-field.is-editing)
+    :has(.hueke-chip-value, .hueke-chip-card, .hueke-chip-field.is-editing)
   ) {
   display: none;
 }
@@ -514,39 +515,49 @@ textarea.hueke-form-meta-value {
   font-variant-numeric: tabular-nums;
 }
 
-/* One posting a line, the amounts in a column of their own, aligned at their end. */
-.hueke-form-tools {
+/*
+ * A posting's first row: its entities and ID, then at the end the buttons for it, so its account
+ * and breakdown have the width.
+ */
+.hueke-form-posting-head {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
+  gap: var(--size-4-2);
+  min-width: 0;
+}
+
+.hueke-form-posting-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-1) var(--size-4-2);
+  min-width: 0;
+}
+
+.hueke-form-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+/* Its comments under its line, as the transaction's are under its description. */
+.hueke-form-posting-note {
+  grid-column: 1 / -1;
+  display: flex;
+  padding-inline-start: var(--size-4-3);
 }
 
 /* What a posting has besides its account and amount, under its line. */
-.hueke-form-postings > .hueke-form-more {
+.hueke-form-group > .hueke-form-more {
   grid-column: 1 / -1;
-  margin-bottom: var(--size-4-2);
   padding-inline-start: var(--size-4-3);
 }
 
 .hueke-form-part {
   display: contents;
-}
-
-/* Comments and breakdown lines take the width once there are any. */
-.hueke-form-block:has(
-  > .hueke-form-notes > .hueke-form-note,
-  > .hueke-form-notes.is-editing,
-  > .hueke-form-line > .hueke-chip-value,
-  > .hueke-form-line.is-editing
-) {
-  display: flex;
-  flex: 1 1 100%;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--size-4-1);
-}
-
-.hueke-form-block > .is-editing {
-  align-self: stretch;
 }
 
 /* A time as one chip; typed, its date, time of day and zone take a line of their own. */
@@ -584,8 +595,41 @@ textarea.hueke-form-meta-value {
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * A posting's breakdown lines on the columns of the postings: each line's name, with its quantity
+ * and unit price, under the account, and its total under the amount.
+ */
+.hueke-form-group > .hueke-form-lines {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: var(--size-4-1);
+}
+
+.hueke-form-group > .hueke-form-lines:not(:has(.hueke-chip, .is-editing)) {
+  display: none;
+}
+
+.hueke-form-lines .hueke-form-line > .hueke-chip-value:not(.hueke-form-line-sum) {
+  grid-column: 1;
+  justify-self: start;
+  margin-inline-start: var(--size-4-3);
+}
+
+.hueke-form-lines .hueke-form-line > .hueke-form-line-sum {
+  grid-column: 2;
+  justify-self: end;
+}
+
+.hueke-form-line-sum .hueke-chip-text {
+  font-variant-numeric: tabular-nums;
+}
+
 .hueke-form-line.is-editing {
+  grid-column: 1 / -1;
   flex-wrap: wrap;
+  margin-inline-start: var(--size-4-3);
 }
 
 .hueke-form-line .hueke-suggest {
@@ -596,6 +640,27 @@ textarea.hueke-form-meta-value {
   flex: 1 1 5em;
   width: 5em;
   text-align: end;
+}
+
+/* A price's or cost's marks, `@ @@ { } {{ }}`, colored as the editor colors them. */
+.hueke-rate-mark {
+  color: var(--hueke-syntax-operator);
+  font-weight: var(--font-semibold);
+  white-space: pre;
+}
+
+/*
+ * Trades the price or cost with the amount; there is nothing to trade while either is wrong, nor
+ * on a posting with both, whose other would no longer fit.
+ */
+.hueke-rate-swap {
+  padding: var(--size-2-1);
+}
+
+.hueke-form-part.has-problem .hueke-rate-swap,
+.hueke-form-group:has(> .hueke-form-posting.has-problem) .hueke-rate-swap,
+.hueke-form-group:has(.hueke-rate-cost):has(.hueke-rate-price) .hueke-rate-swap {
+  display: none;
 }
 
 /* What a price or cost is for, as tabs beside its amount. */
@@ -622,10 +687,48 @@ textarea.hueke-form-meta-value {
 
 .hueke-form-postings {
   display: grid;
-  grid-template-columns: fit-content(65%) auto minmax(max-content, 1fr);
-  justify-content: start;
+  /* The account, then the amount at the end. */
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+/* Held as they are while a breakdown line is typed across them. */
+.hueke-form-postings.is-held {
+  grid-template-columns: var(--hueke-held-columns);
+}
+
+/* A posting as one card, on the columns of the list, apart from the next. */
+.hueke-form-group {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
   align-items: center;
   gap: var(--size-4-1) var(--size-4-2);
+  padding: var(--size-4-1) var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+/*
+ * In it, a value is text, not a chip of its own: the card says the posting can be changed, and a
+ * value shows it can be pressed when pointed at, as its × does.
+ */
+.hueke-form-group .hueke-chip-value {
+  border-color: transparent;
+  padding-inline: var(--size-4-1);
+}
+
+.hueke-form-group .hueke-chip-value.is-edited:is(:hover, :focus-within) {
+  background: var(--background-modifier-hover);
+}
+
+@media (hover: hover) {
+  .hueke-form-group
+    .hueke-chip-value:not(:hover, :focus-within)
+    > .hueke-chip-remove:not(.hueke-chip-spacer) {
+    visibility: hidden;
+  }
 }
 
 .hueke-form-postings .hueke-chip {
@@ -657,6 +760,11 @@ textarea.hueke-form-meta-value {
 
 .hueke-form-filled {
   font-style: italic;
+}
+
+/* Where a chip in a column of amounts has no ×: room for one, so the numbers end together. */
+.hueke-chip-remove.hueke-chip-spacer {
+  visibility: hidden;
 }
 
 .hueke-form-amount.is-editing {
@@ -709,22 +817,6 @@ textarea.hueke-form-meta-value {
   font-size: var(--font-ui-small);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.hueke-form-note {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--size-4-2);
-  min-width: 0;
-  max-width: 100%;
-}
-
-.hueke-form-notes.is-editing {
-  flex: 1 1 100%;
-}
-
-.hueke-form-field:has(.hueke-form-notes.is-editing) {
-  flex: 1 1 100%;
 }
 
 /* As high as its text, where that is known; else as its lines, without those wrapped. */

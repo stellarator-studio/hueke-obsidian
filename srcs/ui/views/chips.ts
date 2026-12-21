@@ -10,7 +10,7 @@ import { icon } from "../icons";
 import type { LineParts } from "../../ledger/breakdown-lines";
 import { clockNow, halfWidth, readClock, typedAmount } from "../../ledger/input";
 import { zoneName } from "../../ledger/timeline";
-import { amountInto, button, tabStrip } from "./controls";
+import { amountInto, button, iconButton, tabStrip } from "./controls";
 import { choicePicker, type ChoiceOptions } from "./pickers/choice";
 import { clockWheel } from "./pickers/clock";
 import { onTyping, type PickerItem } from "./pickers/items";
@@ -214,6 +214,18 @@ export function valueChip(parent: HTMLElement, text: string, o: ValueChipOptions
   if (o.remove) removeMark(chip, o.remove);
   if (o.arrow) icon(createSpan(chip, { cls: "hueke-menu-chevron" }), "chevron-down");
   return chip;
+}
+
+/**
+ * Room for a × where a chip has none, unseen, so amounts in a column end where the others' numbers
+ * do.
+ */
+function unremovable(chip: HTMLElement): void {
+  createSpan(chip, {
+    cls: "hueke-chip-remove hueke-chip-spacer",
+    text: "×",
+    attr: { "aria-hidden": "true" },
+  });
 }
 
 /** The × after a value, which takes it away. */
@@ -551,7 +563,7 @@ export function textChip(parent: HTMLElement, o: TextChipOptions): Place {
   );
 }
 
-interface NoteFieldOptions extends AddPlace {
+interface NoteFieldOptions {
   /** The text, a comment a line. */
   readonly value: string;
   readonly field: string;
@@ -625,52 +637,6 @@ export function noteInput(
     close();
   });
   return text;
-}
-
-/**
- * Comments, over as many lines as they take: shown as a card shows them, set off by a bar, and
- * typed in a field that grows with them.
- */
-export function noteField(parent: HTMLElement, o: NoteFieldOptions): Place {
-  let { value } = o;
-  const set = (next: string): void => {
-    value = next;
-    o.onChange(next);
-  };
-  const fields = (el: HTMLElement, close: () => void): void => {
-    const text = noteInput(el, { value, field: o.field, onChange: set }, 2, close);
-    text.focus({ preventScroll: el.closest(".hueke-sheet") !== null });
-    text.setSelectionRange(value.length, value.length);
-  };
-  const chips = (p: InnerPlace): void => {
-    const open = (): void => {
-      if (isTouch(p.box)) inSheet(p, o.field, fields);
-      else p.open();
-    };
-    if (value === "") {
-      addChip(p.adds, addText(o.field), open);
-      return;
-    }
-    const note = createDiv(p.box, { cls: "hueke-form-note" });
-    const shown = createDiv(note, { cls: "hueke-note-block hueke-chip-edit", text: value });
-    activatable(shown, open, "button");
-    removeMark(note, () => {
-      set("");
-      p.close();
-    });
-  };
-  return inPlace(
-    parent,
-    "hueke-form-notes",
-    chips,
-    (p): undefined => {
-      fields(p.box, () => {
-        p.close();
-      });
-      return undefined;
-    },
-    o.adds,
-  );
 }
 
 /**
@@ -991,7 +957,7 @@ function amountInputs(el: HTMLElement, o: AmountInputsOptions, close: () => void
 }
 
 /** An amount Core fills in where none is typed, as a card shows it. */
-interface FilledAmount {
+export interface FilledAmount {
   readonly value: string;
   readonly commodity: string;
   readonly negative: boolean;
@@ -1054,6 +1020,7 @@ export function amountChip(parent: HTMLElement, o: AmountChipOptions): AmountPla
     add.setAttribute("title", t("form.filledIn"));
     const text = createSpan(add, { cls: "hueke-chip-text hueke-form-filled" });
     draw(text, filled.value, filled.commodity, filled.negative);
+    unremovable(add);
   };
   const fields = (el: HTMLElement, close: () => void): void => {
     amountInputs(
@@ -1112,6 +1079,8 @@ interface RateChipOptions extends AddPlace {
   readonly usual: string;
   commodities(): readonly PickerItem[];
   onChange(value: Rate): void;
+  /** Swaps it with the posting's amount, from a button beside it while it has a value. */
+  readonly swap?: () => void;
 }
 
 /** What a price or a cost is written in, before and after its amount. */
@@ -1171,11 +1140,13 @@ export function rateChip(parent: HTMLElement, o: RateChipOptions): Place {
     }
     const [before, after] = RATE_MARKS[o.what][value.kind];
     valueChip(p.box, "", {
+      cls: `hueke-rate-${o.what}`,
       title: `${name}: ${t(`form.rate.${value.kind}`)}`,
       draw: (el) => {
-        el.append(before);
+        // Its marks in the editor's color of them.
+        createSpan(el, { cls: "hueke-rate-mark", text: before });
         amountInto(createSpan(el), `${value.number} ${value.commodity}`.trim());
-        el.append(after);
+        if (after !== "") createSpan(el, { cls: "hueke-rate-mark", text: after });
       },
       edit: open,
       remove: () => {
@@ -1183,6 +1154,17 @@ export function rateChip(parent: HTMLElement, o: RateChipOptions): Place {
         p.close();
       },
     });
+    const { swap } = o;
+    if (swap)
+      iconButton(
+        p.box,
+        "arrow-left-right",
+        t("form.rate.swap"),
+        () => {
+          swap();
+        },
+        "hueke-rate-swap",
+      );
   };
   return inPlace(
     parent,
@@ -1202,12 +1184,19 @@ interface LineChipOptions {
   readonly value: LineParts;
   /** The names the ledger uses. */
   names(): readonly PickerItem[];
+  /** The total that follows from the quantity and the unit price, where none is written. */
+  derived?(value: LineParts): FilledAmount | undefined;
   onChange(value: LineParts): void;
 }
 
+/** The columns of the postings while a breakdown line is typed: as they were before. */
+const HELD_COLUMNS = "--hueke-held-columns";
+
 /**
  * A breakdown line, `Tea  3 cups × 40 NTD = 120 NTD`, typed in its parts; Enter goes from one to
- * the next. Without any there is no chip: what adds one opens its fields at once.
+ * the next. Shown as two chips, which a form can set in its columns: the name, with the quantity
+ * and unit price, and the total, as written or worked out. Without any there is no chip: what adds
+ * one opens its fields at once.
  */
 export function lineChip(parent: HTMLElement, o: LineChipOptions): Place {
   let { value } = o;
@@ -1261,24 +1250,34 @@ export function lineChip(parent: HTMLElement, o: LineChipOptions): Place {
     const [first] = texts;
     if (first) take(first);
   };
+  /** The postings, their columns held as they are while the line is typed across them. */
+  let held: HTMLElement | undefined;
   const open = (): void => {
-    if (isTouch(inner.box)) inSheet(inner, t("transaction.breakdown"), fields);
-    else inner.open();
+    if (isTouch(inner.box)) {
+      inSheet(inner, t("transaction.breakdown"), fields);
+      return;
+    }
+    held = inner.box.closest<HTMLElement>(".hueke-form-postings") ?? undefined;
+    const view = held?.ownerDocument.defaultView;
+    if (held && view) {
+      held.style.setProperty(HELD_COLUMNS, view.getComputedStyle(held).gridTemplateColumns);
+      held.classList.add("is-held");
+    }
+    inner.open();
   };
   const inner = inPlace(
     parent,
     "hueke-form-line",
     (p) => {
+      held?.classList.remove("is-held");
+      held = undefined;
       const { name, quantity, price, total } = value;
       if ([name, quantity, price, total].every((x) => x === "")) return;
       valueChip(p.box, name, {
         draw: (el) => {
           el.append(name);
-          const figure = createSpan(el, { cls: "hueke-form-line-figure" });
-          amountInto(
-            figure,
-            `${quantity}${price === "" ? "" : ` × ${price}`}${total === "" ? "" : ` = ${total}`}`,
-          );
+          const rate = `${quantity}${price === "" ? "" : ` × ${price}`}`;
+          if (rate !== "") amountInto(createSpan(el, { cls: "hueke-form-line-figure" }), rate);
         },
         edit: open,
         remove: () => {
@@ -1286,6 +1285,24 @@ export function lineChip(parent: HTMLElement, o: LineChipOptions): Place {
           p.close();
         },
       });
+      const derived = total === "" ? o.derived?.(value) : undefined;
+      if (total === "" && !derived) return;
+      const sum = valueChip(p.box, total, {
+        cls: "hueke-form-line-sum",
+        draw: (el) => {
+          if (derived) {
+            el.classList.add("hueke-form-filled");
+            el.classList.toggle("hueke-negative", derived.negative);
+            amountInto(el, `${derived.value} ${derived.commodity}`.trim());
+          } else {
+            el.classList.toggle("hueke-negative", total.startsWith("-"));
+            amountInto(el, total);
+          }
+        },
+        edit: open,
+      });
+      if (derived) sum.setAttribute("title", t("transaction.breakdown.derived"));
+      unremovable(sum);
     },
     (p): undefined => {
       fields(p.box, () => {

@@ -648,6 +648,7 @@ export const es: Messages = {
   "clock.minute": "Minuto",
   "form.rate.unit": "Por unidad",
   "form.rate.total": "En total",
+  "form.rate.swap": "Intercambiar con el importe",
   "form.rate.alone": "Un precio o un coste necesita un importe.",
   "form.line.noName": "Una línea de desglose necesita un artículo.",
   "form.details": "Más campos",

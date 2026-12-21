@@ -48,7 +48,7 @@ English, Spanish, Formosan Taigi and Formosan Hakka. An "Interface language" set
 
 The plugin writes ledger files only through Hueke's text patches. What it can write:
 
-- **Transactions**: a new one, from the calendar's ＋, the ledger page's ⋯ menu or the command "New transaction"; and changing, copying, marking cleared, planning, cancelling or removing one, from its dialog. The form previews the text it will write; "Write and add another" keeps it open for the next one, on the same day and paid from the same account. A planned transaction can be said to have occurred from the Calendar tab. A transaction changed is written again in Hueke's standard form, with its comments, metadata and breakdown kept in their places.
+- **Transactions**: a new one, from the calendar's ＋, the ledger page's ⋯ menu or the command "New transaction"; and changing, copying, marking cleared, planning, cancelling or removing one, from its dialog. In the form, a posting's price or cost can be swapped with its amount, as `3900.6 NTD @@ 18,000 JPY` for `18,000 JPY @ 0.2167 NTD`. The form previews the text it will write; "Write and add another" keeps it open for the next one, on the same day and paid from the same account. A planned transaction can be said to have occurred from the Calendar tab. A transaction changed is written again in Hueke's standard form, with its comments, metadata and breakdown kept in their places.
 - **Balance assertions** and **cleared marks**: from the Reconcile tab.
 - **Accounts**: a new one, with an opening balance if wanted, from the ledger page's ⋯ menu, or where a form chooses an account. The account it goes under is chosen first, one level at a time, then its name typed.
 - **Ledger settings** and **prices**: from their dialogs.

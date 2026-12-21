@@ -627,6 +627,7 @@ export const hak: Messages = {
   "clock.minute": "分",
   "form.rate.unit": "每單位",
   "form.rate.total": "總共",
+  "form.rate.swap": "摎金額對調",
   "form.rate.alone": "有價數抑係成本，就愛有金額。",
   "form.line.noName": "明細愛有品項。",
   "form.details": "其他欄位",

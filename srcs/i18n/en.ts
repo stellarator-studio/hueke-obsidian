@@ -644,6 +644,7 @@ export const en = {
   "clock.minute": "Minute",
   "form.rate.unit": "Per unit",
   "form.rate.total": "In total",
+  "form.rate.swap": "Swap with the amount",
   "form.rate.alone": "A price or cost needs an amount.",
   "form.line.noName": "A breakdown line needs an item.",
   "form.details": "More fields",

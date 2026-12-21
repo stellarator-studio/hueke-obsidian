@@ -873,6 +873,7 @@ export const nan: Bilingual = {
   "clock.minute": { hani: "分", latn: "Hun" },
   "form.rate.unit": { hani: "每單位", latn: "Muí tan-uī" },
   "form.rate.total": { hani: "總共", latn: "Tsóng-kiōng" },
+  "form.rate.swap": { hani: "佮金額對調", latn: "Kah kim-gia̍h tuì-tiāu" },
   "form.rate.alone": {
     hani: "有價數抑是成本，就愛有金額。",
     latn: "Ū kè-siàu ia̍h-sī sîng-pún, tō ài ū kim-gia̍h.",
