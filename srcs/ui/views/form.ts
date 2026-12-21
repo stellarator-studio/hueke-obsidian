@@ -11,6 +11,9 @@
 
 import {
   addTransaction,
+  compareValues,
+  multiplyValues,
+  negateValue,
   replaceTransaction,
   serialize,
   type Hueke,
@@ -27,6 +30,7 @@ import {
   NO_LINE,
   turnedLine,
   type LineInput,
+  type LineParts,
 } from "../../ledger/breakdown-lines";
 import { today } from "../../ledger/calendar";
 import { transactionIndex } from "../../ledger/memo";
@@ -39,9 +43,11 @@ import {
   halfWidth,
   isWritableMeta,
   NO_TIME,
+  readAmount,
   timeParts,
   timeText,
   turnedNumber,
+  typedAmount,
   zoneNow,
   type TimeParts,
   type Weighed,
@@ -71,6 +77,7 @@ import { accountType } from "../../ledger/tree";
 import { targetFile } from "../../ledger/write";
 import { clear, createDiv, createEl } from "../dom";
 import type { FormSeed } from "../host";
+import { numberText } from "./balance-form";
 import {
   addText,
   amountChip,
@@ -80,14 +87,14 @@ import {
   lineChip,
   menuChip,
   metaChip,
-  noteField,
   noteInput,
   rateChip,
   textChip,
   type AmountPlace,
+  type FilledAmount,
   type Rate,
 } from "./chips";
-import { accountItems, entityItems } from "./conditions";
+import { entityItems } from "./conditions";
 import { entityChip, iconButton } from "./controls";
 import {
   accountProblem,
@@ -100,7 +107,13 @@ import {
   problemLine,
   type Field,
 } from "./form-foot";
-import { commodityItems, lineNameItems, metaKeyItems, metaValueItems } from "./form-items";
+import {
+  accountChoice,
+  commodityItems,
+  lineNameItems,
+  metaKeyItems,
+  metaValueItems,
+} from "./form-items";
 import type { PageContext, PopupContent } from "./page";
 import type { PickerItem } from "./pickers/items";
 import { isTouch } from "./pickers/sheet";
@@ -154,6 +167,21 @@ interface Row {
   tell?: Field["tell"];
   /** Its amount, while the form is drawn. */
   amount?: AmountPlace;
+  /** Draws its amount and its other parts again, while the form is drawn. */
+  swapped?: () => void;
+}
+
+/**
+ * Where a posting's parts are drawn: its entities and ID in its first row, its comments under its
+ * line, its other parts in `box`, its breakdown lines in `lines`, and the dashed chips of those it
+ * has not in `adds`.
+ */
+interface MorePlaces {
+  readonly words: HTMLElement;
+  readonly note: HTMLElement;
+  readonly box: HTMLElement;
+  readonly adds: HTMLElement;
+  readonly lines: HTMLElement;
 }
 
 /** A posting of the form with an account, and nothing else yet but what it started from. */
@@ -418,7 +446,7 @@ export class TransactionForm implements PopupContent {
   #drawTime(c: PageContext, fields: HTMLElement, asked = false): void {
     clear(fields);
     const { ledger } = c;
-    const time = formField(fields, t("filter.time"));
+    const time = formField(fields, t("transaction.time"));
     this.#check("time", time, () =>
       recordProblem(
         ledger,
@@ -513,6 +541,7 @@ export class TransactionForm implements PopupContent {
       const place = lineChip(box, {
         value: line.parts,
         names: () => lineNameItems(c.ledger),
+        derived: (parts) => derivedTotal(c, parts),
         onChange: (parts) => {
           line.parts = parts;
           this.#foot.changed();
@@ -673,28 +702,25 @@ export class TransactionForm implements PopupContent {
   }
 
   /**
-   * The postings, one a line: the account, chosen from the tree of accounts, and the amount; then
-   * the chip that adds one. Drawn again by itself as one is added or removed; `asking` is the
-   * posting whose amount is then typed.
+   * The postings, each a card: its first row with its entities, ID and buttons, then its account,
+   * chosen a level at a time, and its amount; then the chip that adds one. Drawn again by itself
+   * as one is added or removed; `asking` is the posting whose amount is then typed.
    */
   #drawPostings(c: PageContext, body: HTMLElement, asking?: Row): void {
     clear(body);
-    const items = accountItems(c.ledger);
-    const account = {
-      items,
-      add: addText(t("page.tab.account")),
-      single: true,
-      marker: (id: string) => accountType(c.ledger, id) ?? "none",
-      sheet: t("page.tab.account"),
-      read: halfWidth,
-      problem: (name: string) => accountProblem(c.ledger, name),
-    } as const;
+    const account = accountChoice(c, t("page.tab.account"));
     // Once an account is chosen its amount is typed next; not by touch, where the keyboard goes
     // with the list and comes back when asked for.
     const goesOn = !isTouch(body);
     const list = createDiv(body, { cls: "hueke-form-postings" });
     for (const row of this.#rows) {
-      const line = createDiv(list, { cls: "hueke-form-posting" });
+      // A posting's rows together, on the columns of the list, set apart from the next.
+      const group = createDiv(list, { cls: "hueke-form-group" });
+      // Its first row: its entities and ID, then the buttons for it at the end.
+      const head = createDiv(group, { cls: "hueke-form-posting-head" });
+      const words = createDiv(head, { cls: "hueke-form-posting-words" });
+      const tools = createDiv(head, { cls: "hueke-form-tools" });
+      const line = createDiv(group, { cls: "hueke-form-posting" });
       const drawAmount = (box: HTMLElement): void => {
         clear(box);
         row.amount = amountChip(box, {
@@ -724,7 +750,7 @@ export class TransactionForm implements PopupContent {
             for (const line of row.lines) line.parts = turnedLine(line.parts);
             drawAmount(box);
           }
-          this.#drawMore(c, more, adds, row);
+          this.#drawMore(c, { words, note, box: more, adds, lines }, row);
           this.#foot.changed();
         },
         onChosen: () => {
@@ -737,9 +763,12 @@ export class TransactionForm implements PopupContent {
       });
       const box = createDiv(line, { cls: "hueke-form-sum" });
       drawAmount(box);
-      const tools = createDiv(line, { cls: "hueke-form-tools" });
-      const more = createDiv(list, { cls: "hueke-form-row hueke-form-more" });
-      const adds = createDiv(list, { cls: "hueke-form-row hueke-form-more hueke-form-adds" });
+      // Its comments under it, as the transaction's are under its description.
+      const note = createDiv(group, { cls: "hueke-form-posting-note" });
+      const more = createDiv(group, { cls: "hueke-form-row hueke-form-more" });
+      // Its breakdown lines on the columns of the postings: a total under the amount.
+      const lines = createDiv(group, { cls: "hueke-form-lines" });
+      const adds = createDiv(group, { cls: "hueke-form-row hueke-form-more hueke-form-adds" });
       moreButton(tools, adds, row.open, (open) => {
         row.open = open;
       });
@@ -748,8 +777,14 @@ export class TransactionForm implements PopupContent {
         this.#drawPostings(c, body);
         this.#foot.changed();
       });
-      this.#drawMore(c, more, adds, row);
-      const told = createDiv(list, { cls: "hueke-form-told" });
+      this.#drawMore(c, { words, note, box: more, adds, lines }, row);
+      // A price or cost traded with the amount: both are drawn again.
+      row.swapped = () => {
+        drawAmount(box);
+        this.#drawMore(c, { words, note, box: more, adds, lines }, row);
+        this.#foot.changed();
+      };
+      const told = createDiv(group, { cls: "hueke-form-told" });
       row.tell = problemLine(told, told);
       row.line = {
         tell: (problem) => {
@@ -780,20 +815,22 @@ export class TransactionForm implements PopupContent {
   }
 
   /**
-   * What a posting has besides its account and amount: the parts of its line in the order they are
-   * written, then its comments and breakdown under them; and in `adds`, in the same order, the
-   * dashed chips of those it has not.
+   * What a posting has besides its account and amount: its entities and ID in its first row, its
+   * comments always there to type in, the other parts of its line in the order they are written,
+   * and its breakdown lines; and in `adds`, in the same order, the dashed chips of those it has
+   * not.
    */
-  #drawMore(c: PageContext, box: HTMLElement, adds: HTMLElement, row: Row): void {
-    for (const el of [box, adds]) clear(el);
+  #drawMore(c: PageContext, places: MorePlaces, row: Row): void {
+    const { words, note, box, adds, lines } = places;
+    for (const el of [words, note, box, adds, lines]) clear(el);
     row.parts = [];
     const { ledger } = c;
     const changed = (): void => {
       this.#foot.changed();
     };
-    /** A part, its chips in the row with the others. */
-    const part = (cls: string, problem: Check["problem"]): HTMLElement => {
-      const el = createDiv(box, { cls: `hueke-form-part ${cls}`.trim() });
+    /** A part, its chips in the row with the others, or in a place of its own. */
+    const part = (cls: string, problem: Check["problem"], within = box): HTMLElement => {
+      const el = createDiv(within, { cls: `hueke-form-part ${cls}`.trim() });
       row.parts.push({
         tell: (found) => {
           el.classList.toggle("has-problem", found !== undefined);
@@ -829,6 +866,9 @@ export class TransactionForm implements PopupContent {
             row[what] = rate;
             changed();
           },
+          swap: () => {
+            if (swapRate(ledger, row, what)) row.swapped?.();
+          },
         },
       );
     // Income and expense follow the transaction's accounting time: Core gives them no other.
@@ -854,16 +894,16 @@ export class TransactionForm implements PopupContent {
           },
         },
       );
-    this.#drawAnchor(
-      part("", () => this.#anchorProblem(c, row.words.anchor)),
-      slot(adds),
-      row.words,
-    );
     this.#drawEntities(
       c,
-      part("", () => this.#wordsProblem(c, "@", row.words.entities)),
+      part("", () => this.#wordsProblem(c, "@", row.words.entities), words),
       row.words,
       slot(adds),
+    );
+    this.#drawAnchor(
+      part("", () => this.#anchorProblem(c, row.words.anchor), words),
+      slot(adds),
+      row.words,
     );
     this.#drawTags(
       c,
@@ -878,18 +918,24 @@ export class TransactionForm implements PopupContent {
       slot(adds),
       row.meta,
     );
-    noteField(part("hueke-form-block", none), {
-      adds: slot(adds),
-      value: row.comment,
-      field: t("form.comment"),
-      onChange: (v) => {
-        row.comment = v;
-        changed();
+    const comment = noteInput(
+      note,
+      {
+        value: row.comment,
+        field: t("form.comment"),
+        onChange: (v) => {
+          row.comment = v;
+          changed();
+        },
       },
-    });
+      1,
+      () => {
+        comment.blur();
+      },
+    );
     this.#drawLines(
       c,
-      part("hueke-form-block", () => linesProblem(c, row)),
+      part("", () => linesProblem(c, row), lines),
       slot(adds),
       row,
     );
@@ -1204,6 +1250,53 @@ function rateProblem(ledger: Hueke, row: Row, what: "cost" | "price"): string | 
       : [`{${rate.amount}}`, `{{${rate.amount}}}`];
   const text = rate.kind === "unit" ? unit : total;
   return recordProblem(ledger, `2000-01-01\n    A:B  1 X ${text}\n    A:C`);
+}
+
+/**
+ * Trades a posting's amount with its price or cost in total: `10 USD @ 32 TWD` becomes
+ * `320 TWD @@ 10 USD`, the amount keeping its sign. False when either cannot be read, or when the
+ * posting has both a price and a cost, which the other would then no longer fit.
+ */
+function swapRate(ledger: Hueke, row: Row, what: "cost" | "price"): boolean {
+  const rate = row[what];
+  if (row[what === "cost" ? "price" : "cost"].number !== "") return false;
+  const amount = readAmount(ledger, row.number, row.commodity);
+  const each = readAmount(ledger, rate.number, rate.commodity);
+  if (row.number === "" || rate.number === "" || !amount || !each) return false;
+  // The sign is the value's, wherever it is written, such as in `(-18000)`.
+  const minus = compareValues(amount.value, "0") < 0;
+  const size = minus ? negateValue(amount.value) : amount.value;
+  // Typed as it is where it has no sign of its own to take away.
+  const sizeText = minus ? numberText(size, ledger) : row.number;
+  const total =
+    rate.kind === "unit" ? numberText(multiplyValues(size, each.value), ledger) : rate.number;
+  row[what] = { kind: "total", number: sizeText, commodity: row.commodity };
+  row.number = minus ? `-${total}` : total;
+  row.commodity = rate.commodity;
+  return true;
+}
+
+/**
+ * The total of a breakdown line without one, quantity × unit price, as typed: with the sign shown
+ * for its account. Undefined where either is missing or cannot be read, or is an expression, whose
+ * figures Core drops from a breakdown line.
+ */
+function derivedTotal(c: PageContext, parts: LineParts): FilledAmount | undefined {
+  if (parts.total !== "" || parts.quantity === "" || parts.price === "") return undefined;
+  const price = typedAmount(parts.price);
+  if (price.number.includes("(")) return undefined;
+  const unit = readAmount(c.ledger, price.number, price.commodity ?? "");
+  // The quantity's number, without its unit, such as `3` of `3 cups`.
+  const number = /^\s*(-?[\d.,'_]+)(?:\s|$)/.exec(parts.quantity)?.[1];
+  if (!unit || number === undefined) return undefined;
+  const quantity = readAmount(c.ledger, number, unit.commodity);
+  if (!quantity) return undefined;
+  const total = { value: multiplyValues(quantity.value, unit.value), commodity: unit.commodity };
+  return {
+    value: c.show.value(total),
+    commodity: total.commodity,
+    negative: c.show.negative(total),
+  };
 }
 
 /** Why a posting's breakdown cannot be read, under its amount as that is. */

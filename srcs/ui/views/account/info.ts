@@ -15,7 +15,8 @@ import { amountText, diagnosticLine, factList, linkTo, table } from "../controls
 import type { PageContext, PopupContent } from "../page";
 import { statementName } from "../reconcile/account";
 
-const TYPES: Readonly<Record<AccountType, MessageKey>> = {
+/** The name of each account type. */
+export const TYPES: Readonly<Record<AccountType, MessageKey>> = {
   asset: "accountInfo.type.asset",
   liability: "accountInfo.type.liability",
   equity: "accountInfo.type.equity",

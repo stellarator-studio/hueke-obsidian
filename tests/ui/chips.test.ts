@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { t } from "../../srcs/i18n";
-import type { MenuItem } from "../../srcs/ui/host";
+import type { MenuEntry } from "../../srcs/ui/host";
 import {
   addText,
   amountChip,
@@ -8,9 +8,9 @@ import {
   flagChip,
   lineChip,
   menuChip,
-  noteField,
   rateChip,
   textChip,
+  type FilledAmount,
   type ChipFieldOptions,
   type Rate,
 } from "../../srcs/ui/views/chips";
@@ -28,6 +28,7 @@ function field(o: Partial<ChipFieldOptions> = {}, touch = false) {
     items: [named("NAT"), named("AMY")],
     selected: [],
     add: "+ Entity",
+    sheet: "Entity",
     label: (id) => `@${id}`,
     onChange: (selected) => chosen.push(selected),
     ...o,
@@ -171,6 +172,7 @@ describe("chipField", () => {
       items: [named("trip")],
       selected: [],
       add: "+ Primary tag",
+      sheet: "Primary tag",
       single: true,
       adds: adds as unknown as HTMLElement,
       onChange: (v) => chosen.push(v),
@@ -253,6 +255,39 @@ describe("chipField", () => {
     enter(f.open(), "AMY");
     expect(f.chips()).toEqual(["@AMY"]);
   });
+
+  it.each([false, true])(
+    "has a new value added elsewhere, and takes it once it is there; on touch: %s",
+    async (touch) => {
+      const asked: { name: string; take: (id: string) => void }[] = [];
+      let chosen = 0;
+      const f = field(
+        {
+          selected: ["NAT"],
+          single: true,
+          levels: "All",
+          newItem: { text: "New entity", run: (name, take) => asked.push({ name, take }) },
+          onChosen: () => {
+            chosen++;
+          },
+        },
+        touch,
+      );
+      f.el.one("hueke-chip-edit").fire("click");
+      const { body } = f.el.ownerDocument;
+      enter((touch ? body : f.el).one("hueke-picker-input"), "BOB");
+      await left();
+      // The list is closed, and the value there was stays until the new one is.
+      expect([...f.el.all("hueke-picker"), ...body.all("hueke-sheet")]).toEqual([]);
+      expect(asked.map((x) => x.name)).toEqual(["BOB"]);
+      expect(f.chosen).toEqual([]);
+      expect(f.chips()).toEqual(["@NAT×"]);
+      asked[0]?.take("BOB");
+      expect(f.chosen).toEqual([["BOB"]]);
+      expect(f.chips()).toEqual(["@BOB×"]);
+      expect(chosen).toBe(1);
+    },
+  );
 
   it("takes no new value when asked not to", async () => {
     const f = field({ single: true, create: false });
@@ -354,15 +389,11 @@ describe("chipField in a sheet", () => {
     expect(next).toBe(0);
   });
 
-  it("is for touch, and for the fields that ask for it", () => {
+  it("is for touch only", () => {
     const mouse = field({ sheet: "Entities" });
     mouse.open();
     expect(mouse.el.all("hueke-picker")).toHaveLength(1);
     expect(mouse.el.ownerDocument.body.all("hueke-sheet")).toEqual([]);
-    const plain = field({}, true);
-    plain.open();
-    expect(plain.el.all("hueke-picker")).toHaveLength(1);
-    expect(plain.el.ownerDocument.body.all("hueke-sheet")).toEqual([]);
   });
 });
 
@@ -612,10 +643,12 @@ describe("amountChip with what Core fills in", () => {
     const { el, typed, place } = amount();
     place.fill(FILLED);
     const chip = el.one("hueke-chip-add");
-    expect(chip.textContent).toBe("-120 NTD");
+    // Room for a × it does not have, unseen, so its number ends where those typed do.
+    expect(chip.textContent).toBe("-120 NTD×");
     expect(chip.one("hueke-form-filled").classList.contains("hueke-negative")).toBe(true);
     expect(chip.getAttribute("title")).toBe(t("form.filledIn"));
-    expect(el.all("hueke-chip-remove")).toEqual([]);
+    expect(chip.one("hueke-chip-remove").classList.contains("hueke-chip-spacer")).toBe(true);
+    expect(chip.one("hueke-chip-remove").getAttribute("aria-hidden")).toBe("true");
     place.fill(undefined);
     expect(chipsOf(el)).toEqual([addText(t("col.amount"))]);
     // Only shown: nothing was typed.
@@ -632,7 +665,7 @@ describe("amountChip with what Core fills in", () => {
     place.fill({ value: "5", commodity: "USD", negative: false });
     expect(el.one("hueke-form-number")).toBe(number);
     number.fire("keydown", { key: "Enter" });
-    expect(chipsOf(el)).toEqual(["5 USD"]);
+    expect(chipsOf(el)).toEqual(["5 USD×"]);
   });
 
   it("leaves an amount typed as it is", () => {
@@ -642,90 +675,8 @@ describe("amountChip with what Core fills in", () => {
   });
 });
 
-describe("noteField", () => {
-  function note(value = "", touch = false) {
-    const { el, html } = surface({ touch });
-    const typed: string[] = [];
-    noteField(html, { value, field: "Comment", onChange: (v) => typed.push(v) });
-    return {
-      el,
-      typed,
-      open(): FakeElement {
-        el.one("hueke-chip-edit").fire("click");
-        return (touch ? el.ownerDocument.body : el).one("hueke-form-note-text");
-      },
-    };
-  }
-
-  it("takes comments over several lines, where Enter starts another", () => {
-    const f = note();
-    expect(chipsOf(f.el)).toEqual([addText("Comment")]);
-    const text = f.open();
-    expect(text.tagName).toBe("textarea");
-    expect(focused(f.el)).toBe(text);
-    text.type("by night\nin the rain");
-    text.fire("keydown", { key: "Enter" });
-    expect(f.el.one("hueke-form-note-text")).toBe(text);
-    text.fire("keydown", { key: "Enter", ctrlKey: true });
-    expect(f.typed).toEqual(["by night\nin the rain"]);
-    expect(f.el.one("hueke-note-block").textContent).toBe("by night\nin the rain");
-    expect(chipsOf(f.el)).toEqual([]);
-  });
-
-  it.each([
-    ["Escape", { key: "Escape" }],
-    ["⌘ and Enter", { key: "Enter", metaKey: true }],
-  ])("ends with %s, and not while an input method composes", (_name, key) => {
-    const f = note("night");
-    const text = f.open();
-    expect(text.value).toBe("night");
-    text.fire("keydown", { ...key, isComposing: true });
-    expect(f.el.all("hueke-form-note-text")).toEqual([text]);
-    text.fire("keydown", key);
-    expect(f.el.all("hueke-form-note-text")).toEqual([]);
-  });
-
-  it("takes each line with the ledger's sign or without", () => {
-    const f = note();
-    const text = f.open();
-    text.type("; night\n；rain\n;wind; and more");
-    expect(f.typed).toEqual(["night\nrain\nwind; and more"]);
-    // Left as typed meanwhile, then as it was read.
-    expect(text.value).toBe("; night\n；rain\n;wind; and more");
-    text.fire("change");
-    expect(text.value).toBe("night\nrain\nwind; and more");
-  });
-
-  it("grows with its lines, up to ten", () => {
-    const f = note();
-    const text = f.open();
-    expect(text.rows).toBe(2);
-    text.type("1\n2\n3\n4");
-    expect(text.rows).toBe(4);
-    text.type(Array.from({ length: 30 }, (_, i) => `line ${String(i)}`).join("\n"));
-    expect(text.rows).toBe(10);
-  });
-
-  it("is taken away with its ×", () => {
-    const f = note("night\nrain");
-    f.el.one("hueke-chip-remove").fire("click");
-    expect(f.typed).toEqual([""]);
-    expect(chipsOf(f.el)).toEqual([addText("Comment")]);
-  });
-
-  it("is typed in a sheet on a touch screen", () => {
-    const f = note("", true);
-    const { body } = f.el.ownerDocument;
-    f.open().type("night");
-    expect(body.one("hueke-sheet-title").textContent).toBe("Comment");
-    body.one("hueke-sheet").tags("button").at(-1)?.fire("click");
-    expect(body.all("hueke-sheet")).toEqual([]);
-    expect(f.el.one("hueke-note-block").textContent).toBe("night");
-  });
-});
-
 describe("rateChip", () => {
-  function rate(what: "price" | "cost", value: Partial<Rate> = {}) {
+  function rate(what: "price" | "cost", value: Partial<Rate> = {}, swap?: () => void) {
     const { el, html } = surface();
     const got: Rate[] = [];
     rateChip(html, {
@@ -734,6 +685,7 @@ describe("rateChip", () => {
       usual: "NTD",
       commodities: () => [named("NTD")],
       onChange: (v) => got.push(v),
+      ...(swap && { swap }),
     });
     return { el, got };
   }
@@ -747,6 +699,23 @@ describe("rateChip", () => {
     expect(chipsOf(rate(what, { kind, number: "32.1", commodity: "NTD" }).el)).toEqual([chip]);
   });
 
+  it("writes its marks apart, in the editor's color of them", () => {
+    const { el } = rate("cost", { kind: "total", number: "30", commodity: "NTD" });
+    expect(el.all("hueke-rate-mark").map((x) => x.textContent)).toEqual(["{{", "}}"]);
+  });
+
+  it("has a button to swap it with the amount once it has a value, and only then", () => {
+    const swap = vi.fn();
+    const label = t("form.rate.swap");
+    const buttons = (el: FakeElement): FakeElement[] =>
+      el.tags("button").filter((b) => b.getAttribute("aria-label") === label);
+    expect(buttons(rate("price", {}, swap).el)).toEqual([]);
+    const [button] = buttons(rate("price", { number: "32.1", commodity: "NTD" }, swap).el);
+    button?.fire("click");
+    expect(swap).toHaveBeenCalledTimes(1);
+    expect(buttons(rate("price", { number: "32.1", commodity: "NTD" }).el)).toEqual([]);
+  });
+
   it("is typed as an amount, and what it is for chosen beside it", () => {
     const { el, got } = rate("price");
     expect(chipsOf(el)).toEqual([addText(t("transaction.price"))]);
@@ -756,14 +725,17 @@ describe("rateChip", () => {
     // The usual commodity is there before a number is.
     expect(el.one("hueke-form-commodity").value).toBe("NTD");
     number.type("30");
-    const [kind] = el.tags("select");
-    if (!kind) throw new Error("no choice");
-    expect(kind.tags("option").map((x) => x.textContent)).toEqual([
+    const kinds = el.one("hueke-form-rate");
+    const chosen = (): string | undefined => kinds.one("is-active").textContent;
+    expect(kinds.tags("button").map((x) => x.textContent)).toEqual([
       t("form.rate.unit"),
       t("form.rate.total"),
     ]);
-    kind.value = "total";
-    kind.fire("change");
+    expect(chosen()).toBe(t("form.rate.unit"));
+    kinds.tags("button")[1]?.fire("click");
+    expect(chosen()).toBe(t("form.rate.total"));
+    // The focus stays with the amount, which keeps the keyboard.
+    expect(focused(el)).toBe(number);
     number.fire("keydown", { key: "Enter" });
     expect(got.at(-1)).toEqual({ kind: "total", number: "30", commodity: "NTD" });
     expect(chipsOf(el)).toEqual(["@@ 30 NTD×"]);
@@ -774,24 +746,43 @@ describe("rateChip", () => {
 });
 
 describe("lineChip", () => {
-  function line(value: Partial<LineParts> = {}) {
+  function line(value: Partial<LineParts> = {}, derived?: (v: LineParts) => FilledAmount) {
     const { el, html } = surface();
     const got: LineParts[] = [];
     const place = lineChip(html, {
       value: { ...NO_LINE, ...value },
       names: () => [named("Tea"), named("Cake")],
       onChange: (v) => got.push(v),
+      ...(derived && { derived }),
     });
     return { el, got, place };
   }
 
-  it.each<readonly [string, Partial<LineParts>]>([
-    ["Tea3 cups × 40 NTD = 120 NTD×", { quantity: "3 cups", price: "40 NTD", total: "120 NTD" }],
-    ["Tea = 120 NTD×", { total: "120 NTD" }],
-    ["Tea3 cups×", { quantity: "3 cups" }],
-    ["Tea×", {}],
-  ])("shows a line as %s", (chip, parts) => {
-    expect(chipsOf(line({ name: "Tea", ...parts }).el)).toEqual([chip]);
+  it.each<readonly [string, readonly string[], Partial<LineParts>]>([
+    [
+      "Tea3 cups × 40 NTD = 120 NTD",
+      ["Tea3 cups × 40 NTD×", "120 NTD×"],
+      { quantity: "3 cups", price: "40 NTD", total: "120 NTD" },
+    ],
+    ["Tea = 120 NTD", ["Tea×", "120 NTD×"], { total: "120 NTD" }],
+    ["Tea3 cups", ["Tea3 cups×"], { quantity: "3 cups" }],
+    ["Tea", ["Tea×"], {}],
+  ])("shows a line as %s: its name, then its total in a chip of its own", (_, chips, parts) => {
+    expect(chipsOf(line({ name: "Tea", ...parts }).el)).toEqual(chips);
+  });
+
+  it("shows the total worked out where none is written, set off from one written", () => {
+    const derived = (v: LineParts): FilledAmount => ({
+      value: v.quantity === "3" ? "120" : "0",
+      commodity: "NTD",
+      negative: false,
+    });
+    const { el } = line({ name: "Tea", quantity: "3", price: "40 NTD" }, derived);
+    expect(chipsOf(el)).toEqual(["Tea3 × 40 NTD×", "120 NTD×"]);
+    const sum = el.one("hueke-form-line-sum");
+    expect(sum.all("hueke-form-filled")).toHaveLength(1);
+    // Taken away with its line: the total has no × of its own.
+    expect(sum.one("hueke-chip-remove").classList.contains("hueke-chip-spacer")).toBe(true);
   });
 
   it("is typed part by part, Enter going to the next and ending after the last", () => {
@@ -812,7 +803,7 @@ describe("lineChip", () => {
       price: "40 NTD",
       total: "120 NTD",
     });
-    expect(chipsOf(f.el)).toEqual(["Tea3 cups × 40 NTD = 120 NTD×"]);
+    expect(chipsOf(f.el)).toEqual(["Tea3 cups × 40 NTD×", "120 NTD×"]);
   });
 
   it("takes a name of the ledger's from its list, and goes on to the quantity", () => {
@@ -891,7 +882,7 @@ describe("a sheet opened from a dialog", () => {
 describe("menuChip", () => {
   function menu(o: { readonly always?: boolean } = {}) {
     const { el, html } = surface();
-    const menus: (readonly MenuItem[])[] = [];
+    const menus: (readonly MenuEntry[])[] = [];
     const chosen: string[] = [];
     const host = hostOf({
       showMenu: (entries) => {
@@ -908,7 +899,7 @@ describe("menuChip", () => {
       ...o,
       onChange: (v) => chosen.push(v),
     });
-    const open = (): readonly MenuItem[] => {
+    const open = (): readonly MenuEntry[] => {
       el.one("hueke-chip-edit").fire("click");
       return menus.at(-1) ?? [];
     };
@@ -924,6 +915,7 @@ describe("menuChip", () => {
     ]);
     open()[1]?.onClick();
     expect(chipsOf(el)).toEqual(["Receivable×"]);
+    expect(el.all("hueke-menu-chevron")).toEqual([]);
     expect(open().map((m) => m.checked)).toEqual([false, true]);
     el.one("hueke-chip-remove").fire("click");
     expect(chosen).toEqual(["in", ""]);
@@ -937,6 +929,10 @@ describe("menuChip", () => {
     open()[1]?.onClick();
     expect(chipsOf(el)).toEqual(["Receivable"]);
     expect(el.all("hueke-chip-remove")).toEqual([]);
+    expect(el.all("hueke-menu-chevron")).toHaveLength(1);
+    // Choosing what is chosen changes nothing.
+    open()[1]?.onClick();
+    expect(chosen).toEqual(["in"]);
     // The menu is the way back.
     open()[0]?.onClick();
     expect(chipsOf(el)).toEqual(["None"]);

@@ -21,7 +21,7 @@ import { clear, createDiv, errorBox } from "../dom";
 import type { Host, MenuItem, PageLink, PageTabName, PopupLink, TitlePart } from "../host";
 import { ICON } from "../icon";
 import { LedgerPanel } from "../panel";
-import { recentWith } from "../settings";
+import { recentWith, type LedgerSettings } from "../settings";
 import type { LedgerEntry } from "../../ledger/store";
 import { AccountInfo } from "./account/info";
 import { AccountTab } from "./account/tab";
@@ -324,6 +324,11 @@ export class LedgerPage extends LedgerPanel {
     query: new QueryTab(),
     diagnostics: new DiagnosticsTab(),
   };
+
+  /** A new page is on the ledger opened last, until its saved state or the user names another. */
+  constructor(host: Host) {
+    super(host, host.settings().lastLedger);
+  }
 
   /**
    * Whether the page lists the ledgers: asked to, as none is chosen, or as the one chosen is not
@@ -677,11 +682,12 @@ export class LedgerPage extends LedgerPanel {
     return true;
   }
 
-  /** Remembers the ledgers shown last, which the settings menu lists. */
+  /** Remembers the ledgers opened last: the menu lists them, and a new page opens on the last. */
   protected override ledgerChosen(root: string): void {
     const settings = this.host.settings();
-    if (settings.recentLedgers[0] === root) return;
-    void this.host.update({ recentLedgers: recentWith(settings, root) }, false);
+    if (settings.lastLedger === root && settings.recentLedgers[0] === root) return;
+    const recentLedgers = recentWith(settings, root);
+    void this.host.update({ recentLedgers, lastLedger: root }, false);
   }
 
   /** Shows another ledger, or none; the tab stays, with every tab's conditions cleared. */
@@ -722,6 +728,7 @@ export class LedgerPage extends LedgerPanel {
     const header = createDiv(el, { cls: "hueke-sticky" });
     if (conditions && this.#filtering)
       conditionPanel(header, {
+        host: this.host,
         ledger,
         filters: conditions.get(),
         conditions: conditions.offered,
@@ -999,14 +1006,22 @@ function linkState(link: PageLink): Record<string, unknown> {
 
 /**
  * The state that opens a ledger's page, at a link or as it was left, for the platform to give the
- * page. Without a root, an open page keeps the ledger chosen in it, and a new one has none
- * chosen.
+ * page. Without a root, an open page keeps the ledger chosen in it, and a new one is on the ledger
+ * opened last.
  */
 export function pageState(root: string | undefined, link?: PageLink): Record<string, unknown> {
   return {
     // A page that lists the ledgers goes on to the place.
     managing: false,
-    ...(root !== undefined && { ledger: root }),
+    // Opened now, not as saved: also over the state of the page it is merged into.
+    ...(root !== undefined && { ledger: root, ledgerVersion: null }),
     ...(link && linkState(link)),
   };
+}
+
+/** The ledger a page opens on from its saved state: the one chosen in it, else the last opened. */
+export function savedLedger(state: unknown, settings: LedgerSettings): string {
+  const { ledger, ledgerVersion } = savedObject(state);
+  const chosen = typeof ledgerVersion === "number" && ledgerVersion > 0;
+  return chosen && typeof ledger === "string" && ledger !== "" ? ledger : settings.lastLedger;
 }

@@ -54,22 +54,6 @@
   border: var(--input-border-width) solid var(--background-modifier-border);
   border-radius: var(--input-radius);
   background: var(--background-modifier-form-field);
-  cursor: pointer;
-}
-
-.hueke-picker-field:focus-visible {
-  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
-  outline: none;
-}
-
-.hueke-picker-chips {
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.hueke-picker-placeholder {
-  color: var(--text-faint);
 }
 
 .hueke-picker-chevron {
@@ -87,14 +71,54 @@
   min-width: 16em;
 }
 
-.hueke-picker-drop .search-input-container {
-  margin: var(--size-4-2);
-}
-
 .hueke-picker-list {
   max-height: min(40vh, 20em);
   overflow-y: auto;
   padding-bottom: var(--size-4-1);
+}
+
+/* A tree gone through by level: above the list the way back up, wrapped where it is long. */
+.hueke-picker-path {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--size-4-1) var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small);
+}
+
+.hueke-picker-path[hidden],
+.hueke-picker-foot[hidden] {
+  display: none;
+}
+
+.hueke-picker-path .hueke-crumb {
+  padding: var(--size-4-1);
+}
+
+.hueke-picker-path .hueke-crumb-name {
+  padding: var(--size-4-1);
+  font-weight: var(--font-semibold);
+}
+
+/* Under the list, which scrolls without it: what adds an item there is none for. */
+.hueke-picker-foot {
+  flex: none;
+  padding-block: var(--size-4-1);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+/* Pressing the row opens its level. */
+.hueke-picker-enter {
+  display: inline-flex;
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--text-faint);
+}
+
+.hueke-picker-row > .hueke-picker-check + .hueke-picker-enter {
+  margin-inline-start: 0;
 }
 
 .hueke-picker-row {
@@ -412,20 +436,17 @@
   font-size: var(--font-ui-smaller);
 }
 
-/* An inline picker: the chips and the text typed after them share one box, as a text field. */
-/* The chips and the text in an inline picker sit on one line, aligned alike in every picker. */
-.hueke-picker.is-inline .hueke-picker-field {
+/* The chips and the text typed after them share one box, as a text field. */
+.hueke-picker .hueke-picker-field {
   flex-wrap: wrap;
   cursor: text;
-  align-items: center;
-  min-height: var(--input-height);
 }
 
-.hueke-picker.is-inline .hueke-picker-field:focus-within {
+.hueke-picker .hueke-picker-field:focus-within {
   box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
 }
 
-.hueke-picker.is-inline .hueke-picker-chips {
+.hueke-picker .hueke-picker-chips {
   display: contents;
 }
 
@@ -446,13 +467,13 @@
   outline: none;
 }
 
-.hueke-picker.is-inline .hueke-picker-chevron {
+.hueke-picker .hueke-picker-chevron {
   margin-inline-start: auto;
   cursor: pointer;
 }
 
-/* In an inline picker the chips wrap with the text; a long one is cut short instead of overflowing. */
-.hueke-picker.is-inline .hueke-chip {
+/* The chips wrap with the text; a long one is cut short instead of overflowing. */
+.hueke-picker .hueke-chip {
   flex-shrink: 1;
   min-width: 0;
   max-width: 100%;
@@ -481,7 +502,41 @@
   box-shadow: var(--shadow-s);
 }
 
-.hueke-finder .search-input-container[hidden] {
+/* Only the list in it scrolls, however little room the box has: one scrollbar, not one in another. */
+.hueke-picker-drop:not([hidden]),
+.hueke-floating.hueke-finder,
+.hueke-finder .hueke-picker {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.hueke-finder .hueke-picker,
+.hueke-finder .hueke-picker-drop,
+.hueke-picker-list {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+.hueke-finder .hueke-picker-field {
+  flex: none;
+}
+
+/* For a moment as it opens, to see whether the dialog it is in scrolls without it. */
+.hueke-picker-drop.is-measured {
+  max-height: 0;
+}
+
+/* In a box of its own the list is in the box, under the search, without a frame. */
+.hueke-finder .hueke-picker-drop {
+  position: static;
+  min-width: 0;
+  margin-top: var(--size-4-1);
+  border: none;
+  box-shadow: none;
+}
+
+.hueke-finder .hueke-picker-chevron {
   display: none;
 }
 
@@ -506,10 +561,6 @@
   border-radius: var(--radius-m);
   background: var(--background-primary);
   box-shadow: var(--shadow-s);
-}
-
-.hueke-floating .search-input-container {
-  margin: var(--size-4-1) var(--size-4-1) var(--size-4-2);
 }
 
 .hueke-floating.hueke-month-picker {
@@ -585,7 +636,7 @@
   color: var(--interactive-accent);
 }
 
-.hueke-picker-row.is-covered .hueke-picker-check {
+:is(.hueke-picker-row.is-covered, .hueke-picker-row.is-leading) .hueke-picker-check {
   color: var(--text-faint);
 }
 
@@ -637,8 +688,6 @@
     padding-block: var(--size-4-2);
   }
 
-  .hueke-picker-drop input,
-  .hueke-finder input,
   .hueke-picker-field input.hueke-picker-input,
   .hueke-date input {
     font-size: 16px;

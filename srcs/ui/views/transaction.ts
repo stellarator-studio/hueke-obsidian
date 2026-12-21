@@ -30,7 +30,7 @@ import { postingNotes, referenceLabel, referenceText, transactionNotes } from ".
 import { placeOf, placeText, type Place } from "../../ledger/place";
 import { postingOrder } from "../../ledger/sides";
 import { statusOf } from "../../ledger/status";
-import { accountType } from "../../ledger/tree";
+import { accountMarker } from "../../ledger/tree";
 import { isPadTransaction } from "../../ledger/assertions";
 import { groupOf, pairedPayment, shownTransaction, withPayment } from "../../ledger/groups";
 import { obligationOf, shownAccount } from "../../ledger/navigation";
@@ -62,20 +62,10 @@ export class TransactionDetails implements PopupContent {
     return t("popup.transaction");
   }
 
-  /**
-   * With a kind's chip, such as Event, or a description: "Transaction |" small and faint, then
-   * them; else "Transaction" alone.
-   */
-  heading(c: PageContext, el: HTMLElement): void {
-    const written = transactionIndex(c.ledger).get(this.id);
-    const tx = written && shownTransaction(c.ledger, written);
-    if (!tx || !hasHeading(tx)) return;
+  /** "Transaction" small and faint: the description is where the form has it. */
+  heading(_c: PageContext, el: HTMLElement): void {
     el.textContent = "";
-    createSpan(el, { cls: "hueke-dialog-context", text: `${this.title()} |` });
-    const kind = transactionKind(tx);
-    if (kind) kindChip(el, kind);
-    if (tx.description !== undefined && tx.description !== "")
-      createSpan(el, { cls: "hueke-dialog-subject", text: tx.description });
+    createSpan(el, { cls: "hueke-dialog-context", text: this.title() });
   }
 
   render(c: PageContext, el: HTMLElement): void {
@@ -91,8 +81,6 @@ export class TransactionDetails implements PopupContent {
     const shown = shownTransaction(c.ledger, written);
     const payment = pairedPayment(c.ledger, shown);
     const tx = withPayment(c.ledger, shown);
-    // A description and a kind are in the dialog's title; without either, the title says
-    // "Transaction" alone.
     const head = createDiv(el, { cls: "hueke-detail-head" });
     // Linked by tags of other scopes and on no obligation: the mark is here. On an obligation,
     // each posting on it has its mark.
@@ -136,6 +124,7 @@ export class TransactionDetails implements PopupContent {
         },
       );
       mark.classList.toggle("is-active", cleared);
+      mark.classList.add("hueke-mark-cleared");
       mark.setAttribute("aria-pressed", String(cleared));
       buttons.push(mark);
     }
@@ -291,13 +280,6 @@ function transactionKind(tx: Transaction): CardKind | undefined {
   return undefined;
 }
 
-/** Whether the dialog's title says what the transaction is: it has a description or a kind. */
-function hasHeading(tx: Transaction): boolean {
-  return (
-    (tx.description !== undefined && tx.description !== "") || transactionKind(tx) !== undefined
-  );
-}
-
 /**
  * In place of an event's postings: that it has none, and how many records carry the tag it
  * defines, as a link to the query tab on it.
@@ -344,9 +326,9 @@ function statementId(
 
 /**
  * The details in the order of the transaction form, only the fields with something in them: the
- * comments, as the description is the dialog's title; the times; the status and the ID; the
- * entities; the tags, the primary one first; the metadata; each posting framed; then, in a section
- * of their own, the source and the payment.
+ * description, after the chip of its kind, and the comments under it, where the form has them; the
+ * times; the status and the ID; the entities; the tags, the primary one first; the metadata; each
+ * posting framed; then, in a section of their own, the source and the payment.
  */
 function details(
   c: PageContext,
@@ -355,9 +337,20 @@ function details(
   payment: Transaction | undefined,
 ): void {
   const { ledger } = c;
-  noteBlock(form, transactionNotes(ledger, tx));
+  const head = createDiv(form, { cls: "hueke-form-head" });
+  const kind = transactionKind(tx);
+  if (kind || (tx.description !== undefined && tx.description !== "")) {
+    const title = createDiv(head, { cls: "hueke-form-title" });
+    if (kind) kindChip(title, kind);
+    if (tx.description !== undefined && tx.description !== "")
+      createSpan(title, { cls: "hueke-read-title", text: tx.description });
+  }
+  const comments = transactionNotes(ledger, tx);
+  if (comments.length > 0)
+    createDiv(head, { cls: "hueke-read-comment", text: comments.join("\n") });
+  if (head.childElementCount === 0) head.remove();
   readRow(form, (field) => {
-    timeInto(field(t("filter.time")), tx.effective, ledger);
+    timeInto(field(t("transaction.time")), tx.effective, ledger);
     if (tx.accounting.literal !== tx.effective.literal)
       timeInto(field(t("transaction.accounting")), tx.accounting, ledger);
   });
@@ -473,7 +466,7 @@ function postingHead(c: PageContext, box: HTMLElement, tx: Transaction, p: Posti
   // A posting's state is shown only where it differs from the transaction's.
   if (statusOf(tx, p) !== statusOf(tx)) statusIcon(account, statusOf(tx, p));
   createSpan(account, {
-    cls: `hueke-tree-marker hueke-type-${accountType(c.ledger, p.account) ?? "none"}`,
+    cls: `hueke-tree-marker hueke-type-${accountMarker(c.ledger, p.account)}`,
   });
   // Up to the obligation account: an obligation's own name is never shown.
   account.append(shownAccount(c.ledger, p.account));
@@ -498,14 +491,15 @@ function ownTags(tx: Transaction, p: Posting): readonly Tag[] {
 }
 
 /**
- * The breakdown lines as a table: name, quantity, unit price, total, the figures written as
- * amounts are (`figureText`). A total that is not written but follows from quantity × unit price
- * is worked out, and shown as derived. The unit price and total take the sign the posting's
+ * The breakdown lines, one a line: the name, then the total as a chip, under the posting's amount.
+ * Under them, folded, they are a table: name, quantity, unit price, total. The figures are written
+ * as amounts are (`figureText`). A total that is not written but follows from quantity × unit
+ * price is worked out, and shown as derived. The unit price and total take the sign the posting's
  * `account` shows its amounts with, flipped for income and expense as set, and are marked
  * negative as it is. The unit price is flipped too, unlike a posting's price, which is a rate
  * whose sign the posting's amount carries: a breakdown's quantity is not money and keeps its
- * sign, so quantity × unit price still makes the total shown. With amounts hidden,
- * they are `HIDDEN`; the quantity is not money and stays.
+ * sign, so quantity × unit price still makes the total shown. With amounts hidden, they are
+ * `HIDDEN`; the quantity is not money and stays.
  */
 function breakdown(
   el: HTMLElement,
@@ -513,24 +507,44 @@ function breakdown(
   show: Presenter,
   account: string,
 ): void {
-  createDiv(el, { cls: "hueke-sub hueke-breakdown-title", text: t("transaction.breakdown") });
-  const body = table(
-    el,
-    [
-      t("transaction.breakdown.name"),
-      t("transaction.breakdown.quantity"),
-      t("transaction.breakdown.unitPrice"),
-      t("transaction.breakdown.total"),
-    ],
-    "hueke-breakdown",
-    [1, 2, 3],
-  );
+  const box = createDiv(el, { cls: "hueke-breakdown-box" });
+  const list = createDiv(box, { cls: "hueke-breakdown" });
   const figure = (f: Figure | undefined): string => (f ? figureText(f, show, account) : "");
   // Marked negative as the posting's amount is, by the sign shown for the account.
   const negative = (f: Figure | undefined): string =>
     f && show.negative({ value: f.value, commodity: f.commodity ?? "" }, account)
       ? " hueke-negative"
       : "";
+  for (const b of lines) {
+    const row = createDiv(list, { cls: "hueke-breakdown-line" });
+    createSpan(row, { cls: "hueke-breakdown-name", text: b.name });
+    const sum = lineTotal(b);
+    if (!sum) continue;
+    const total = createSpan(row, {
+      cls: `hueke-chip hueke-amount hueke-framed${negative(sum)}${sum.derived ? " hueke-derived" : ""}`,
+    });
+    amountInto(total, figure(sum));
+    // What it comes from, quantity × unit price, where it has them; worked out, it says so.
+    const from =
+      b.quantity && b.unitPrice ? `${quantityText(b.quantity)} × ${figure(b.unitPrice)}` : "";
+    const title = [from, sum.derived ? t("transaction.breakdown.derived") : ""]
+      .filter((x) => x !== "")
+      .join("\n");
+    if (title !== "") total.setAttribute("title", title);
+  }
+  const fold = createEl(box, "details", { cls: "hueke-breakdown-fold" });
+  createEl(fold, "summary", { text: t("transaction.breakdown.details") });
+  const body = table(
+    fold,
+    [
+      t("transaction.breakdown.name"),
+      t("transaction.breakdown.quantity"),
+      t("transaction.breakdown.unitPrice"),
+      t("transaction.breakdown.total"),
+    ],
+    "hueke-breakdown-table",
+    [1, 2, 3],
+  );
   for (const b of lines) {
     const row = createEl(body, "tr");
     createEl(row, "td", { text: b.name });

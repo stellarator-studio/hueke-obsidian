@@ -4,7 +4,8 @@ import { ledgerOption, problemText } from "../../srcs/ui/panel";
 import { DEFAULT_LEDGER_SETTINGS } from "../../srcs/ui/settings";
 import { LedgerStore, type LedgerEntry } from "../../srcs/ledger/store";
 import { CatalogView, searchEntries, type Entry } from "../../srcs/ui/views/catalog";
-import { LedgerPage, pageState } from "../../srcs/ui/views/page";
+import { LedgerManager } from "../../srcs/ui/views/manage-ledgers";
+import { LedgerPage, pageState, savedLedger } from "../../srcs/ui/views/page";
 import {
   accountLink,
   calendarLink,
@@ -88,6 +89,73 @@ describe("LedgerPanel ledger choice", () => {
     const page = new Page(hostOf());
     page.setState(saved.getState());
     expect(page.getState()).toMatchObject({ ledger: "b.hueke" });
+  });
+
+  it("has no ledger until one is opened, then opens new pages on the last one", () => {
+    const host = hostOf();
+    // Those shown before are no choice of what to open.
+    void host.update({ recentLedgers: ["old.hueke"] }, false);
+    expect(new Page(host).getState()).toMatchObject({ ledger: "" });
+    const page = new Page(host);
+    page.choose("a.hueke");
+    expect(new Page(host).getState()).toMatchObject({ ledger: "a.hueke" });
+    page.choose("b.hueke");
+    const tab = new Page(host);
+    tab.setState(pageState(undefined, { tab: "diagnostics" }));
+    expect(tab.getState()).toMatchObject({ ledger: "b.hueke", tab: "diagnostics" });
+    // Opened from its file, also in a page already there.
+    tab.setState({ ...tab.getState(), ...pageState("c.hueke") });
+    expect(tab.getState()).toMatchObject({ ledger: "c.hueke", tab: "diagnostics" });
+    expect(new Page(host).getState()).toMatchObject({ ledger: "c.hueke" });
+  });
+
+  it("opens new pages on none once the last ledger is hidden, not on one before it", async () => {
+    const files = { "a.hueke": "", "b.hueke": "" };
+    const store = new LedgerStore(memory(files), () => DEFAULT_LEDGER_SETTINGS);
+    await store.reload();
+    const host = hostOf({ store });
+    const page = new Page(host);
+    page.choose("a.hueke");
+    page.choose("b.hueke");
+    const { el, html } = surface();
+    new LedgerManager(host, {
+      shown: () => page.shownRoot(),
+      choose: () => undefined,
+      hidden: () => {
+        page.choose("");
+      },
+    }).draw(html);
+    const input = el
+      .tags("input")
+      .find((x) => x.getAttribute("aria-label")?.endsWith("b.hueke") === true);
+    if (!input) throw new Error("no switch");
+    input.checked = false;
+    input.fire("change");
+    expect(host.settings()).toMatchObject({ hiddenLedgers: ["b.hueke"], lastLedger: "" });
+    expect(new Page(host).getState()).toMatchObject({ ledger: "" });
+  });
+
+  it("keeps a saved page's own ledger, which is not opened anew", () => {
+    const saved = new Page(hostOf());
+    saved.choose("a.hueke");
+    const host = hostOf();
+    new Page(host).choose("b.hueke");
+    const page = new Page(host);
+    page.setState(saved.getState());
+    expect(page.getState()).toMatchObject({ ledger: "a.hueke" });
+    expect(host.settings()).toMatchObject({ lastLedger: "b.hueke", recentLedgers: ["b.hueke"] });
+    // The page only showed the last one: saved, it follows what is the last when it is back.
+    const followed = new Page(host).getState();
+    new Page(host).choose("c.hueke");
+    const back = new Page(host);
+    back.setState(followed);
+    expect(back.getState()).toMatchObject({ ledger: "c.hueke" });
+    expect(savedLedger(followed, host.settings())).toBe("c.hueke");
+    expect(savedLedger(saved.getState(), host.settings())).toBe("a.hueke");
+    // Chosen again in the page, the ledger it started on is its own.
+    back.choose("c.hueke");
+    new Page(host).choose("d.hueke");
+    expect(savedLedger(back.getState(), host.settings())).toBe("c.hueke");
   });
 
   it("keeps the ledger chosen in an open page when opened at a tab without a ledger", () => {
@@ -643,8 +711,24 @@ describe("LedgerPage menus", () => {
       blank,
       blank,
     ]);
-    expect(add("New account", onAccount)).toEqual(["Account |(New account)", "Assets:Cash:"]);
-    expect(add("New account", onDay)).toEqual(["Account |(New account)", ""]);
+    /** Picks "New account" on a state: its form's title, the parent chosen and the name. */
+    const account = (state: Parameters<typeof page.setState>[0]) => {
+      page.setState(state);
+      page
+        .menu()
+        .find((m) => m.title === "New account")
+        ?.onClick();
+      const [head, body] = [surface(), surface()];
+      dialogs.at(-1)?.draw(body.html, head.html);
+      return [
+        head.el.textContent,
+        body.el.all("hueke-chip-value").map((x) => x.textContent),
+        body.el.one("hueke-form-name").value,
+      ];
+    };
+    // Under the account the tab shows, the name left to type; else the parent is chosen first.
+    expect(account(onAccount)).toEqual(["Account |(New account)", ["Assets:Cash×"], ""]);
+    expect(account(onDay)).toEqual(["Account |(New account)", [], ""]);
     expect(dialogs).toHaveLength(5);
   });
 
@@ -683,7 +767,7 @@ describe("LedgerPage menus", () => {
     dialog?.draw(body.html, title.html, place.html);
     expect(buttons(place.el)).toEqual(all.map((key) => t(key)));
     expect(buttons(body.el)).toEqual([]);
-    expect(title.el.textContent).toBe("Transaction |Taxi");
+    expect(title.el.textContent).toBe("Transaction");
 
     const alone = surface();
     dialog?.draw(alone.html, surface().html);

@@ -26,8 +26,22 @@ export const nan: Bilingual = {
   "manageLedgers.more": { hani: "猶有 {count} 本", latn: "Iáu ū {count} pún" },
   "newLedger.file": { hani: "檔案", latn: "Tóng-àn" },
   "newLedger.desc": {
-    hani: "Vault 內底的路徑。數簿的時區會是 {zone}，會使佇數簿設定改。",
-    latn: "Vault lāi-té ê lōo-kìng. Siàu-phōo ê sî-khu ē sī {zone}, ē-sái tī siàu-phōo siat-tīng kái.",
+    hani: "Vault 內底的路徑。",
+    latn: "Vault lāi-té ê lōo-kìng.",
+  },
+  "newLedger.roots": { hani: "口座的 root", latn: "Kháu-tsō ê root" },
+  "newLedger.roots.desc": {
+    hani: "逐種口座名的第一段，親像 Assets:Cash 的 Assets。無寫就用顯示的名。",
+    latn: "Ta̍k tsióng kháu-tsō miâ ê tē-it tuānn, tshin-tshiūnn Assets:Cash ê Assets. Bô siá tō iōng hián-sī ê miâ.",
+  },
+  "newLedger.roots.language": { hani: "名用的語言", latn: "Miâ iōng ê gí-giân" },
+  "newLedger.roots.unreadable": {
+    hani: "愛用字母抑是漢字起頭，袂使有空格抑是冒號這款符號，嘛袂使是 option 這款 Hueke 的關鍵字。",
+    latn: "Ài iōng jī-bó ia̍h-sī Hàn-jī khí-thâu, bē-sái ū khang-keh ia̍h-sī mōo-hō tsit khuán hû-hō, mā bē-sái sī option tsit khuán Hueke ê kuan-kiàn-jī.",
+  },
+  "newLedger.roots.taken": {
+    hani: "別種口座已經用這个名矣。",
+    latn: "Pa̍t tsióng kháu-tsō í-king iōng tsit ê miâ--ah.",
   },
   "newLedger.create": { hani: "建立", latn: "Kiàn-li̍p" },
   "newLedger.exists": { hani: "{file} 已經有檔案矣。", latn: "{file} í-king ū tóng-àn--ah." },
@@ -190,6 +204,7 @@ export const nan: Bilingual = {
     latn: "Tī siàu-phōo tóng-àn lāi-té phah-khui",
   },
   "transaction.effective": { hani: "交易時間", latn: "Kau-i̍k sî-kan" },
+  "transaction.time": { hani: "交易時間", latn: "Kau-i̍k sî-kan" },
   "transaction.accounting": { hani: "會計時間", latn: "Huē-kè sî-kan" },
   "transaction.status": { hani: "狀態", latn: "Tsōng-thài" },
   "transaction.id": { hani: "ID", latn: "ID" },
@@ -204,6 +219,7 @@ export const nan: Bilingual = {
   "transaction.breakdown.quantity": { hani: "數量", latn: "Sòo-liōng" },
   "transaction.breakdown.unitPrice": { hani: "單價", latn: "Tan-kè" },
   "transaction.breakdown.total": { hani: "小計", latn: "Sió-kè" },
+  "transaction.breakdown.details": { hani: "詳細", latn: "Siông-sè" },
   "transaction.breakdown.derived": {
     hani: "用數量 × 單價算出來的，數簿內底無寫",
     latn: "Iōng sòo-liōng × tan-kè sǹg--tshut-lâi ê, siàu-phōo lāi-té bô siá",
@@ -692,7 +708,7 @@ export const nan: Bilingual = {
   "accountInfo.type.shared": { hani: "公家", latn: "Kong-ke" },
   "accountInfo.type.unknown": { hani: "毋知", latn: "M̄-tsai" },
   "accountInfo.anchor": { hani: "Anchor", latn: "Anchor" },
-  "accountInfo.obligation": { hani: "義務", latn: "Gī-bū" },
+  "accountInfo.obligation": { hani: "應收／應付", latn: "Ìng-siu／Ìng-hù" },
   "accountInfo.obligation.receivable": { hani: "應收", latn: "Ìng-siu" },
   "accountInfo.obligation.payable": { hani: "應付", latn: "Ìng-hù" },
   "accountInfo.padAccount": { hani: "pad 口座", latn: "pad kháu-tsō" },
@@ -833,7 +849,8 @@ export const nan: Bilingual = {
   "form.addTag": { hani: "+ 標籤", latn: "+ Phiau-tsiam" },
   "picker.new": { hani: "新增「{value}」", latn: "Sin-tsing “{value}”" },
   "accountForm.new": { hani: "新增口座", latn: "Sin-tsing kháu-tsō" },
-  "accountForm.name": { hani: "口座", latn: "Kháu-tsō" },
+  "accountForm.parent": { hani: "頂層口座", latn: "Tíng-tsàn kháu-tsō" },
+  "accountForm.name": { hani: "名稱", latn: "Bîng-tshing" },
   "accountForm.opening": { hani: "期初餘額", latn: "Kî-tshoo û-gia̍h" },
   "accountForm.opening.desc": {
     hani: "寫做彼工的餘額斷言：差額對 pad 口座補。",
@@ -856,6 +873,7 @@ export const nan: Bilingual = {
   "clock.minute": { hani: "分", latn: "Hun" },
   "form.rate.unit": { hani: "每單位", latn: "Muí tan-uī" },
   "form.rate.total": { hani: "總共", latn: "Tsóng-kiōng" },
+  "form.rate.swap": { hani: "佮金額對調", latn: "Kah kim-gia̍h tuì-tiāu" },
   "form.rate.alone": {
     hani: "有價數抑是成本，就愛有金額。",
     latn: "Ū kè-siàu ia̍h-sī sîng-pún, tō ài ū kim-gia̍h.",

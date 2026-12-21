@@ -47,6 +47,8 @@ export interface LedgerSettings extends LoadSettings {
   readonly hiddenLedgers: readonly string[];
   /** The roots of the ledgers shown, the last one first. */
   readonly recentLedgers: readonly string[];
+  /** The root of the ledger opened last, which a new page opens on; empty until one is. */
+  readonly lastLedger: string;
 }
 
 export const DEFAULT_LEDGER_SETTINGS: LedgerSettings = {
@@ -63,6 +65,7 @@ export const DEFAULT_LEDGER_SETTINGS: LedgerSettings = {
   readerText: false,
   hiddenLedgers: [],
   recentLedgers: [],
+  lastLedger: "",
 };
 
 /**
@@ -130,6 +133,7 @@ export function ledgerSettingsFrom(data: unknown): LedgerSettings {
     readerText: d.readerText === true,
     hiddenLedgers: pathsFrom(d.hiddenLedgers),
     recentLedgers: pathsFrom(d.recentLedgers),
+    lastLedger: savedText(d, "lastLedger", ""),
   };
 }
 

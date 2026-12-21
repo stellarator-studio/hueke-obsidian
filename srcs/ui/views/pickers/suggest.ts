@@ -3,7 +3,7 @@
 // under the field; in a sheet it is over the fields, away from the keyboard.
 
 import { clear, createDiv, createEl } from "../../dom";
-import { fitBelow } from "./floating";
+import { openBelow } from "./floating";
 import { matches, rowText, type PickerItem } from "./items";
 
 /** How many values are listed at most; typing finds the others. */
@@ -16,6 +16,13 @@ interface SuggestOptions {
   readonly cls?: string;
   /** Only a listed value will do, such as a time zone: Enter takes the first one found. */
   readonly listed?: boolean;
+  /** An example of the text, shown while it is empty in place of what it is. */
+  readonly placeholder?: string;
+  /**
+   * A new value is the usual one, such as a new account's name: nothing is listed until something
+   * is typed or the down arrow asks for it, and Escape then closes the list alone.
+   */
+  readonly quiet?: boolean;
   /** The values to list, best first, asked for each time the list is drawn. */
   items(): readonly PickerItem[];
   /** Runs on every change of the text, typed or taken from the list. */
@@ -31,7 +38,7 @@ export function suggestInput(parent: HTMLElement, o: SuggestOptions): HTMLInputE
     type: "text",
     cls: o.cls ?? "",
     value: o.value,
-    placeholder: o.label,
+    placeholder: o.placeholder ?? o.label,
     attr: {
       "aria-label": o.label,
       role: "combobox",
@@ -85,9 +92,10 @@ export function suggestInput(parent: HTMLElement, o: SuggestOptions): HTMLInputE
       at = 0;
       rows[at]?.classList.add("is-at");
     }
+    const was = !drop.hidden;
     // Typed in full already, there is nothing left to take.
     setOpen(found.length > 0 && !(typed && found.length === 1 && found[0]?.id === query));
-    if (!drop.hidden && !box.closest(".hueke-sheet")) fitBelow(drop);
+    if (!drop.hidden && !was && !box.closest(".hueke-sheet")) openBelow(drop);
   };
   /** One value gives way to another whole: what is typed goes in its place, not within it. */
   const whole = (): void => {
@@ -95,12 +103,12 @@ export function suggestInput(parent: HTMLElement, o: SuggestOptions): HTMLInputE
   };
   input.addEventListener("focus", () => {
     typed = false;
-    show();
+    if (!o.quiet) show();
     // After a tap has put the caret where it was, as no click may follow once the fields moved.
     window.setTimeout(whole);
   });
   input.addEventListener("click", () => {
-    if (drop.hidden) show();
+    if (drop.hidden && !o.quiet) show();
     whole();
   });
   input.addEventListener("blur", () => {
@@ -127,6 +135,10 @@ export function suggestInput(parent: HTMLElement, o: SuggestOptions): HTMLInputE
       // Enter alone ends the field.
       e.stopImmediatePropagation();
       choose(id);
+    } else if (e.key === "Escape" && o.quiet && !drop.hidden) {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
     }
   });
   return input;

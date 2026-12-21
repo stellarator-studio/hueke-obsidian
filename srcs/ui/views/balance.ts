@@ -10,7 +10,7 @@ import { shownAccount } from "../../ledger/navigation";
 import { placeOf } from "../../ledger/place";
 import { createDiv, createEl, createSpan } from "../dom";
 import { balanceLink } from "../host";
-import { accountType } from "../../ledger/tree";
+import { accountMarker } from "../../ledger/tree";
 import { amountText } from "./controls";
 import type { PageContext, PopupContent } from "./page";
 import { inlineFacts, noteBlock, readForm, readRow, timeInto } from "./read-form";
@@ -86,7 +86,7 @@ export class BalanceDetails implements PopupContent {
     const account = shownAccount(ledger, b.account);
     const name = createDiv(head, { cls: "hueke-card-title hueke-link" });
     createSpan(name, {
-      cls: `hueke-tree-marker hueke-type-${accountType(ledger, b.account) ?? "none"}`,
+      cls: `hueke-tree-marker hueke-type-${accountMarker(ledger, b.account)}`,
     });
     name.append(account);
     name.addEventListener("click", () => {

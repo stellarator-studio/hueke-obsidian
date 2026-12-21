@@ -1,4 +1,4 @@
-/* Fields and controls: the panel of query conditions, toggles, a dropdown in a sentence, tabs. */
+/* Fields and controls: the panel of query conditions, toggles, tabs. */
 
 .hueke-filters {
   display: flex;
@@ -7,8 +7,8 @@
   gap: var(--size-4-2) var(--size-4-4);
 }
 
-/* A dropdown is as wide as its longest option, such as a report's name; it never gets wider
-   than the view, and long options are cut short. */
+/* A field is as wide as what is in it, such as a report's name; it never gets wider than the
+   view, and long values are cut short. */
 .hueke-field {
   display: inline-flex;
   align-items: center;
@@ -21,12 +21,6 @@
 
 .hueke-field input[type="text"] {
   width: 10em;
-}
-
-.hueke-field select {
-  min-width: 0;
-  max-width: 100%;
-  text-overflow: ellipsis;
 }
 
 .hueke-field input[type="text"].hueke-narrow,
@@ -53,6 +47,11 @@
 
 .hueke-picker-field-wrap > .hueke-field-label {
   flex: none;
+}
+
+/* Chips are as wide as they are; the list in their place takes the room it needs. */
+.hueke-conditions .hueke-picker-field-wrap:not(.hueke-time, :has(.hueke-picker)) {
+  flex: 0 1 auto;
 }
 
 .hueke-mode-bar .hueke-tabs {
@@ -100,11 +99,6 @@
   .hueke-field input[type="text"] {
     flex: 1;
     width: auto;
-    min-width: 0;
-  }
-
-  .hueke-field select {
-    flex: 1;
     min-width: 0;
   }
 

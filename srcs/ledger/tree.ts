@@ -105,6 +105,10 @@ export function accountType(ledger: Hueke, account: Id): AccountType | undefined
     : rootTypes(ledger).get(account.split(":")[0] ?? "");
 }
 
+/** What an account's marker is colored by: its type, or that it has none. */
+export const accountMarker = (ledger: Hueke, account: Id): AccountType | "none" =>
+  accountType(ledger, account) ?? "none";
+
 const rootTypes = perLedger(
   (ledger): ReadonlyMap<string, AccountType> => new Map(ledger.roots.map((r) => [r.name, r.type])),
 );

@@ -30,6 +30,8 @@ interface FootOptions {
   /** Whether the form is not filled in yet: there is nothing to write, nor to say about it. */
   unfilled?(): boolean;
   patch(): TextPatch;
+  /** Runs once it is written and the form closed, such as to use what was added. */
+  written?(): void;
   /**
    * Empties the form for the next one, in place of closing it: with it, there is a second button
    * that writes and goes on.
@@ -169,6 +171,7 @@ export class FormFoot {
       "",
       writing(() => {
         c.close();
+        o.written?.();
       }),
     );
     write.classList.add("mod-cta");

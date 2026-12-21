@@ -6,12 +6,10 @@
 import { addBalance, serialize, type BalanceData, type Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
 import { halfWidth, turnedNumber } from "../../ledger/input";
-import { accountType } from "../../ledger/tree";
 import { targetFile } from "../../ledger/write";
 import { clear, createDiv } from "../dom";
 import type { BalanceSeed } from "../host";
 import { addChip, addText, amountChip, chipField, valueChip } from "./chips";
-import { accountItems } from "./conditions";
 import {
   accountProblem,
   amountProblem,
@@ -21,7 +19,7 @@ import {
   formRow,
   recordProblem,
 } from "./form-foot";
-import { commodityItems } from "./form-items";
+import { accountChoice, commodityItems } from "./form-items";
 import type { PageContext, PopupContent } from "./page";
 import { dateField } from "./pickers/date";
 
@@ -74,13 +72,8 @@ export class BalanceForm implements PopupContent {
     });
     date.setAttribute("aria-label", t("transaction.effective"));
     chipField(account.row, {
-      marker: (id) => accountType(c.ledger, id) ?? "none",
-      read: halfWidth,
-      problem: (name) => accountProblem(c.ledger, name),
-      items: accountItems(ledger),
+      ...accountChoice(c, t("page.tab.account")),
       selected: this.#account === "" ? [] : [this.#account],
-      add: addText(t("page.tab.account")),
-      single: true,
       fixed: true,
       onChange: (selected) => {
         this.#account = selected[0] ?? "";
@@ -137,7 +130,7 @@ export class BalanceForm implements PopupContent {
         set(false);
       },
     });
-    padAccountChip(row, c.ledger, this.#padAccount, (account) => {
+    padAccountChip(row, c, this.#padAccount, (account) => {
       this.#padAccount = account;
       this.#foot.changed();
     });
@@ -169,20 +162,16 @@ export class BalanceForm implements PopupContent {
 /** The account a Balance pads from; left out, the ledger's own, which the dashed chip then names. */
 export function padAccountChip(
   parent: HTMLElement,
-  ledger: Hueke,
+  c: PageContext,
   value: string,
   onChange: (account: string) => void,
 ): void {
-  const add = addText(t("options.padAccount"));
-  const { padAccount } = ledger.settings;
+  const choice = accountChoice(c, t("options.padAccount"));
+  const { padAccount } = c.ledger.settings;
   chipField(parent, {
-    items: accountItems(ledger),
+    ...choice,
     selected: value === "" ? [] : [value],
-    marker: (id) => accountType(ledger, id) ?? "none",
-    read: halfWidth,
-    problem: (name) => accountProblem(ledger, name),
-    add: padAccount === undefined ? add : `${add} (${padAccount})`,
-    single: true,
+    add: padAccount === undefined ? choice.add : `${choice.add} (${padAccount})`,
     onChange: (selected) => {
       onChange(selected[0] ?? "");
     },

@@ -21,14 +21,17 @@
   margin-top: var(--size-4-3);
 }
 
-.hueke-breakdown-title {
-  margin-top: var(--size-4-2);
+/* A breakdown line: its name, then its total under the posting's amount. */
+.hueke-breakdown-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
 }
 
-.hueke-breakdown td,
-.hueke-breakdown th {
-  padding-top: var(--size-2-1);
-  padding-bottom: var(--size-2-1);
+.hueke-breakdown-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .hueke-detail-head {
@@ -89,8 +92,38 @@
   flex-direction: column;
 }
 
-.hueke-breakdown {
+/* Folded under the lines, the table of them all, in place of the lines once unfolded. */
+.hueke-breakdown-box:has(> .hueke-breakdown-fold[open]) > .hueke-breakdown {
+  display: none;
+}
+
+.hueke-breakdown-fold > summary {
+  width: fit-content;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  cursor: var(--cursor);
+}
+
+.hueke-breakdown-table {
+  margin-top: var(--size-2-2);
   font-size: var(--font-ui-small);
+}
+
+.hueke-breakdown-table td,
+.hueke-breakdown-table th {
+  padding-top: var(--size-2-1);
+  padding-bottom: var(--size-2-1);
+}
+
+.hueke-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-2);
+  font-size: var(--font-ui-small);
+}
+
+.hueke-breakdown .hueke-chip {
+  font-variant-numeric: tabular-nums;
 }
 
 .hueke-derived {
@@ -191,6 +224,11 @@ body:not(.is-phone) .modal.hueke-dialog {
 
 .hueke-dialog-tools .is-active {
   color: var(--interactive-accent);
+}
+
+/* A transaction cleared: its mark in the color of cleared. */
+.hueke-dialog-tools .hueke-mark-cleared.is-active {
+  color: var(--hueke-cleared);
 }
 
 .modal.hueke-dialog > .hueke-dialog-tools {

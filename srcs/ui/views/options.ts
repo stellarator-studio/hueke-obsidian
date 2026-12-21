@@ -13,11 +13,13 @@ import {
   type OptionState,
 } from "../../ledger/options";
 import { placeOf, placeText } from "../../ledger/place";
+import { accountMarker } from "../../ledger/tree";
 import { createDiv, createEl, createSpan } from "../dom";
+import { addText, chipField, menuChip, settingChip } from "./chips";
 import { accountItems } from "./conditions";
 import { diagnosticLine, iconButton, linkTo } from "./controls";
 import type { PageContext, PopupContent } from "./page";
-import { choicePicker } from "./pickers/choice";
+import { zoneItems } from "./pickers/items";
 
 const STRICT_KINDS = ["account", "commodity", "entity"] as const;
 const DEFAULT_MERGED_ROOT = "IncomeExpenses";
@@ -45,16 +47,6 @@ const ROWS: readonly (readonly [readonly OptionName[], MessageKey, MessageKey])[
   [["income-expense"], "options.incomeExpense", "options.incomeExpense.desc"],
   [["decimal-mark", "group-mark"], "options.numberFormat", "options.numberFormat.desc"],
 ];
-
-/** The time zones the platform knows, or none where it cannot list them. */
-export function knownTimeZones(): readonly string[] {
-  const intl = Intl as { supportedValuesOf?: (key: string) => string[] };
-  try {
-    return intl.supportedValuesOf?.("timeZone") ?? [];
-  } catch {
-    return [];
-  }
-}
 
 export class LedgerOptions implements PopupContent {
   /** Set while a change is being written and the ledger has not loaded again. */
@@ -155,42 +147,47 @@ export class LedgerOptions implements PopupContent {
     const set = (value: string | undefined): void => {
       void this.#set(c, state.name, value);
     };
-    const single = (
-      items: Parameters<typeof choicePicker>[1]["items"],
-      value: string | undefined,
-      placeholder: string,
+    const choice = (
+      value: string,
+      choices: readonly (readonly [value: string, title: string])[],
     ): void => {
-      choicePicker(el, {
-        items,
-        selected: value === undefined ? [] : [value],
-        placeholder,
-        single: true,
-        label: (id) => id,
-        onChange: (selected) => {
-          set(selected[0]);
-        },
+      menuChip(el, c.host, {
+        choices: choices.map(([value, title]) => ({ value, title })),
+        value,
+        field: t(OPTION_LABELS[state.name]),
+        always: true,
+        onChange: set,
       });
     };
     switch (state.name) {
-      case "timezone": {
-        const zones = knownTimeZones();
-        const all = zones.includes(settings.timezone) ? zones : [settings.timezone, ...zones];
-        single(
-          all.map((z) => ({ id: z, label: z })),
-          settings.timezone,
-          t("picker.choose"),
-        );
+      case "timezone":
+        // Always one: the button that resets the setting is what takes it away.
+        settingChip(el, {
+          field: t("options.timezone"),
+          items: zoneItems([settings.timezone]),
+          value: settings.timezone,
+          onChange: set,
+        });
         return;
-      }
       case "pad-account":
-        single(accountItems(c.ledger), settings.padAccount, t("options.none"));
+        chipField(el, {
+          items: accountItems(c.ledger),
+          levels: t("account.all"),
+          selected: settings.padAccount === undefined ? [] : [settings.padAccount],
+          marker: (id) => accountMarker(c.ledger, id),
+          add: addText(t("options.padAccount")),
+          single: true,
+          create: false,
+          sheet: t("options.padAccount"),
+          onChange: ([account]) => {
+            set(account);
+          },
+        });
         return;
       case "week-start":
-        this.#select(
-          el,
+        choice(
           settings.weekStart,
           WEEKDAYS.map((w) => [w, t(`options.weekStart.${w}`)] as const),
-          set,
         );
         return;
       case "strict":
@@ -200,45 +197,20 @@ export class LedgerOptions implements PopupContent {
         this.#incomeExpense(el, state, set);
         return;
       case "decimal-mark":
-        this.#select(
-          el,
-          settings.decimalMark,
-          [
-            [".", "."],
-            [",", ","],
-          ],
-          set,
-        );
+        choice(settings.decimalMark, [
+          [".", "."],
+          [",", ","],
+        ]);
         return;
       case "group-mark":
-        this.#select(
-          el,
-          settings.groupMark ?? "none",
-          [
-            [",", ","],
-            [".", "."],
-            ["'", "'"],
-            ["none", t("options.groupMark.none")],
-          ],
-          set,
-        );
+        choice(settings.groupMark ?? "none", [
+          [",", ","],
+          [".", "."],
+          ["'", "'"],
+          ["none", t("options.groupMark.none")],
+        ]);
         return;
     }
-  }
-
-  #select(
-    el: HTMLElement,
-    value: string,
-    options: readonly (readonly [string, string])[],
-    set: (value: string) => void,
-  ): void {
-    const select = createEl(el, "select", { cls: "dropdown" });
-    for (const [v, text] of options) createEl(select, "option", { value: v, text });
-    select.value = value;
-    select.disabled = this.#busy;
-    select.addEventListener("change", () => {
-      set(select.value);
-    });
   }
 
   /**

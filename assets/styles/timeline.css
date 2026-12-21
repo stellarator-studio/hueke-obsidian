@@ -140,10 +140,18 @@
   color: var(--text-normal);
 }
 
-/* Breakdown names from the transaction's other postings: faint, with a dashed edge. */
-.hueke-chip.hueke-chip-borrowed {
+/* Breakdown names: muted text, not chips; those from the transaction's other postings, faint. */
+.hueke-card-item {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.hueke-card-item.is-borrowed {
   color: var(--text-faint);
-  border-style: dashed;
 }
 
 .hueke-chip.hueke-entity {
@@ -200,6 +208,8 @@
 .hueke-chip.hueke-entity.is-named .hueke-chip-name {
   /* A block of text, so a long name is cut short with an ellipsis. */
   display: block;
+  /* As large as the chip's mark, not as a field's name. */
+  font-size: inherit;
   flex: 0 1 auto;
   min-width: 0;
   padding: 0 var(--size-4-2) 0 var(--size-4-1);
@@ -239,6 +249,19 @@
 
 .hueke-card-running {
   color: var(--text-muted);
+}
+
+/* At the top right: the primary tag, then the running balance. */
+.hueke-card-side {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-inline-start: auto;
+}
+
+.hueke-card-side .hueke-chip {
+  padding: 0 var(--size-4-1);
 }
 
 .hueke-card-head {

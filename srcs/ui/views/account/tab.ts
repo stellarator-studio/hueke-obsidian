@@ -104,7 +104,6 @@ export class AccountTab implements PageTab<AccountState> {
     this.#timeline.restore(state);
     this.#commodity = state.commodity;
     this.#focus = state.focus ?? undefined;
-    this.#crumbs.reset();
   }
 
   /**

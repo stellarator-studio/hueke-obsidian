@@ -61,7 +61,7 @@ import {
   type Headline,
 } from "../../ledger/sides";
 import { metaFields } from "../../ledger/account";
-import { accountType } from "../../ledger/tree";
+import { accountMarker } from "../../ledger/tree";
 import type { Order, PageContext } from "./page";
 import {
   card,
@@ -216,7 +216,7 @@ function postingLines(
     chips: p.breakdown.map((x) => x.name),
     // The transaction's own entities are on the card already.
     entities: entityChips(c, p.refs),
-    marker: accountType(ledger, p.account) ?? "none",
+    marker: accountMarker(ledger, p.account),
     // On an obligation, its linked records, as a posting's account chip opens.
     ...openOption(
       accountOpener(
@@ -597,7 +597,7 @@ export function assertionCard(
         },
       ],
     }),
-    chips: padding ? ["#system:balance"] : [],
+    tags: padding ? [{ text: "#system:balance" }] : [],
     ...(padding
       ? // With a pad price in another commodity the pad is an exchange; the asserted account's
         // commodity is the difference on top, so only the price's keeps its amount.
@@ -606,7 +606,7 @@ export function assertionCard(
           lines: [
             {
               text: account,
-              marker: accountType(ledger, b.account) ?? "none",
+              marker: accountMarker(ledger, b.account),
               // On an obligation, its linked records, as the card opens.
               onOpen: accountOpener(c, b.account, toBalance),
             },
@@ -737,7 +737,7 @@ function otherLine(c: PageContext, r: PostingRow, current?: LinkedSubject): Card
   return [
     {
       text,
-      marker: accountType(ledger, first.account) ?? "none",
+      marker: accountMarker(ledger, first.account),
       other: { arrow: to ? "→" : "←", more: postings.length - 1 },
       ...openOption(
         accountOpener(

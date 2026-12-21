@@ -2,6 +2,7 @@
 // counted by how often they are used.
 
 import { compareText } from "@hueke/hueke";
+import { knownTimeZones } from "../../../ledger/timeline";
 import { createSpan } from "../../dom";
 
 export interface PickerItem {
@@ -21,6 +22,10 @@ export interface PickerItem {
   readonly count?: number | readonly [number, number];
   readonly children?: readonly PickerItem[];
 }
+
+/** The time zones to choose from: those given first, then all the platform knows. */
+export const zoneItems = (first: Iterable<string>): PickerItem[] =>
+  [...new Set([...first, ...knownTimeZones()])].map((z) => ({ id: z, label: z }));
 
 /** How long the list waits after a keystroke before it follows, in milliseconds. */
 export const TYPING_PAUSE = 100;
@@ -53,6 +58,30 @@ export function onTyping(
 export function matches(item: PickerItem, query: string): boolean {
   const q = query.trim().toLocaleLowerCase();
   return [item.id, item.label, item.title ?? ""].some((x) => x.toLocaleLowerCase().includes(q));
+}
+
+/** Whether an item's own name has the search in it, or its display name, not the ID's other parts. */
+export function matchesName(item: PickerItem, query: string): boolean {
+  const q = query.trim().toLocaleLowerCase();
+  const names = [item.label, ...(item.title?.split(" \u00b7 ").slice(1) ?? [])];
+  return names.some((x) => x.toLocaleLowerCase().includes(q));
+}
+
+/**
+ * The items of a tree a search finds, with all under them, one after another: each labelled by
+ * the way to it from `items`, such as `Bank:Savings`, which `found` gets as its label.
+ */
+export function itemsUnder(
+  items: readonly PickerItem[],
+  found: (item: PickerItem) => boolean,
+): PickerItem[] {
+  const under = (item: PickerItem, above: string, all: boolean): PickerItem[] => {
+    const { children = [], ...rest } = item;
+    const flat = { ...rest, label: `${above}${item.label}` };
+    const kept = all || found(flat);
+    return [...(kept ? [flat] : []), ...children.flatMap((c) => under(c, `${flat.label}:`, kept))];
+  };
+  return items.flatMap((i) => under(i, "", false));
 }
 
 /** A row's label, and its note at the end. */

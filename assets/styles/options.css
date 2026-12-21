@@ -77,10 +77,6 @@
   gap: var(--size-4-2) var(--size-4-4);
 }
 
-.hueke-option-control .hueke-picker {
-  flex: 1 1 16em;
-}
-
 .hueke-option > .hueke-error,
 .hueke-option-diagnostic {
   margin-top: var(--size-4-1);

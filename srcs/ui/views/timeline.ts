@@ -264,7 +264,7 @@ export interface Card {
   readonly zone?: string;
   /** What the record is linked to, after the time and the entities. */
   readonly link?: LinkMark;
-  /** The transaction's primary tag as a chip after the time, `^travel`, when the card shows it. */
+  /** The transaction's primary tag as a chip at the top right, `^travel`, when the card shows it. */
   readonly primaryTag?: string;
   readonly title: string;
   readonly cls?: string;
@@ -311,7 +311,7 @@ export interface Card {
 export function kindChip(parent: HTMLElement, kind: CardKind, inline = false): HTMLElement {
   if (inline) parent = createSpan(parent, { cls: "hueke-obligation-mark" });
   return createSpan(parent, {
-    cls: `hueke-chip hueke-kind ${kind.cls}`,
+    cls: `hueke-chip hueke-kind hueke-framed ${kind.cls}`,
     text: kind.text,
     ...(kind.title !== undefined && { attr: { title: kind.title } }),
   });
@@ -328,16 +328,19 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
   else if (c.status) statusIcon(when, c.status);
   if (c.zone !== undefined) zoneChip(when, c.zone);
   if (c.time !== undefined) createSpan(when, { cls: "hueke-card-time", text: c.time });
-  if (c.primaryTag !== undefined)
-    createSpan(when, {
-      cls: "hueke-chip hueke-primary-tag",
-      text: c.primaryTag,
-      attr: { title: t("transaction.primaryTag") },
-    });
   for (const e of c.entities ?? []) entityChip(when, e);
   if (c.link) linkMark(when, c.link);
-  if (c.running) figure(meta, c.running, "hueke-card-running");
-  else if (when.childElementCount === 0) meta.remove();
+  // A transaction has one primary tag at most: at the top right, before a running balance.
+  if (c.primaryTag !== undefined || c.running) {
+    const side = createSpan(meta, { cls: "hueke-card-side" });
+    if (c.primaryTag !== undefined)
+      createSpan(side, {
+        cls: "hueke-chip hueke-primary-tag",
+        text: c.primaryTag,
+        attr: { title: t("transaction.primaryTag") },
+      });
+    if (c.running) figure(side, c.running, "hueke-card-running");
+  } else if (when.childElementCount === 0) meta.remove();
 
   const head = createDiv(box, { cls: "hueke-card-head" });
   // With no title, "(no description)", faint.
@@ -361,10 +364,10 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
   if (accounts.length + chips.length + borrowed.length > 0) {
     const row = createDiv(box, { cls: "hueke-card-chips" });
     for (const a of accounts) linkChip(row, a, "hueke-account-chip");
-    for (const x of chips) createSpan(row, { cls: "hueke-chip hueke-card-label", text: x });
+    for (const x of chips) createSpan(row, { cls: "hueke-card-item", text: x });
     for (const x of borrowed)
       createSpan(row, {
-        cls: "hueke-chip hueke-chip-borrowed",
+        cls: "hueke-card-item is-borrowed",
         text: x.text,
         attr: { title: x.title },
       });
@@ -444,8 +447,7 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
     const lineEntities = line.entities ?? [];
     if (lineChips.length + lineEntities.length > 0) {
       const chipsEl = createDiv(box, { cls: "hueke-card-chips hueke-card-line-chips" });
-      for (const x of lineChips)
-        createSpan(chipsEl, { cls: "hueke-chip hueke-card-label", text: x });
+      for (const x of lineChips) createSpan(chipsEl, { cls: "hueke-card-item", text: x });
       for (const e of lineEntities) entityChip(chipsEl, e);
     }
   }

@@ -16,7 +16,7 @@ The plugin works on desktop and mobile.
 ### Ledgers
 
 - Finds the ledgers in the vault: every `.hueke` file that no other file includes is a ledger root. The settings can limit the search to folders, or name root files directly. Ledgers reload when a `.hueke` file changes.
-- With no ledger in the vault, the ledger page has a button that creates one: a `.hueke` file with the device's time zone. Obsidian's new tab, the ledger page's settings menu and the plugin's settings create one too.
+- With no ledger in the vault, the ledger page has a button that creates one: a `.hueke` file with a time zone, at first the device's, and names for the account roots, such as `資產` for `Assets`. The names are filled in in the interface language, or in another chosen for them alone; a root left empty keeps its built-in name. Each of the five roots is declared as an account too. Obsidian's new tab, the ledger page's settings menu and the plugin's settings create one too.
 - The ledger page's settings menu lists the three ledgers used last. "Manage ledgers" there opens the page that lists them all, the one shown until a ledger is chosen, each with a switch that hides it from the menu; the hidden ones are folded together. A hidden ledger's files are left as they are, and it still opens.
 - Group ledgers (Hueke's [`docs/core/group-ledgers.md`](https://github.com/stellarator-studio/hueke/blob/0.1.0/docs/core/group-ledgers.md)): a group ledger that a shared account refers to belongs to that ledger; one that nothing refers to is a ledger of its own.
 - Receivables and payables are the accounts declared with `obligation` in the ledger (Hueke's [`docs/core/obligations.md`](https://github.com/stellarator-studio/hueke/blob/0.1.0/docs/core/obligations.md)); an account only named like one is an ordinary account.
@@ -37,6 +37,7 @@ The plugin works on desktop and mobile.
 - Money coming in and going out, and a posting raising or lowering its account, are in the heatmap's colors: green and red, or blue and orange with the color-blind setting.
 - A time written in another zone than the ledger's shows that zone as a chip with its city, such as `Tokyo`, before the time.
 - A date on a timeline opens the calendar on that day.
+- A value chosen from many, such as an account or a time zone, opens a list with a search: in place or under its button, and on a touch screen from the bottom, with the search above the keyboard.
 - The layout follows the width of each view, so the views work on phones and in narrow sidebars.
 
 ### Languages
@@ -47,18 +48,24 @@ English, Spanish, Formosan Taigi and Formosan Hakka. An "Interface language" set
 
 The plugin writes ledger files only through Hueke's text patches. What it can write:
 
-- **Transactions**: a new one, from the calendar's ＋, the ledger page's ⋯ menu or the command "New transaction"; and changing, copying, marking cleared, planning, cancelling or removing one, from its dialog. The form previews the text it will write; "Write and add another" keeps it open for the next one, on the same day and paid from the same account. A planned transaction can be said to have occurred from the Calendar tab. A transaction changed is written again in Hueke's standard form, with its comments, metadata and breakdown kept in their places.
+- **Transactions**: a new one, from the calendar's ＋, the ledger page's ⋯ menu or the command "New transaction"; and changing, copying, marking cleared, planning, cancelling or removing one, from its dialog. In the form, a posting's price or cost can be swapped with its amount, as `3900.6 NTD @@ 18,000 JPY` for `18,000 JPY @ 0.2167 NTD`. The form previews the text it will write; "Write and add another" keeps it open for the next one, on the same day and paid from the same account. A planned transaction can be said to have occurred from the Calendar tab. A transaction changed is written again in Hueke's standard form, with its comments, metadata and breakdown kept in their places.
 - **Balance assertions** and **cleared marks**: from the Reconcile tab.
-- **Accounts**: a new one, with an opening balance if wanted, from the ledger page's ⋯ menu.
+- **Accounts**: a new one, with an opening balance if wanted, from the ledger page's ⋯ menu, or where a form chooses an account. The account it goes under is chosen first, one level at a time, then its name typed.
 - **Ledger settings** and **prices**: from their dialogs.
 
 Before it writes a transaction, a Balance assertion or an account, the plugin loads the ledger with the change in memory and lists the problems the change would add, if any; it then writes only when asked again. The notice after writing has an Undo button, which puts the file back as long as it has not changed since. Transactions that Hueke generates, such as a pad's, are changed at their source. Everything else is changed in the ledger text.
 
 A setting names the file new transactions and Balance assertions go to; without one they go to the ledger's root.
 
+### Instructions for AI agents
+
+When it loads, the plugin keeps Hueke's instructions for AI agents in its own folder, at `.obsidian/plugins/hueke/.agents/hueke/AGENTS.md` (with the vault's configuration folder, if it is not `.obsidian`). They teach an agent to read ledgers with the `hueke` command and to write them as text. To use them, point the agent at that file, such as from an `AGENTS.md` at the root of the vault.
+
+The files follow the plugin's version: changes made to them are undone, and other files put in `.agents/hueke/` are removed, the next time the plugin loads. Instructions of your own belong elsewhere.
+
 ## Views
 
-Each view opens from the command palette, as "Hueke: Open ledger", "Hueke: Open catalog" and one command per tab. The ledger page shows the ledger chosen in it; until one is chosen, it lists the ledgers to choose from. The catalog shows the page's ledger, or else that of the last `.hueke` file opened.
+Each view opens from the command palette, as "Hueke: Open ledger", "Hueke: Open catalog" and one command per tab. The ledger page opens on the ledger opened last; until one is, it lists the ledgers to choose from. The catalog shows the page's ledger, or else that of the last `.hueke` file opened.
 
 ### Hueke ledger
 
@@ -129,12 +136,12 @@ Every diagnostic of the ledger, by severity; the status bar's count opens it.
 The custom reports and the account, obligations and query tabs each keep their own conditions.
 
 - The filter button left of the ⋯ menu opens a panel at the top of the pinned header, like a note's find bar, and applied conditions show as removable chips on its first row.
-- Accounts are chosen from a tree, and commodities, entities, tags and breakdown names from a list, those used most first, each with a search and several at once.
+- Accounts are chosen one level at a time: pressing one with accounts under it opens its level, where it comes first, and the search looks only under the level open. Commodities, entities, tags and breakdown names are chosen from a list, those used most first, with a search. Several can be chosen at once.
 - The time is a date as of which or a period, chosen as tabs, in one field. Clicking it opens a picker of years, months or days, where those without transactions are faint, while the text stays free to type; for a period, two picks make a range. Under the field, as it is typed, how many transactions the time finds, or that it cannot be read.
 
 #### Dialogs
 
-- **Transaction**: one transaction in full, its title bar reading `Transaction | <kind> <description>` when it has a kind, such as Event, or a description, laid out as the form that writes one, with only the fields that have something in them. Its primary tag is listed first among its tags; its source opens its place in the ledger file, and its accounts, tags and entities open the query on them, or, on an obligation or a tag of another scope, the linked records.
+- **Transaction**: one transaction in full, laid out as the form that writes one, with only the fields that have something in them: its description, after its kind, such as Event, and its comments come first, where the form has them, and the title bar reads `Transaction` alone. A breakdown lists each item with its total; the full table, with quantities and unit prices, is under Details. Its primary tag is listed first among its tags; its source opens its place in the ledger file, and its accounts, tags and entities open the query on them, or, on an obligation or a tag of another scope, the linked records.
 - **Linked records**: an obligation's repayment and payment history, together with the records that tags other than plain ones link by the same ID, such as a refund with the transaction it refunds and how far it is refunded. A card has one mark for them: on an obligation, whether it is settled; else "Linked records".
 - **Ledger settings**: the ledger's options (time zone, pad account, first day of the week, strict mode, merged income and expense, number format), each written into the root file as it is changed.
 - **Commodity**: a commodity's declaration, parent and children, precision, format with an example, aliases, metadata, transactions and diagnostics, read only.
@@ -154,7 +161,7 @@ What the ledger has, by kind: accounts, entities, tags, commodities, metadata ke
 ### Requirements
 
 - Node 22.12 or later and pnpm, as for hueke. The conda environment `hueke` provides Node; corepack provides pnpm.
-- hueke comes from npm as `@hueke/hueke`, at the exact version in `package.json`. To work against an unreleased hueke, check out [hueke](https://github.com/stellarator-studio/hueke) next to this repository (`../hueke`); see "Unreleased hueke" below.
+- hueke comes from npm as `@hueke/hueke`, at the version `pnpm-lock.yaml` fixes within the range in `package.json`; `pnpm update @hueke/hueke` takes the newest in the range. To work against an unreleased hueke, check out [hueke](https://github.com/stellarator-studio/hueke) next to this repository (`../hueke`); see "Unreleased hueke" below.
 
 ### Setup
 
@@ -189,7 +196,7 @@ pnpm dev            # core rebuilds ../hueke first while it is linked
 pnpm hueke:unlink   # back to the version in package.json
 ```
 
-Linking writes an override into `pnpm-workspace.yaml` and `pnpm-lock.yaml`; unlinking removes it. `pnpm check` fails while the link is there, so it is never committed. Plugin code that needs the unreleased API waits for the hueke release that has it: raise the version in `package.json` then, and commit both together.
+Linking writes an override into `pnpm-workspace.yaml` and `pnpm-lock.yaml`; unlinking removes it. `pnpm check` fails while the link is there, so it is never committed. Plugin code that needs the unreleased API waits for the hueke release that has it: raise the range in `package.json` then, so that it starts at that release, and commit both together.
 
 ### Installing into a vault
 
