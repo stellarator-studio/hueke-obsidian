@@ -69,8 +69,8 @@ body:not(.is-phone) .modal.hueke-dialog:has(.hueke-form) {
   max-width: 100%;
 }
 
-/* A list takes the room left beside the other fields. */
-.hueke-form-field:has(.hueke-picker) {
+/* A list takes the room left beside the other fields; one laid over its chip, none. */
+.hueke-form-field:has(.hueke-picker):not(:has(.is-over)) {
   flex: 1 1 16em;
 }
 
@@ -625,13 +625,8 @@ textarea.hueke-form-meta-value {
   display: contents;
 }
 
-/* The account's list takes the line; the amount follows under it meanwhile. */
-.hueke-form-account.is-editing {
-  grid-column: 1 / -1;
-}
-
 /* What goes under a line is as wide as the list, and does not widen its columns. */
-.hueke-form-postings > :is(.hueke-form-more, .hueke-form-told) {
+.hueke-form-group > :is(.hueke-form-more, .hueke-form-told) {
   contain: inline-size;
 }
 
@@ -927,6 +922,18 @@ textarea.hueke-form-note-text {
 
 .hueke-chip-field.is-editing:has(> .hueke-picker) {
   flex: 1 1 16em;
+}
+
+/* One value's field, laid over its chip, which keeps its place and size. */
+.hueke-chip-field.is-editing.is-over {
+  position: relative;
+  flex: none;
+}
+
+.hueke-chip-field.is-over > .hueke-picker {
+  position: absolute;
+  top: 0;
+  z-index: 1;
 }
 
 .hueke-chip-field .hueke-picker {

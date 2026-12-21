@@ -132,6 +132,7 @@ export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
     set: (value: string) => void,
     how: {
       readonly nested?: boolean;
+      readonly levels?: string;
       readonly label?: (id: string) => string;
       readonly marker?: (id: string) => string;
       /** A value as the list has it, from how it was written before. */
@@ -199,6 +200,7 @@ export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
           // An obligation, such as from its repayment history, is not in the list.
           {
             nested: true,
+            levels: t("account.all"),
             label: (id) => accountLabel(p.ledger, id),
             marker: (id) => accountMarker(p.ledger, id),
           },

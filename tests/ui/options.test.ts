@@ -64,6 +64,18 @@ describe("LedgerOptions", () => {
     expect(pad.written[0]).not.toContain("pad-account");
   });
 
+  it("chooses the pad account a level at a time", async () => {
+    const { el, written } = options("option timezone Asia/Taipei\naccount Equity:Opening\n");
+    el.all("hueke-chip-edit")[1]?.fire("click");
+    for (const id of ["Equity", "Equity:Opening"])
+      el.all("hueke-picker-row")
+        .find((r) => r.dataset.id === id)
+        ?.fire("click");
+    await settle();
+    expect(written).toHaveLength(1);
+    expect(written[0]).toContain("option pad-account Equity:Opening\n");
+  });
+
   it("offers only what there is: a name typed is no new account", () => {
     const { el, written } = options(TEXT);
     el.all("hueke-chip-edit")[1]?.fire("click");

@@ -67,7 +67,7 @@ import {
   type Words,
 } from "../../ledger/record-words";
 import type { StatusKind } from "../../ledger/status";
-import { accountMarker, accountType } from "../../ledger/tree";
+import { accountType } from "../../ledger/tree";
 import { targetFile } from "../../ledger/write";
 import { clear, createDiv, createEl } from "../dom";
 import type { FormSeed } from "../host";
@@ -87,7 +87,7 @@ import {
   type AmountPlace,
   type Rate,
 } from "./chips";
-import { accountItems, entityItems } from "./conditions";
+import { entityItems } from "./conditions";
 import { entityChip, iconButton } from "./controls";
 import {
   accountProblem,
@@ -100,7 +100,13 @@ import {
   problemLine,
   type Field,
 } from "./form-foot";
-import { commodityItems, lineNameItems, metaKeyItems, metaValueItems } from "./form-items";
+import {
+  accountChoice,
+  commodityItems,
+  lineNameItems,
+  metaKeyItems,
+  metaValueItems,
+} from "./form-items";
 import type { PageContext, PopupContent } from "./page";
 import type { PickerItem } from "./pickers/items";
 import { isTouch } from "./pickers/sheet";
@@ -673,22 +679,13 @@ export class TransactionForm implements PopupContent {
   }
 
   /**
-   * The postings, one a line: the account, chosen from the tree of accounts, and the amount; then
+   * The postings, one a line: the account, chosen a level at a time, and the amount; then
    * the chip that adds one. Drawn again by itself as one is added or removed; `asking` is the
    * posting whose amount is then typed.
    */
   #drawPostings(c: PageContext, body: HTMLElement, asking?: Row): void {
     clear(body);
-    const items = accountItems(c.ledger);
-    const account = {
-      items,
-      add: addText(t("page.tab.account")),
-      single: true,
-      marker: (id: string) => accountMarker(c.ledger, id),
-      sheet: t("page.tab.account"),
-      read: halfWidth,
-      problem: (name: string) => accountProblem(c.ledger, name),
-    } as const;
+    const account = accountChoice(c, t("page.tab.account"));
     // Once an account is chosen its amount is typed next; not by touch, where the keyboard goes
     // with the list and comes back when asked for.
     const goesOn = !isTouch(body);

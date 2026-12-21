@@ -80,9 +80,15 @@ export type FormSeed =
   | { readonly mode: "edit"; readonly id: string }
   | { readonly mode: "copy"; readonly id: string };
 
-/** What the form of a new account starts from: the account it goes under, when given. */
+/**
+ * What the form of a new account starts from: the account it goes under, when given, or its name
+ * as typed so far, such as where an account is chosen.
+ */
 export interface AccountSeed {
   readonly parent?: string;
+  readonly name?: string;
+  /** Runs with the account's name once it is written and the form closed. */
+  readonly created?: (account: string) => void;
 }
 
 /** What the form of a Balance assertion starts from: the account, the day and the amount. */

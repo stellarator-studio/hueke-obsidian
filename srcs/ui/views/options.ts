@@ -172,6 +172,7 @@ export class LedgerOptions implements PopupContent {
       case "pad-account":
         chipField(el, {
           items: accountItems(c.ledger),
+          levels: t("account.all"),
           selected: settings.padAccount === undefined ? [] : [settings.padAccount],
           marker: (id) => accountMarker(c.ledger, id),
           add: addText(t("options.padAccount")),

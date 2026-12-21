@@ -67,6 +67,23 @@ export function matchesName(item: PickerItem, query: string): boolean {
   return names.some((x) => x.toLocaleLowerCase().includes(q));
 }
 
+/**
+ * The items of a tree a search finds, with all under them, one after another: each labelled by
+ * the way to it from `items`, such as `Bank:Savings`, which `found` gets as its label.
+ */
+export function itemsUnder(
+  items: readonly PickerItem[],
+  found: (item: PickerItem) => boolean,
+): PickerItem[] {
+  const under = (item: PickerItem, above: string, all: boolean): PickerItem[] => {
+    const { children = [], ...rest } = item;
+    const flat = { ...rest, label: `${above}${item.label}` };
+    const kept = all || found(flat);
+    return [...(kept ? [flat] : []), ...children.flatMap((c) => under(c, `${flat.label}:`, kept))];
+  };
+  return items.flatMap((i) => under(i, "", false));
+}
+
 /** A row's label, and its note at the end. */
 export function rowText(row: HTMLElement, item: PickerItem): void {
   if (item.marker !== undefined)

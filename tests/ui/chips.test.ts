@@ -256,6 +256,39 @@ describe("chipField", () => {
     expect(f.chips()).toEqual(["@AMY"]);
   });
 
+  it.each([false, true])(
+    "has a new value added elsewhere, and takes it once it is there; on touch: %s",
+    async (touch) => {
+      const asked: { name: string; take: (id: string) => void }[] = [];
+      let chosen = 0;
+      const f = field(
+        {
+          selected: ["NAT"],
+          single: true,
+          levels: "All",
+          newItem: { text: "New entity", run: (name, take) => asked.push({ name, take }) },
+          onChosen: () => {
+            chosen++;
+          },
+        },
+        touch,
+      );
+      f.el.one("hueke-chip-edit").fire("click");
+      const { body } = f.el.ownerDocument;
+      enter((touch ? body : f.el).one("hueke-picker-input"), "BOB");
+      await left();
+      // The list is closed, and the value there was stays until the new one is.
+      expect([...f.el.all("hueke-picker"), ...body.all("hueke-sheet")]).toEqual([]);
+      expect(asked.map((x) => x.name)).toEqual(["BOB"]);
+      expect(f.chosen).toEqual([]);
+      expect(f.chips()).toEqual(["@NAT×"]);
+      asked[0]?.take("BOB");
+      expect(f.chosen).toEqual([["BOB"]]);
+      expect(f.chips()).toEqual(["@BOB×"]);
+      expect(chosen).toBe(1);
+    },
+  );
+
   it("takes no new value when asked not to", async () => {
     const f = field({ single: true, create: false });
     const input = f.open();

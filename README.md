@@ -50,7 +50,7 @@ The plugin writes ledger files only through Hueke's text patches. What it can wr
 
 - **Transactions**: a new one, from the calendar's ＋, the ledger page's ⋯ menu or the command "New transaction"; and changing, copying, marking cleared, planning, cancelling or removing one, from its dialog. The form previews the text it will write; "Write and add another" keeps it open for the next one, on the same day and paid from the same account. A planned transaction can be said to have occurred from the Calendar tab. A transaction changed is written again in Hueke's standard form, with its comments, metadata and breakdown kept in their places.
 - **Balance assertions** and **cleared marks**: from the Reconcile tab.
-- **Accounts**: a new one, with an opening balance if wanted, from the ledger page's ⋯ menu.
+- **Accounts**: a new one, with an opening balance if wanted, from the ledger page's ⋯ menu, or where a form chooses an account. The account it goes under is chosen first, one level at a time, then its name typed.
 - **Ledger settings** and **prices**: from their dialogs.
 
 Before it writes a transaction, a Balance assertion or an account, the plugin loads the ledger with the change in memory and lists the problems the change would add, if any; it then writes only when asked again. The notice after writing has an Undo button, which puts the file back as long as it has not changed since. Transactions that Hueke generates, such as a pad's, are changed at their source. Everything else is changed in the ledger text.
@@ -136,7 +136,7 @@ Every diagnostic of the ledger, by severity; the status bar's count opens it.
 The custom reports and the account, obligations and query tabs each keep their own conditions.
 
 - The filter button left of the ⋯ menu opens a panel at the top of the pinned header, like a note's find bar, and applied conditions show as removable chips on its first row.
-- Accounts are chosen from a tree, and commodities, entities, tags and breakdown names from a list, those used most first, each with a search and several at once.
+- Accounts are chosen one level at a time: pressing one with accounts under it opens its level, where it comes first, and the search looks only under the level open. Commodities, entities, tags and breakdown names are chosen from a list, those used most first, with a search. Several can be chosen at once.
 - The time is a date as of which or a period, chosen as tabs, in one field. Clicking it opens a picker of years, months or days, where those without transactions are faint, while the text stays free to type; for a period, two picks make a range. Under the field, as it is typed, how many transactions the time finds, or that it cannot be read.
 
 #### Dialogs

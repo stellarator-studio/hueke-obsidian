@@ -533,7 +533,7 @@ export const es: Messages = {
   "accountInfo.type.shared": "Compartida",
   "accountInfo.type.unknown": "Desconocido",
   "accountInfo.anchor": "Ancla",
-  "accountInfo.obligation": "Obligación",
+  "accountInfo.obligation": "Por cobrar / por pagar",
   "accountInfo.obligation.receivable": "Por cobrar",
   "accountInfo.obligation.payable": "Por pagar",
   "accountInfo.padAccount": "Cuenta de pad",
@@ -629,7 +629,8 @@ export const es: Messages = {
   "form.addTag": "+ Etiqueta",
   "picker.new": "Añadir «{value}»",
   "accountForm.new": "Nueva cuenta",
-  "accountForm.name": "Cuenta",
+  "accountForm.parent": "Cuenta superior",
+  "accountForm.name": "Nombre",
   "accountForm.opening": "Saldo inicial",
   "accountForm.opening.desc":
     "Se escribe como aserción de saldo en ese día: la diferencia se compensa con la cuenta de pad.",

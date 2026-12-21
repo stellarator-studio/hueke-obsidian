@@ -706,7 +706,7 @@ export const nan: Bilingual = {
   "accountInfo.type.shared": { hani: "公家", latn: "Kong-ke" },
   "accountInfo.type.unknown": { hani: "毋知", latn: "M̄-tsai" },
   "accountInfo.anchor": { hani: "Anchor", latn: "Anchor" },
-  "accountInfo.obligation": { hani: "義務", latn: "Gī-bū" },
+  "accountInfo.obligation": { hani: "應收／應付", latn: "Ìng-siu／Ìng-hù" },
   "accountInfo.obligation.receivable": { hani: "應收", latn: "Ìng-siu" },
   "accountInfo.obligation.payable": { hani: "應付", latn: "Ìng-hù" },
   "accountInfo.padAccount": { hani: "pad 口座", latn: "pad kháu-tsō" },
@@ -847,7 +847,8 @@ export const nan: Bilingual = {
   "form.addTag": { hani: "+ 標籤", latn: "+ Phiau-tsiam" },
   "picker.new": { hani: "新增「{value}」", latn: "Sin-tsing “{value}”" },
   "accountForm.new": { hani: "新增口座", latn: "Sin-tsing kháu-tsō" },
-  "accountForm.name": { hani: "口座", latn: "Kháu-tsō" },
+  "accountForm.parent": { hani: "頂層口座", latn: "Tíng-tsàn kháu-tsō" },
+  "accountForm.name": { hani: "名稱", latn: "Bîng-tshing" },
   "accountForm.opening": { hani: "期初餘額", latn: "Kî-tshoo û-gia̍h" },
   "accountForm.opening.desc": {
     hani: "寫做彼工的餘額斷言：差額對 pad 口座補。",

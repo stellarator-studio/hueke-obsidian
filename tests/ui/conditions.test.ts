@@ -83,12 +83,27 @@ describe("conditionPanel", () => {
 
   it("takes several values at once, an account with those under it", () => {
     const p = panel({ accounts: "Assets:Bank:Joint" });
-    // A chip pressed opens the whole tree, where the others can be chosen too.
+    // A chip pressed opens the accounts from the top, where the others can be chosen too.
     p.press("Assets:Bank:Joint");
+    // An account with others under it opens its level, where it comes first.
+    p.choose(p.el, "Assets");
     p.choose(p.el, "Assets:Cash");
+    p.choose(p.el, "Assets:Bank");
     p.choose(p.el, "Assets:Bank");
     p.apply();
     expect(p.applied[0]?.accounts).toBe("Assets:Cash,Assets:Bank");
+  });
+
+  it("only chooses from the accounts there are, and adds none", () => {
+    const p = panel();
+    p.press("Choose…");
+    expect(p.el.all("hueke-picker-new")).toEqual([]);
+    const input = p.el.one("hueke-picker-input");
+    input.value = "Assets:Nowhere";
+    input.fire("keydown", { key: "Enter" });
+    expect(p.el.all("hueke-picker-new")).toEqual([]);
+    p.apply();
+    expect(p.applied[0]?.accounts).toBe("");
   });
 
   it("stays open while its rows are used from the keyboard, though each press draws them anew", () => {
@@ -97,13 +112,12 @@ describe("conditionPanel", () => {
     const row = (id: string): FakeElement | undefined =>
       p.el.all("hueke-picker-row").find((r) => r.dataset.id === id);
     row("Assets")?.focus();
-    row("Assets")?.fire("keydown", { key: "ArrowLeft" });
-    expect(row("Assets:Cash")).toBeUndefined();
-    expect(focused(p.el)).toBe(row("Assets"));
     row("Assets")?.fire("keydown", { key: "ArrowRight" });
+    expect(focused(p.el)).toBe(row("Assets"));
     row("Assets:Cash")?.focus();
     row("Assets:Cash")?.fire("keydown", { key: "Enter" });
     expect(p.el.one("hueke-picker-drop").hidden).toBe(false);
+    p.choose(p.el, "Assets:Bank");
     p.choose(p.el, "Assets:Bank");
     p.apply();
     expect(p.applied[0]?.accounts).toBe("Assets:Cash,Assets:Bank");
@@ -120,13 +134,15 @@ describe("conditionPanel", () => {
     const p = panel({}, true);
     const { body } = p.el.ownerDocument;
     p.press("Choose…");
-    p.choose(body, "Assets:Bank");
+    p.choose(body, "Assets");
     p.choose(body, "Assets:Cash");
+    p.choose(body, "Assets:Bank");
+    p.choose(body, "Assets:Bank");
     expect(body.all("hueke-sheet")).toHaveLength(1);
     body.one("hueke-sheet-cover").fire("click");
-    expect(chipsOf(p.el).slice(0, 3)).toEqual(["Assets:Bank×", "Assets:Cash×", "Choose…"]);
+    expect(chipsOf(p.el).slice(0, 3)).toEqual(["Assets:Cash×", "Assets:Bank×", "Choose…"]);
     p.apply();
-    expect(p.applied[0]?.accounts).toBe("Assets:Bank,Assets:Cash");
+    expect(p.applied[0]?.accounts).toBe("Assets:Cash,Assets:Bank");
   });
 
   it("has the axis of time as one of a few, chosen from the platform's menu", () => {

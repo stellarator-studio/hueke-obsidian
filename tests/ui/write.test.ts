@@ -296,12 +296,18 @@ function drawn(
     );
     return el.all("is-editing").find((x) => !before.has(x)) ?? el;
   };
-  /** Types texts in an open list, each followed by Enter. */
+  /**
+   * Types texts in an open list, each followed by Enter. The form of a new account, which one the
+   * ledger does not have opens, is taken as written at once.
+   */
   const search = (box: FakeElement, ...values: string[]): void => {
     const input = box.one("hueke-picker-input");
     for (const v of values) {
+      const before = ctx.popups.length;
       input.value = v;
       input.fire("keydown", { key: "Enter" });
+      const asked = ctx.popups[before];
+      if (asked?.kind === "accountForm") asked.seed.created?.(asked.seed.name ?? "");
     }
   };
   const nth = (selector: string, i: number): FakeElement => {
@@ -837,7 +843,13 @@ describe("Form titles and field names", () => {
 
   it("names the fields of an account, but not its opening balance, which a chip starts", () => {
     const form = drawn(new AccountForm({}), ledger(MAIN));
-    const names = ["Account", "Display name", "Primary commodity", "Obligation"];
+    const names = [
+      "Parent account",
+      "Name",
+      "Display name",
+      "Primary commodity",
+      "Receivable / payable",
+    ];
     expect(form.names()).toEqual(names);
     form.edit(addText(t("accountForm.opening")));
     expect(form.names()).toEqual(names);
@@ -985,6 +997,59 @@ account Assets:Dollars
     // Asked for again, it is in the commodity it was.
     form.edit("5.00 USD");
     expect(form.posting(1).one("hueke-form-commodity").value).toBe("USD");
+  });
+
+  describe("on an account the ledger does not have", () => {
+    /** A form whose last row asks for an account, and the form of the new one it opens. */
+    function asking(typed: string) {
+      const form = onDay(ledger(MAIN), "Assets:Cash");
+      form.amount(0, "-120");
+      const input = form.edit(ADD_ACCOUNT, form.posting(1)).one("hueke-picker-input");
+      input.value = typed;
+      input.fire("keydown", { key: "Enter" });
+      const link = form.popups[0];
+      return { form, ...(link?.kind === "accountForm" && { seed: link.seed }) };
+    }
+
+    it("opens the form of a new account, and takes the account once it is written", async () => {
+      const { form, seed } = asking("Expenses:Books");
+      if (!seed) throw new Error("no form of a new account");
+      expect(form.popups).toHaveLength(1);
+      expect(seed.name).toBe("Expenses:Books");
+      await left();
+      // Nothing is taken before: the new account's form can still be cancelled.
+      expect(form.postings()[1]).toEqual(BLANK);
+      const account = drawn(new AccountForm(seed), ledger(MAIN));
+      expect(account.preview()).toBe("account Expenses:Books");
+      await account.write();
+      await settle();
+      const written = after(account.written[0]?.edits ?? [], "main.hueke") ?? "";
+      expect(written).toContain("account Expenses:Books\n");
+      expect(form.postings()).toEqual([
+        ["Assets:Cash", "-120 NTD×"],
+        ["Expenses:Books", "120 NTD"],
+      ]);
+      // The ledger loaded again, which has it now, leaves what is filled in.
+      form.reload(ledger(written));
+      expect(form.postings()[1]).toEqual(["Expenses:Books", "120 NTD"]);
+    });
+
+    it("takes the name the account was written with, when it was changed in its form", async () => {
+      const { form, seed } = asking("Expenses:Bokks");
+      const account = drawn(new AccountForm(seed ?? {}), ledger(MAIN));
+      // Under the parent it was typed under: the name alone is typed again.
+      account.el.one("hueke-form-name").type("Books");
+      await account.write();
+      await settle();
+      expect(form.postings()[1]?.[0]).toBe("Expenses:Books");
+    });
+
+    it("takes one under an obligation's account as typed, without declaring it", () => {
+      const { form, seed } = asking("Assets:Receivable:lunch-1020");
+      expect(seed).toBeUndefined();
+      expect(form.popups).toEqual([]);
+      expect(form.preview()).toContain("\n    Assets:Receivable:lunch-1020");
+    });
   });
 
   it.each(["edit", "copy"] as const)(
@@ -2706,16 +2771,16 @@ describe("Forms saying what cannot be read", () => {
     expect(form.red()).toEqual([]);
   });
 
-  it("says it under the primary commodity of an account", async () => {
-    const form = drawn(new AccountForm({}), ledger(MAIN));
+  it("says it in the list of an account's primary commodity, which takes none such", async () => {
+    const form = drawn(new AccountForm({ parent: "Assets" }), ledger(MAIN));
     const field = t("accountInfo.primary");
-    form.el.one("hueke-form-name").type("Assets:Savings");
-    form.fill(addText(field), "a b");
+    form.el.one("hueke-form-name").type("Savings");
+    const box = form.edit(addText(field));
+    form.search(box, "a b");
+    expect(box.one("hueke-picker-problem").textContent).not.toBe("");
+    form.search(box, "USD");
     await paused();
-    expect(form.problem(field)).not.toBe("");
-    expect(form.red()).toHaveLength(1);
-    form.fill("a b", "USD");
-    await paused();
+    expect(form.field(field)).toEqual(["USD×"]);
     expect(form.red()).toEqual([]);
   });
 
@@ -2730,16 +2795,17 @@ describe("Forms saying what cannot be read", () => {
     expect(drop.hidden).toBe(true);
     input.type("cash");
     expect(drop.hidden).toBe(false);
-    expect(rows()).toEqual(["Assets:Cash"]);
+    // Those under the parent, named from it.
+    expect(rows()).toEqual(["Cash"]);
     // Escape closes the list, not the dialog, and what was typed stays.
     input.fire("keydown", { key: "Escape" });
     expect(drop.hidden).toBe(true);
     expect(input.value).toBe("cash");
-    input.type("Assets:Cash");
+    input.type("Cash");
     expect(drop.hidden).toBe(true);
     input.type("cash");
     form.el.one("hueke-picker-row").fire("click");
-    expect(input.value).toBe("Assets:Cash");
+    expect(input.value).toBe("Cash");
   });
 
   it("says nothing of a Balance the rest of the ledger would break", async () => {
@@ -2917,9 +2983,10 @@ describe("AccountForm", () => {
   it("starts under the account it is given, and previews the declaration", () => {
     const form = drawn(new AccountForm({ parent: "Assets" }), ledger(PLAIN));
     const name = form.el.one("hueke-form-name");
-    expect(name.value).toBe("Assets:");
+    expect(form.field(t("accountForm.parent"))).toEqual(["Assets×"]);
+    expect(name.value).toBe("");
     expect(focused(form.el)).toBe(name);
-    name.type("Assets:Savings");
+    name.type("Savings");
     form.fill(addText(t("entity.displayName")), "Savings");
     form.fill(addText(t("accountInfo.primary")), "USD");
     form.menu(addText(t("accountInfo.obligation")), t("accountInfo.obligation.receivable"));
@@ -2934,11 +3001,20 @@ describe("AccountForm", () => {
     expect(form.hint()).toBe("");
   });
 
+  it("starts with the name it is given, such as one typed where an account is chosen", () => {
+    const form = drawn(new AccountForm({ name: "Assets:Savings" }), ledger(PLAIN));
+    // Split at the deepest account the ledger has.
+    expect(form.field(t("accountForm.parent"))).toEqual(["Assets×"]);
+    expect(form.el.one("hueke-form-name").value).toBe("Savings");
+    expect(form.preview()).toBe("account Assets:Savings");
+    expect(form.button().disabled).toBe(false);
+  });
+
   it("writes nothing until the account has a name", () => {
     const form = drawn(new AccountForm({ parent: "Assets" }), ledger(PLAIN));
     expect(form.button().disabled).toBe(true);
     expect(form.flow()).toBe("");
-    form.el.one("hueke-form-name").type("Assets:Savings");
+    form.el.one("hueke-form-name").type("Savings");
     expect(form.button().disabled).toBe(false);
     form.el.one("hueke-form-name").type("");
     expect(form.button().disabled).toBe(true);
@@ -2947,7 +3023,7 @@ describe("AccountForm", () => {
 
   it("adds an opening Balance once asked for, padded from the account chosen", () => {
     const form = drawn(new AccountForm({ parent: "Assets" }), ledger(PLAIN));
-    form.el.one("hueke-form-name").type("Assets:Savings");
+    form.el.one("hueke-form-name").type("Savings");
     expect(form.dates()).toEqual([]);
     form.edit(ADD_OPENING);
     expect(form.dates().map((x) => x.value)).toEqual([today()]);
@@ -3004,7 +3080,7 @@ describe("AccountForm", () => {
 
   it("says when the account is there already", () => {
     const form = drawn(new AccountForm({ parent: "Assets" }), ledger(PLAIN));
-    form.el.one("hueke-form-name").type("Assets:Cash");
+    form.el.one("hueke-form-name").type("Cash");
     expect(form.hint()).toBe(t("accountForm.exists", { name: "Assets:Cash" }));
   });
 });

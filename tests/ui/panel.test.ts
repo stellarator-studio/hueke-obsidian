@@ -711,8 +711,24 @@ describe("LedgerPage menus", () => {
       blank,
       blank,
     ]);
-    expect(add("New account", onAccount)).toEqual(["Account |(New account)", "Assets:Cash:"]);
-    expect(add("New account", onDay)).toEqual(["Account |(New account)", ""]);
+    /** Picks "New account" on a state: its form's title, the parent chosen and the name. */
+    const account = (state: Parameters<typeof page.setState>[0]) => {
+      page.setState(state);
+      page
+        .menu()
+        .find((m) => m.title === "New account")
+        ?.onClick();
+      const [head, body] = [surface(), surface()];
+      dialogs.at(-1)?.draw(body.html, head.html);
+      return [
+        head.el.textContent,
+        body.el.all("hueke-chip-value").map((x) => x.textContent),
+        body.el.one("hueke-form-name").value,
+      ];
+    };
+    // Under the account the tab shows, the name left to type; else the parent is chosen first.
+    expect(account(onAccount)).toEqual(["Account |(New account)", ["Assets:Cash×"], ""]);
+    expect(account(onDay)).toEqual(["Account |(New account)", [], ""]);
     expect(dialogs).toHaveLength(5);
   });
 

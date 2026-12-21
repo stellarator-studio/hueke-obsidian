@@ -530,7 +530,7 @@ export const en = {
   "accountInfo.type.shared": "Shared",
   "accountInfo.type.unknown": "Unknown",
   "accountInfo.anchor": "Anchor",
-  "accountInfo.obligation": "Obligation",
+  "accountInfo.obligation": "Receivable / payable",
   "accountInfo.obligation.receivable": "Receivable",
   "accountInfo.obligation.payable": "Payable",
   "accountInfo.padAccount": "Pad account",
@@ -626,7 +626,8 @@ export const en = {
   "form.addTag": "+ Tag",
   "picker.new": "Add “{value}”",
   "accountForm.new": "New account",
-  "accountForm.name": "Account",
+  "accountForm.parent": "Parent account",
+  "accountForm.name": "Name",
   "accountForm.opening": "Opening balance",
   "accountForm.opening.desc":
     "Written as a Balance assertion on that day: the difference is padded from the pad account.",

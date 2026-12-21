@@ -241,6 +241,13 @@ export interface ChipFieldOptions extends AddPlace {
   readonly arrow?: boolean;
   /** Choosing an item covers the items under it; a chip pressed then opens the whole list. */
   readonly nested?: boolean;
+  /** A tree gone through one level at a time, with the name of its top. */
+  readonly levels?: string;
+  /** Adds an item there is none for in a way of its own; `take` then chooses it. */
+  readonly newItem?: {
+    readonly text: string;
+    run(name: string, take: (id: string) => void): void;
+  };
   /** Whether a text no item has can be a new value; it can by default. */
   readonly create?: boolean;
   readonly cls?: string;
@@ -269,6 +276,54 @@ export interface ChipFieldOptions extends AddPlace {
   onChosen?(): void;
 }
 
+/** The least width of a field laid over its chip, in pixels: room to type and to read the list. */
+const OVER_WIDTH = 288;
+
+/** Where a box's chips are, though the box itself takes no room among them; none without any. */
+function chipsBox(box: HTMLElement): Rect | undefined {
+  const rects = [...box.children].map((x) => x.getBoundingClientRect()).filter((r) => r.width > 0);
+  if (rects.length === 0) return undefined;
+  const left = Math.min(...rects.map((r) => r.left));
+  const top = Math.min(...rects.map((r) => r.top));
+  return {
+    left,
+    width: Math.max(...rects.map((r) => r.right)) - left,
+    height: Math.max(...rects.map((r) => r.bottom)) - top,
+  };
+}
+
+interface Rect {
+  readonly left: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * Keeps a field's box as large as the chips it held, `chip`, and lays its search list over it,
+ * wider where the chips are narrow, but within the form or the row it is in.
+ */
+function over(box: HTMLElement, chip: Rect): void {
+  const picker = box.querySelector<HTMLElement>(":scope > .hueke-picker");
+  if (!picker) return;
+  box.classList.add("is-over");
+  box.style.width = `${String(chip.width)}px`;
+  box.style.height = `${String(chip.height)}px`;
+  const room = (box.closest(".hueke-form") ?? box.parentElement)?.getBoundingClientRect();
+  const width = Math.min(Math.max(chip.width, OVER_WIDTH), room ? room.width : Infinity);
+  // Moved back where it would reach past the room's end.
+  const shift = room ? Math.min(0, room.right - (chip.left + width)) : 0;
+  picker.style.width = `${String(width)}px`;
+  picker.style.left = `${String(shift)}px`;
+}
+
+/** Puts a box back as its chips need it. */
+function unover(box: HTMLElement): void {
+  if (!box.classList.contains("is-over")) return;
+  box.classList.remove("is-over");
+  box.style.removeProperty("width");
+  box.style.removeProperty("height");
+}
+
 /**
  * Values chosen from a list, such as a transaction's entities or tags, or an account from the
  * tree of accounts: a chip opens the same search list as the panel of conditions, which also
@@ -291,12 +346,27 @@ export function chipField(parent: HTMLElement, o: ChipFieldOptions): Place {
     const one = o.single === true || o.oneByOne === true || now !== undefined;
     /** One of several: the others are not offered again. */
     const alone = o.oneByOne === true || now !== undefined;
+    const { newItem } = o;
+    const take = (id: string): void => {
+      change(o.single ? [id] : [...new Set([...selected, id])]);
+      p.close();
+      o.onChosen?.();
+    };
     return {
       items: alone ? o.items.filter((i) => i.id === now || !selected.includes(i.id)) : o.items,
       selected: now !== undefined ? [now] : o.fixed || o.oneByOne ? [] : selected,
       placeholder: t("picker.search"),
       create: o.create !== false,
       ...(o.nested && { nested: true }),
+      ...(o.levels !== undefined && { levels: o.levels }),
+      ...(newItem && {
+        newItem: {
+          text: newItem.text,
+          run: (name) => {
+            newItem.run(name, take);
+          },
+        },
+      }),
       // Not in the field, so typing goes at once; marked in the list.
       ...(o.fixed && selected[0] !== undefined && { now: selected[0] }),
       label,
@@ -353,20 +423,28 @@ export function chipField(parent: HTMLElement, o: ChipFieldOptions): Place {
       ...(open && o.arrow && { arrow: true }),
     });
   };
+  /** Opens the list as a press on a chip does, for the value pressed: in a sheet on touch. */
+  const show = (p: InnerPlace, id?: string): void => {
+    replaced = o.single || o.nested ? undefined : id;
+    if (!isTouch(p.box)) {
+      // One value's field lies over its chip, which keeps its place: nothing around it moves.
+      const chip = o.single ? chipsBox(p.box) : undefined;
+      p.open();
+      if (chip) over(p.box, chip);
+      return;
+    }
+    sheetPicker(
+      p.box,
+      o.sheet,
+      list(p, () => {
+        p.close();
+      }),
+    );
+  };
   const chips = (p: InnerPlace): void => {
+    unover(p.box);
     const open = (id?: string): void => {
-      replaced = o.single || o.nested ? undefined : id;
-      if (!isTouch(p.box)) {
-        p.open();
-        return;
-      }
-      sheetPicker(
-        p.box,
-        o.sheet,
-        list(p, () => {
-          p.close();
-        }),
-      );
+      show(p, id);
     };
     for (const id of selected) drawValue(p, id, open);
     if (!o.single || selected.length === 0)
@@ -387,7 +465,14 @@ export function chipField(parent: HTMLElement, o: ChipFieldOptions): Place {
     if (alone) for (const id of selected.slice(at + 1)) drawValue(p, id);
     return undefined;
   };
-  return inPlace(parent, o.cls, chips, field, o.adds);
+  const place = inPlace(parent, o.cls, chips, field, o.adds);
+  // Opened from elsewhere, as by its dashed chip.
+  return {
+    box: place.box,
+    open: () => {
+      show(place);
+    },
+  };
 }
 
 interface TextChipOptions extends AddPlace {

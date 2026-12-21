@@ -1,15 +1,26 @@
 // A choice picker shows the values chosen as chips, with a list open under them to choose more:
 // flat, as entities and commodities, or a tree, as accounts, where choosing an account covers the
-// accounts under it. Its search is the text typed right after the chips, which can also be offered
-// as a new value.
+// accounts under it. A tree shows its levels open in place, or one level at a time. Its search is
+// the text typed right after the chips, which can also be offered as a new value.
 
 import { t } from "../../../i18n";
 import { activatable, clear, createDiv, createEl, createSpan } from "../../dom";
 import { icon } from "../../icons";
 import { twisty } from "../tree";
-import { matches, matchesName, type PickerItem, rowText, onTyping } from "./items";
+import { itemsUnder, matches, matchesName, type PickerItem, rowText, onTyping } from "./items";
 import { closeOnOutside, openBelow } from "./floating";
 import { drawInSteps } from "../steps";
+
+/** The row under the list that adds an item there is none for, such as a new account. */
+export interface NewItem {
+  /** What the row says while nothing is typed. */
+  readonly text: string;
+  /**
+   * Gets the name typed, put under the level open: `Assets:Cash` for `Cash`, or `Assets:` while
+   * nothing is typed. The list is closed by then.
+   */
+  run(name: string): void;
+}
 
 export interface ChoiceOptions {
   readonly items: readonly PickerItem[];
@@ -18,6 +29,15 @@ export interface ChoiceOptions {
   readonly placeholder: string;
   /** Choosing an item covers the items under it, as an account covers its sub-accounts. */
   readonly nested?: boolean;
+  /**
+   * A tree is gone through one level at a time, its IDs the labels on the way joined by ":", as
+   * accounts' are: pressing an item with others under it opens its level, where it comes first, to
+   * be chosen itself, and a search looks only under it. This is the name of the top, in the path
+   * above the list that leads back.
+   */
+  readonly levels?: string;
+  /** Adds an item there is none for in a way of its own, in place of `create`. */
+  readonly newItem?: NewItem;
   /** One value at most: choosing one replaces the last and closes the list. */
   readonly single?: boolean;
   /** How a value chosen that is not among the items is written, such as one kept from a link. */
@@ -79,6 +99,8 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
     for (let p = parentOf.get(id); p !== undefined; p = parentOf.get(p)) out.push(p);
     return out;
   };
+  const levelAbove = (): string | undefined =>
+    level === undefined ? undefined : parentOf.get(level);
   /** The chosen item above an item, which covers it. */
   const coveredBy = (id: string): string | undefined =>
     o.nested ? ancestors(id).find((a) => selected.includes(a)) : undefined;
@@ -90,7 +112,15 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
   drop.hidden = true;
   const search = createEl(field, "input", { type: "text", cls: "hueke-picker-input" });
   const chevron = createSpan(field, { cls: "hueke-picker-chevron" });
+  const pathEl = createDiv(drop, { cls: "hueke-picker-path" });
+  pathEl.hidden = true;
   const listEl = createDiv(drop, { cls: "hueke-picker-list" });
+  const newEl = createDiv(drop, { cls: "hueke-picker-foot" });
+  newEl.hidden = true;
+  /** The rows the arrow keys move between: the list's, then the one under it. */
+  const allRows = (): HTMLElement[] => [...drop.querySelectorAll<HTMLElement>(".hueke-picker-row")];
+  /** The item whose level is open; none at the top. */
+  let level: string | undefined;
 
   /** Drops a search waiting for typing to pause; set once the search box is ready. */
   let stopTyping = (): void => {};
@@ -189,6 +219,9 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
   const found = (item: PickerItem): boolean => {
     if (o.within) return matchesName(item, query);
     const value = o.read?.(query) ?? query;
+    // By the way to it from the level open, not the levels above, which all under it have.
+    if (o.levels !== undefined)
+      return matchesName(item, query) || (value !== "" && matchesName(item, value));
     return matches(item, query) || (value !== "" && matches(item, value));
   };
   /** The items a search keeps: matches with all under them, and what leads to them. */
@@ -208,19 +241,123 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
     drawList();
     listEl.scrollTop = scrollTop;
   };
+  /** Opens the level of an item, or the top; from the keyboard, the focus stays among the rows. */
+  const enter = (id: string | undefined): void => {
+    const from = level;
+    const inRows = drop.contains(drop.ownerDocument.activeElement);
+    stopTyping();
+    level = id;
+    search.value = "";
+    query = "";
+    shown = 0;
+    drawList();
+    listEl.scrollTop = 0;
+    if (!inRows) return;
+    const rows = allRows();
+    (rows.find((r) => r.dataset.id === from) ?? rows[0])?.focus();
+  };
+  /** The way back up from the level open: each level above it, then itself. */
+  const drawPath = (top: string): void => {
+    clear(pathEl);
+    pathEl.hidden = level === undefined;
+    if (level === undefined) return;
+    const crumb = (name: string, id: string | undefined): void => {
+      const el = createSpan(pathEl, { cls: "hueke-crumb hueke-crumb-parent", text: name });
+      // The focus stays in the text, so typing goes on.
+      el.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+      });
+      activatable(
+        el,
+        () => {
+          enter(id);
+        },
+        "button",
+      );
+      createSpan(pathEl, { cls: "hueke-crumb-separator", text: ":" });
+    };
+    crumb(top, undefined);
+    for (const id of ancestors(level).reverse()) crumb(byId.get(id)?.label ?? id, id);
+    createSpan(pathEl, { cls: "hueke-crumb-name", text: byId.get(level)?.label ?? level });
+  };
+  /** What is typed as a new item's name, under the level open. */
+  const newName = (): string => {
+    const typed = query.trim();
+    return `${level === undefined ? "" : `${level}:`}${o.read?.(typed) ?? typed}`;
+  };
+  const addNew = (add: NewItem): void => {
+    const name = newName();
+    setOpen(false);
+    add.run(name);
+  };
+  /**
+   * Under the list, where it stays in sight: adds an item, named as typed, unless there is one or
+   * the name cannot be. Returns whether it can be added.
+   */
+  const drawNew = (add: NewItem): boolean => {
+    clear(newEl);
+    const name = newName();
+    const typed = query.trim() !== "";
+    newEl.hidden = typed && byId.has(name);
+    if (newEl.hidden) return false;
+    const problem = typed ? o.problem?.(name) : undefined;
+    if (problem !== undefined) {
+      createDiv(newEl, { cls: "hueke-picker-problem", attr: { role: "alert" }, text: problem });
+      return false;
+    }
+    const r = createDiv(newEl, {
+      cls: "hueke-picker-row hueke-picker-new",
+      attr: { "data-id": name },
+    });
+    r.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+    });
+    r.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowUp") return;
+      e.preventDefault();
+      (allRows().at(-2) ?? search).focus();
+    });
+    icon(createSpan(r, { cls: "hueke-picker-twisty" }), "plus");
+    createSpan(r, { text: typed ? t("picker.new", { value: name }) : add.text });
+    activatable(
+      r,
+      () => {
+        addNew(add);
+      },
+      "button",
+    );
+    return true;
+  };
+  /** The items of the level open, itself first; or what a search finds under it. */
+  const levelItems = (searching: boolean): readonly PickerItem[] => {
+    const self = level === undefined ? undefined : byId.get(level);
+    const under = self?.children ?? o.items;
+    if (searching) return itemsUnder(under, found);
+    return self ? [{ ...self, children: [] }, ...under] : under;
+  };
   /** The first item a search finds, which Enter chooses; not a parent only leading to one. */
   let first: string | undefined;
+  /** Whether Enter adds what is typed as a new item, as a search found none. */
+  let adds = false;
   const drawList = (): void => {
     // The row with the focus goes: without it the picker would be left, which closes the list.
-    if (listEl.contains(listEl.ownerDocument.activeElement)) search.focus({ preventScroll: true });
+    if (drop.contains(drop.ownerDocument.activeElement)) search.focus({ preventScroll: true });
     clear(listEl);
     first = undefined;
     const searching = query.trim() !== "";
-    const items = searching ? kept(o.items) : (o.suggested ?? o.items);
+    const byLevel = o.levels !== undefined;
+    if (o.levels !== undefined) drawPath(o.levels);
+    const items = byLevel
+      ? levelItems(searching)
+      : searching
+        ? kept(o.items)
+        : (o.suggested ?? o.items);
+    adds = o.newItem !== undefined && drawNew(o.newItem) && items.length === 0;
     // A new value: what is typed, when no item is it, first in the list.
     const written = query.trim();
     const typed = o.read?.(written) ?? written;
-    const isNew = o.create && typed !== "" && !byId.has(typed) && !selected.includes(typed);
+    const isNew =
+      o.create && !o.newItem && typed !== "" && !byId.has(typed) && !selected.includes(typed);
     const problem = isNew ? o.problem?.(typed) : undefined;
     if (problem !== undefined)
       createDiv(listEl, { cls: "hueke-picker-problem", attr: { role: "alert" }, text: problem });
@@ -259,17 +396,22 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
     const rows = createDiv(listEl, { cls: "hueke-picker-rows" });
     const row = (item: PickerItem, depth: number): void => {
       const children = item.children ?? [];
+      /** Pressing it opens its level, in place of choosing it. */
+      const enters = byLevel && children.length > 0;
       const isOpen =
-        searching || (o.opened?.has(item.id) ?? depth <= OPEN_DEPTH !== toggled.has(item.id));
+        !byLevel &&
+        (searching || (o.opened?.has(item.id) ?? depth <= OPEN_DEPTH !== toggled.has(item.id)));
       const cover = coveredBy(item.id);
       const on = selected.includes(item.id) || cover !== undefined || item.id === o.now;
+      const chosen = o.now === undefined ? selected : [...selected, o.now];
+      const leads = enters && !on && chosen.some((id) => ancestors(id).includes(item.id));
       if (first === undefined && cover === undefined && (!searching || found(item)))
         first = item.id;
       const r = createDiv(rows, {
-        cls: `hueke-picker-row${on ? " is-selected" : ""}${cover !== undefined ? " is-covered" : ""}`,
+        cls: `hueke-picker-row${on ? " is-selected" : ""}${cover !== undefined ? " is-covered" : ""}${leads ? " is-leading" : ""}`,
         attr: {
-          role: o.single ? "option" : "checkbox",
-          "aria-checked": String(on),
+          role: enters ? "button" : o.single ? "option" : "checkbox",
+          ...(!enters && { "aria-checked": String(on) }),
           tabindex: "0",
           title: cover === undefined ? (item.title ?? item.id) : cover,
           "data-id": item.id,
@@ -281,7 +423,9 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
         e.preventDefault();
       });
       const arrow = createSpan(r, { cls: "hueke-picker-twisty" });
-      if (children.length > 0) {
+      // One level at a time, no row opens in place.
+      if (byLevel) arrow.remove();
+      else if (children.length > 0) {
         twisty(arrow, r)(isOpen);
         arrow.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -293,12 +437,16 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
       r.addEventListener("keydown", (e) => {
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
-          const all = [...listEl.querySelectorAll<HTMLElement>(".hueke-picker-row")];
+          const all = allRows();
           const next = all[all.indexOf(r) + (e.key === "ArrowDown" ? 1 : -1)];
           if (next) next.focus();
           else if (e.key === "ArrowUp") search.focus();
+        } else if (byLevel && !searching && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+          if (e.key === "ArrowRight" ? !enters : level === undefined) return;
+          e.preventDefault();
+          enter(e.key === "ArrowRight" ? item.id : levelAbove());
         } else if (e.key === (isOpen ? "ArrowLeft" : "ArrowRight")) {
-          if (searching || children.length === 0) return;
+          if (byLevel || searching || children.length === 0) return;
           e.preventDefault();
           toggle(item.id);
           [...listEl.querySelectorAll<HTMLElement>(".hueke-picker-row")]
@@ -308,11 +456,13 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
       });
       rowText(r, item);
       // A chosen row, or one its chosen parent covers, has a check at its end; no checkboxes.
-      if (on) icon(createSpan(r, { cls: "hueke-picker-check" }), "check");
+      if (on || leads) icon(createSpan(r, { cls: "hueke-picker-check" }), "check");
+      if (enters) icon(createSpan(r, { cls: "hueke-picker-enter" }), "chevron-right");
       activatable(
         r,
         () => {
-          choose(item.id);
+          if (enters) enter(item.id);
+          else choose(item.id);
         },
         "button",
       );
@@ -323,7 +473,8 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
       rows,
       items,
       (item) => {
-        row(item, 1);
+        // Those under the level open stand in from it.
+        row(item, byLevel && !searching && level !== undefined && item.id !== level ? 2 : 1);
       },
       {
         shown,
@@ -376,11 +527,14 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
       query = search.value;
       drawList();
       if (first !== undefined) choose(first);
+      else if (adds && o.newItem) addNew(o.newItem);
+    } else if (e.key === "Backspace" && search.value === "" && level !== undefined) {
+      enter(levelAbove());
     } else if (e.key === "Backspace" && search.value === "" && selected.length > 0) {
       change(selected.slice(0, -1));
     } else if (e.key === "ArrowDown" && open) {
       e.preventDefault();
-      listEl.querySelector<HTMLElement>(".hueke-picker-row")?.focus();
+      allRows()[0]?.focus();
     }
   });
   // Escape anywhere in an open list closes the list, not the panel the picker is in.

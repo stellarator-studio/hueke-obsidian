@@ -77,6 +77,50 @@
   padding-bottom: var(--size-4-1);
 }
 
+/* A tree gone through by level: above the list the way back up, wrapped where it is long. */
+.hueke-picker-path {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--size-4-1) var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small);
+}
+
+.hueke-picker-path[hidden],
+.hueke-picker-foot[hidden] {
+  display: none;
+}
+
+.hueke-picker-path .hueke-crumb {
+  padding: var(--size-4-1);
+}
+
+.hueke-picker-path .hueke-crumb-name {
+  padding: var(--size-4-1);
+  font-weight: var(--font-semibold);
+}
+
+/* Under the list, which scrolls without it: what adds an item there is none for. */
+.hueke-picker-foot {
+  flex: none;
+  padding-block: var(--size-4-1);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+/* Pressing the row opens its level. */
+.hueke-picker-enter {
+  display: inline-flex;
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--text-faint);
+}
+
+.hueke-picker-row > .hueke-picker-check + .hueke-picker-enter {
+  margin-inline-start: 0;
+}
+
 .hueke-picker-row {
   display: flex;
   align-items: center;
@@ -592,7 +636,7 @@
   color: var(--interactive-accent);
 }
 
-.hueke-picker-row.is-covered .hueke-picker-check {
+:is(.hueke-picker-row.is-covered, .hueke-picker-row.is-leading) .hueke-picker-check {
   color: var(--text-faint);
 }
 
