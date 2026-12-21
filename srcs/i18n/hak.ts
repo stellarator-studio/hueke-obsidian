@@ -500,7 +500,6 @@ export const hak: Messages = {
   "commodity.adjust.try": "試算",
   "commodity.adjust.clear": "轉去數簿个",
   "commodity.adjust.invalid": "毋係正數",
-  "commodity.adjust.written": "寫入 {file} 了",
   "commodity.fallback": "備用價格",
   "commodity.fallback.desc": "數簿肚無換算个根據正用。存在 Hueke 个設定，無寫入數簿。",
   "commodity.fallback.add": "加",

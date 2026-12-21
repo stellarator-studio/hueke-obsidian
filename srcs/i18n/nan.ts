@@ -687,7 +687,6 @@ export const nan: Bilingual = {
   "commodity.adjust.try": { hani: "試算", latn: "Tshì-sǹg" },
   "commodity.adjust.clear": { hani: "轉去數簿的", latn: "Tńg-khì siàu-phōo--ê" },
   "commodity.adjust.invalid": { hani: "毋是正數", latn: "M̄ sī tsiànn-sòo" },
-  "commodity.adjust.written": { hani: "寫入 {file} 矣", latn: "Siá-ji̍p {file} ah" },
   "commodity.fallback": { hani: "備用價數", latn: "Pī-iōng kè-siàu" },
   "commodity.fallback.desc": {
     hani: "數簿內底無換算的根據才用。存佇 Hueke 的設定，無寫入數簿。",

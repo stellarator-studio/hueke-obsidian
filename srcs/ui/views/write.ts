@@ -11,7 +11,10 @@ import { createDiv } from "../dom";
 import type { PageContext } from "./page";
 
 export interface WriteOptions {
-  /** Whether to check first: false for a change of marks alone, which Core keeps valid. */
+  /**
+   * Whether to check first: false for a change of marks alone, which Core keeps valid, for a
+   * setting, whose diagnostics are on its row, and for a price.
+   */
   readonly check: boolean;
   /** Runs once the patches are written, such as closing the dialog. */
   onWritten?(): void;
@@ -69,6 +72,7 @@ export class WriteFlow {
     if (!patches) return;
     if (patches.length === 0) {
       options.onWritten?.();
+      c.redraw();
       return;
     }
     const edits = fileEdits(c.ledger, patches);

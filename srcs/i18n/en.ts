@@ -510,7 +510,6 @@ export const en = {
   "commodity.adjust.try": "Try",
   "commodity.adjust.clear": "Back to the ledger",
   "commodity.adjust.invalid": "Not a positive number",
-  "commodity.adjust.written": "Written to {file}",
   "commodity.fallback": "Fallback prices",
   "commodity.fallback.desc":
     "Used only when the ledger has nothing to convert by. Kept in Hueke's settings, not in the ledger.",

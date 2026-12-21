@@ -53,7 +53,7 @@ The plugin writes ledger files only through Hueke's text patches. What it can wr
 - **Accounts**: a new one, with an opening balance if wanted, from the ledger page's ⋯ menu, or where a form chooses an account. The account it goes under is chosen first, one level at a time, then its name typed.
 - **Ledger settings** and **prices**: from their dialogs.
 
-Before it writes a transaction, a Balance assertion or an account, the plugin loads the ledger with the change in memory and lists the problems the change would add, if any; it then writes only when asked again. The notice after writing has an Undo button, which puts the file back as long as it has not changed since. Transactions that Hueke generates, such as a pad's, are changed at their source. Everything else is changed in the ledger text.
+Before it writes a transaction, a Balance assertion or an account, the plugin loads the ledger with the change in memory and lists the problems the change would add, if any; it then writes only when asked again. A ledger setting or a price is written at once. The notice after writing, whatever was written, has an Undo button, which puts the file back as long as it has not changed since. Transactions that Hueke generates, such as a pad's, are changed at their source. Everything else is changed in the ledger text.
 
 A setting names the file new transactions and Balance assertions go to; without one they go to the ledger's root.
 

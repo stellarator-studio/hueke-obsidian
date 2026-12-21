@@ -1,7 +1,7 @@
 // What the views need from the platform they run on: the ledgers, the settings, and ways to open
 // things the views do not draw themselves, such as a ledger file at a line or another view.
 
-import type { Amount, TextPatch } from "@hueke/hueke";
+import type { Amount } from "@hueke/hueke";
 import { NO_FILTERS, type Filters } from "../ledger/filters";
 import type { LinkedSubject } from "../ledger/linked";
 import type { Place } from "../ledger/place";
@@ -204,20 +204,10 @@ export interface Host {
    */
   createFile(path: string, text: string): Promise<"created" | "exists">;
   /**
-   * Applies Core's text patches to one ledger file and reloads the ledgers at once. "changed"
-   * when the file's text is no longer `base`, the module's text they were made from: then none
-   * is applied, and the ledgers reload all the same.
-   */
-  applyPatches(
-    path: string,
-    base: string,
-    patches: readonly TextPatch[],
-  ): Promise<"applied" | "changed">;
-  /**
-   * Applies Core's text patches to several ledger files as one write, and reloads the ledgers at
-   * once: none is applied when any file's text is no longer its `base`, and then "changed". Once
-   * applied, the platform says so with `done`, and offers to undo the write: each file goes back
-   * to its text before, while it is still as written.
+   * Applies Core's text patches to ledger files as one write, and reloads the ledgers at once:
+   * none is applied when any file's text is no longer its `base`, the module's text they were made
+   * from, and then "changed". Once applied, the platform says so with `done`, and offers to undo
+   * the write: each file goes back to its text before, while it is still as written.
    */
   applyEdits(edits: readonly FileEdit[], done: string): Promise<"applied" | "changed">;
 }

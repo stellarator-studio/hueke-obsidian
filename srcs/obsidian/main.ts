@@ -3,7 +3,6 @@
 // the vault, the workspace and Obsidian's icons.
 
 import type { EditorView } from "@codemirror/view";
-import type { TextPatch } from "@hueke/hueke";
 import {
   addIcon,
   editorInfoField,
@@ -103,7 +102,6 @@ export default class HuekePlugin extends Plugin {
       },
       showTooltip,
       openDialog: (dialog) => openDialog(this.app, dialog),
-      applyPatches: (path, base, patches) => this.#applyPatches(path, base, patches),
       applyEdits: (edits, done) => this.#applyEdits(edits, done),
       createFile: (path, text) => this.#createFile(path, text),
     };
@@ -423,32 +421,11 @@ export default class HuekePlugin extends Plugin {
   }
 
   /**
-   * Applies Core's patches to a file in one step, against its text at that moment, then reloads
-   * without waiting for the change to settle, so the next change is made on the new text.
-   */
-  async #applyPatches(
-    path: string,
-    base: string,
-    patches: readonly TextPatch[],
-  ): Promise<"applied" | "changed"> {
-    const file = this.app.vault.getFileByPath(path);
-    // Set inside the callback, which runs against the file's text at that moment.
-    const outcome = { applied: false };
-    if (file)
-      await this.app.vault.process(file, (text) => {
-        const next = applyPatches(text, base, patches);
-        outcome.applied = next !== undefined;
-        return next ?? text;
-      });
-    await this.store.reload();
-    return outcome.applied ? "applied" : "changed";
-  }
-
-  /**
    * Applies Core's patches to several files as one write: each file's text is read and checked
    * first, and only when none has changed are they written, each again against its text at that
    * moment. Then the ledgers reload at once, and a notice says what was written, with a button
-   * that puts each file back as it was, while it is still as written.
+   * that puts each file back as it was, while it is still as written. The ledgers do not wait for
+   * the files to settle, so the next change is made on the new text.
    */
   async #applyEdits(edits: readonly FileEdit[], done: string): Promise<"applied" | "changed"> {
     const { vault } = this.app;

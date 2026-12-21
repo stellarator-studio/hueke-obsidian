@@ -26,6 +26,7 @@ import { isPositive } from "../settings";
 import { targetFile } from "../../ledger/write";
 import { amountInto, amountText, button, commodityMenu, factList, linkTo, table } from "./controls";
 import type { PageContext } from "./page";
+import { WriteFlow } from "./write";
 
 /**
  * A unit price: as it is when written, such as a price record or one typed in; otherwise rounded
@@ -48,8 +49,9 @@ export class CommodityPrices {
   /** A price tried out, shown until cleared; never saved. */
   #trial: string | undefined;
   #typed = "";
+  /** What is wrong with the price typed. */
   #message: string | undefined;
-  #busy = false;
+  readonly #flow = new WriteFlow();
 
   constructor(readonly id: string) {}
 
@@ -161,7 +163,7 @@ export class CommodityPrices {
       placeholder: t("commodity.adjust.placeholder", { quote }),
       attr: { inputmode: "decimal" },
     });
-    input.disabled = this.#busy;
+    input.disabled = this.#flow.busy;
     input.addEventListener("input", () => {
       this.#typed = input.value;
     });
@@ -182,49 +184,34 @@ export class CommodityPrices {
       if (value === undefined) return;
       this.#trial = value;
       this.#message = undefined;
+      this.#flow.reset();
       c.redraw();
     });
-    write.disabled = trial.disabled = this.#busy;
+    write.disabled = trial.disabled = this.#flow.busy;
     if (this.#trial !== undefined)
       button(row, t("commodity.adjust.clear"), () => {
         this.#trial = undefined;
         c.redraw();
       });
-    if (this.#message !== undefined)
-      createDiv(dd, { cls: "hueke-commodity-note", text: this.#message });
+    const message = this.#message ?? this.#flow.message;
+    if (message !== undefined) createDiv(dd, { cls: "hueke-commodity-note", text: message });
   }
 
   /** Writes today's price record with Core's text patch, then the ledgers reload. */
   async #write(c: PageContext, quote: string, unitPrice: string): Promise<void> {
-    if (this.#busy) return;
     const source = targetFile(c.ledger, c.host.settings().priceFile);
-    let patch;
-    try {
-      patch = addPrice(c.ledger, { source, at: today(), commodity: this.id, quote, unitPrice });
-    } catch (e) {
-      this.#message = e instanceof Error ? e.message : String(e);
-      c.redraw();
-      return;
-    }
-    const base = c.ledger.data.get(source)?.text ?? "";
-    this.#busy = true;
-    c.redraw();
-    try {
-      const result = await c.host.applyPatches(source, base, [patch]);
-      this.#message =
-        result === "changed"
-          ? t("options.changed")
-          : t("commodity.adjust.written", { file: source });
-      if (result === "applied") {
-        this.#typed = "";
-        this.#trial = undefined;
-      }
-    } catch (e) {
-      this.#message = e instanceof Error ? e.message : String(e);
-    } finally {
-      this.#busy = false;
-    }
-    c.redraw();
+    this.#message = undefined;
+    await this.#flow.run(
+      c,
+      () => addPrice(c.ledger, { source, at: today(), commodity: this.id, quote, unitPrice }),
+      {
+        check: false,
+        onWritten: () => {
+          this.#typed = "";
+          this.#trial = undefined;
+        },
+      },
+    );
   }
 
   /** The fallback prices of this commodity, each removable, and a row to add one. */

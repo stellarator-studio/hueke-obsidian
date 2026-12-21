@@ -513,7 +513,6 @@ export const es: Messages = {
   "commodity.adjust.try": "Probar",
   "commodity.adjust.clear": "Volver al libro",
   "commodity.adjust.invalid": "No es un número positivo",
-  "commodity.adjust.written": "Escrito en {file}",
   "commodity.fallback": "Precios de respaldo",
   "commodity.fallback.desc":
     "Solo se usan cuando el libro no tiene con qué convertir. Se guardan en los ajustes de Hueke, no en el libro.",
