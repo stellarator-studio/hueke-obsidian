@@ -134,12 +134,22 @@ export function withRootsIn(names: RootNames, language: RootLanguage): RootNames
   return { ...language.names, ...Object.fromEntries(own) };
 }
 
-/** The declarations of the roots typed, leaving out those that are built in with that type. */
+/**
+ * The declarations of the roots typed, leaving out those that are built in with that type, then of
+ * an account at each of the five roots, to choose from and to put others under.
+ */
 function rootRecords(names: RootNames): DeclarationData[] {
-  return builtinRoots().flatMap(({ name, type }) => {
-    const typed = ownName(names, type, name);
-    return typed === "" ? [] : [declaration("account-root", [typed, type])];
-  });
+  const roots = builtinRoots().map(({ name, type }) => ({
+    type,
+    name,
+    typed: ownName(names, type, name),
+  }));
+  return [
+    ...roots.flatMap(({ type, typed }) =>
+      typed === "" ? [] : [declaration("account-root", [typed, type])],
+    ),
+    ...roots.map(({ name, typed }) => declaration("account", [typed || name])),
+  ];
 }
 
 function declaration(kind: "account" | "account-root", args: readonly string[]): DeclarationData {
@@ -177,13 +187,12 @@ export function rootProblems(names: RootNames): ReadonlyMap<AccountType, "unread
 
 /**
  * The text of a new ledger: its time zone, which Core warns about when a ledger has none, then the
- * account roots named otherwise than the built-in ones. Throws on what Core refuses to write.
+ * account roots named otherwise than the built-in ones, then the account at each root. Throws on
+ * what Core refuses to write.
  */
 export function newLedgerText(path: string, zone: string, names: RootNames = {}): string {
   const text = applyPatches("", "", setOption(ledgerOf(path, ""), "timezone", zone)) ?? "";
-  const records = rootRecords(names);
-  if (records.length === 0) return text;
-  const patch = addRecords(ledgerOf(path, text), { source: path, records });
+  const patch = addRecords(ledgerOf(path, text), { source: path, records: rootRecords(names) });
   return applyPatches(text, text, [patch]) ?? text;
 }
 

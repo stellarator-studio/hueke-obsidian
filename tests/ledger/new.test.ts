@@ -60,18 +60,28 @@ describe("scopeWith", () => {
 describe("newLedgerText", () => {
   it("is a ledger that loads without diagnostics, in the zone given", async () => {
     const text = newLedgerText("main.hueke", "Asia/Taipei");
-    expect(text).toBe("option timezone Asia/Taipei\n");
+    expect(text).toBe(
+      [
+        "option timezone Asia/Taipei\n",
+        ...["Assets", "Liabilities", "Equity", "Income", "Expenses"].map((x) => `account ${x}\n`),
+      ].join("\n"),
+    );
     const store = new LedgerStore(memory({ "main.hueke": text }), () => DEFAULT_LEDGER_SETTINGS);
     store.want("main.hueke");
     await store.reload();
     expect(store.ledgers.get("main.hueke")?.diagnostics).toEqual([]);
   });
 
-  it("declares the roots named otherwise than the built-in ones, with their types", async () => {
+  it("declares the roots named otherwise than the built-in ones, then an account at each", async () => {
     const roots = { asset: " 資產 ", liability: "", income: "Income", expense: "費用" };
     const text = newLedgerText("main.hueke", "Asia/Taipei", roots);
     expect(text).toBe(
-      "option timezone Asia/Taipei\n\naccount-root 資產 asset\n\naccount-root 費用 expense\n",
+      [
+        "option timezone Asia/Taipei\n",
+        "account-root 資產 asset\n",
+        "account-root 費用 expense\n",
+        ...["資產", "Liabilities", "Equity", "Income", "費用"].map((x) => `account ${x}\n`),
+      ].join("\n"),
     );
     const store = new LedgerStore(memory({ "main.hueke": text }), () => DEFAULT_LEDGER_SETTINGS);
     store.want("main.hueke");
