@@ -15,6 +15,7 @@ import {
 import { compareText, compareValues, type PriceEntry } from "@hueke/hueke";
 import { DEFAULT_DISPLAY, type BigNumbers, type NegativeStyle } from "../ledger/display";
 import { reportsFrom, type ReportDefinition } from "../ledger/reports";
+import { renamedScope } from "../ledger/roots";
 import { savedObject, savedText } from "../ledger/saved";
 import type { LoadSettings } from "../ledger/store";
 
@@ -153,6 +154,31 @@ const RECENT_KEPT = 20;
 /** The ledgers shown last, with one shown now. */
 export function recentWith(settings: LedgerSettings, root: string): readonly string[] {
   return [root, ...settings.recentLedgers.filter((x) => x !== root)].slice(0, RECENT_KEPT);
+}
+
+/**
+ * What changes in the settings when a file or folder of the vault is renamed or moved: each path
+ * that named it names it where it is now. Undefined when none did.
+ */
+export function renamedPaths(
+  settings: LedgerSettings,
+  old: string,
+  path: string,
+): Partial<LedgerSettings> | undefined {
+  const renamed = (x: string): string => (x.trim() === old ? path : x);
+  const change = {
+    scope: renamedScope(settings.scope, old, path),
+    priceFile: renamed(settings.priceFile),
+    transactionFile: renamed(settings.transactionFile),
+    hiddenLedgers: settings.hiddenLedgers.map(renamed),
+    recentLedgers: settings.recentLedgers.map(renamed),
+    lastLedger: renamed(settings.lastLedger),
+  };
+  const same = Object.entries(change).every(
+    ([key, value]) =>
+      JSON.stringify(value) === JSON.stringify(settings[key as keyof typeof change]),
+  );
+  return same ? undefined : change;
 }
 
 interface FieldBase {

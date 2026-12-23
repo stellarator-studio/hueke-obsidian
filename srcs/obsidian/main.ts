@@ -28,6 +28,7 @@ import type { Host, PageLink, PopupLink } from "../ui/host";
 import { ICON, ICON_SVG } from "../ui/icon";
 import { setIconDrawer } from "../ui/icons";
 import { isLedgerPath, LedgerStore } from "../ledger/store";
+import { renamedPaths } from "../ui/settings";
 import { CATALOG_VIEW, CatalogView } from "../ui/views/catalog";
 import { ModuleReader } from "../ui/views/module";
 import { openNewLedger } from "../ui/views/new-ledger";
@@ -263,21 +264,18 @@ export default class HuekePlugin extends Plugin {
       this.registerEvent(this.app.vault.on("delete", changed));
       this.registerEvent(
         this.app.vault.on("rename", (file, old) => {
+          // The settings follow it, a folder of the scope too.
+          const change = renamedPaths(this.settings, old, file.path);
+          if (change) {
+            // Nothing is drawn again until the store has found it there.
+            this.settings = { ...this.settings, ...change };
+            void this.saveData(this.settings);
+            this.store.schedule();
+          }
           if (!isLedgerPath(file.path) && !isLedgerPath(old)) return;
           this.store.schedule();
-          // A ledger hidden, or shown lately, is so under its new name.
-          const { hiddenLedgers, recentLedgers, lastLedger } = this.settings;
-          if ([...hiddenLedgers, ...recentLedgers, lastLedger].includes(old)) {
-            const renamed = (x: string): string => (x === old ? file.path : x);
-            // Nothing is drawn again until the store has found it there.
-            this.settings = {
-              ...this.settings,
-              hiddenLedgers: hiddenLedgers.map(renamed),
-              recentLedgers: recentLedgers.map(renamed),
-              lastLedger: renamed(lastLedger),
-            };
-            void this.saveData(this.settings);
-          }
+          // The file opened last is still it, under its new name.
+          if (this.#lastFile === old) this.#lastFile = file.path;
           void this.#followLedger(old, file.path);
           // An editor that showed the file under its old name still shows it.
           for (const leaf of this.app.workspace.getLeavesOfType("markdown"))
