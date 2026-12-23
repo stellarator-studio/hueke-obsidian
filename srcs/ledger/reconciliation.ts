@@ -11,9 +11,7 @@ import {
   type Amount,
   type Hueke,
   type Id,
-  type Posting,
   type ReconcileView,
-  type Transaction,
 } from "@hueke/hueke";
 import { balanceCheck } from "./assertions";
 import { today } from "./calendar";
@@ -22,7 +20,7 @@ import { obligationOf, obligationAccounts } from "./navigation";
 import { hasBillingCycle, statementsOf, viewsAt } from "./statements";
 import { statusOf } from "./status";
 import { accountType } from "./tree";
-import { isWritable } from "./write";
+import { isChangeable } from "./periods";
 
 /**
  * What is left of an account: something to do, nothing, or it was never reconciled: no Balance,
@@ -37,18 +35,11 @@ export interface Standing {
   readonly failed: boolean;
   /** Its last statement closed by then, by label, when no Balance checks it. */
   readonly statement?: string;
-  /** How many of its own postings are left to mark cleared (`isMarkable`). */
+  /** How many of its own postings are left to mark cleared (`isChangeable`). */
   readonly uncleared: number;
   /** The date of its last Balance that holds, a local date. */
   readonly held?: string;
 }
-
-/**
- * Whether a posting can be marked cleared: one written in the ledger. Those Core generates, such
- * as a pad's, and those converted from a group ledger are never left to check.
- */
-export const isMarkable = (ledger: Hueke, tx: Transaction, p: Posting): boolean =>
-  p.origin !== undefined && isWritable(ledger, tx);
 
 /** What an account has of its own, by local date, whatever the date asked for. */
 interface Marks {
@@ -95,7 +86,7 @@ const marksByAccount = perLedger((ledger: Hueke): ReadonlyMap<Id, Marks> => {
       const date = timeOnAxis(tx, p, "effective").localEnd;
       marks.first = earlier(marks.first, date);
       if (statusOf(tx, p) === "cleared") marks.cleared = earlier(marks.cleared, date);
-      else if (isMarkable(ledger, tx, p)) marks.uncleared.push(date);
+      else if (isChangeable(ledger, tx)) marks.uncleared.push(date);
     }
   }
   for (const b of ledger.balances) {

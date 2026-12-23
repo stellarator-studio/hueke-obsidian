@@ -8,9 +8,7 @@
 // laid out as the transaction form (form.ts), to read only.
 
 import {
-  markStatus,
   removeTransaction,
-  setOccurrence,
   type Breakdown,
   type Figure,
   type Hueke,
@@ -46,9 +44,18 @@ import { statusIcon } from "./status";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { icon } from "../icons";
 import { amountInto, amountText, button, entityChip, iconButton, table } from "./controls";
-import { ruleOf } from "../../ledger/periods";
-import { isWritable } from "../../ledger/write";
+import {
+  isChangeable,
+  isPosted,
+  markPatches,
+  occurrencePatches,
+  ruleOf,
+} from "../../ledger/periods";
+import { targetFile } from "../../ledger/write";
 import { WriteFlow } from "./write";
+
+/** The module a period Core posted is written to. */
+const fileFor = (c: PageContext): string => targetFile(c.ledger, c.host.settings().transactionFile);
 
 export class TransactionDetails implements PopupContent {
   /** A change of occurrence or removing, waiting to be written or dropped. */
@@ -103,7 +110,7 @@ export class TransactionDetails implements PopupContent {
     if (!tx) return;
     this.#settle(tx);
     const busy = this.#flow.busy || this.#marks.busy;
-    if (!isWritable(c.ledger, tx)) return;
+    if (!isChangeable(c.ledger, tx)) return;
     const buttons: HTMLButtonElement[] = [];
     buttons.push(
       iconButton(el, "pencil", t("form.edit"), () => {
@@ -120,7 +127,7 @@ export class TransactionDetails implements PopupContent {
         () => {
           void this.#marks.run(
             c,
-            () => markStatus(c.ledger, { ids: [tx.id], status: cleared ? "none" : "cleared" }),
+            () => markPatches(c.ledger, fileFor(c), tx, undefined, cleared ? "none" : "cleared"),
             { check: false },
           );
         },
@@ -154,15 +161,20 @@ export class TransactionDetails implements PopupContent {
           occurrence("occurred", "circle"),
           occurrence("planned", "clock"),
           occurrence("cancelled", "ban"),
-          {
-            title: t("transaction.remove"),
-            icon: "trash-2",
-            checked: false,
-            group: "remove",
-            onClick: () => {
-              this.#start(c, tx, { kind: "remove" });
-            },
-          },
+          // Nothing is written of a period Core posted: cancelling it is what takes it out.
+          ...(isPosted(tx)
+            ? []
+            : [
+                {
+                  title: t("transaction.remove"),
+                  icon: "trash-2",
+                  checked: false,
+                  group: "remove",
+                  onClick: () => {
+                    this.#start(c, tx, { kind: "remove" });
+                  },
+                },
+              ]),
         ],
         more,
       );
@@ -185,7 +197,7 @@ export class TransactionDetails implements PopupContent {
   #make(c: PageContext, tx: Transaction, asked: Asked): readonly TextPatch[] | TextPatch {
     return asked.kind === "remove"
       ? removeTransaction(c.ledger, { id: tx.id })
-      : setOccurrence(c.ledger, { id: tx.id, occurrence: asked.occurrence });
+      : occurrencePatches(c.ledger, fileFor(c), tx, asked.occurrence);
   }
 
   /**
@@ -208,7 +220,7 @@ export class TransactionDetails implements PopupContent {
 
   /** Why the cleared mark was not written, and the change that waits, with what goes on with it. */
   #waiting(c: PageContext, el: HTMLElement, tx: Transaction): void {
-    if (!isWritable(c.ledger, tx)) return;
+    if (!isChangeable(c.ledger, tx)) return;
     this.#settle(tx);
     this.#marks.draw(el);
     const pending = this.#pending;

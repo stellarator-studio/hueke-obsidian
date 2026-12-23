@@ -67,11 +67,12 @@ export class RulePeriods {
         c.redraw();
       }).classList.add("hueke-rule-later");
     const list = createDiv(el, { cls: "hueke-periods" });
+    const next = nextOf(coming, at);
     drawInSteps(
       list,
       rows,
       (r) => {
-        row(c, list, rule.kind, r);
+        row(c, list, rule.kind, r, r === next);
       },
       {
         step: STEP,
@@ -126,7 +127,24 @@ function periodAmount(
 const nextOf = (rows: readonly PeriodRow[], at: string): PeriodRow | undefined =>
   rows.find((r) => r.date > at && r.state !== "skipped" && r.state !== "cancelled");
 
-function row(c: PageContext, list: HTMLElement, kind: AnyRule["kind"], r: PeriodRow): void {
+/** The button that records a period, with the form filled in with what is planned for it. */
+export const recordButton = (
+  c: PageContext,
+  el: HTMLElement,
+  { id, effective }: Transaction,
+): HTMLButtonElement =>
+  button(el, t("rule.record"), () => {
+    c.popup({ kind: "form", seed: { mode: "edit", id, planned: effective.localDate } });
+  });
+
+/** A period; one overdue or `next`, with no transaction yet, has the button that records it. */
+function row(
+  c: PageContext,
+  list: HTMLElement,
+  kind: AnyRule["kind"],
+  r: PeriodRow,
+  next: boolean,
+): void {
   const el = createDiv(list, {
     cls: `hueke-period is-${r.state}`,
     attr: { "data-period": r.label },
@@ -164,6 +182,9 @@ function row(c: PageContext, list: HTMLElement, kind: AnyRule["kind"], r: Period
   }
   if (r.posted)
     kindChip(about, { text: t("period.posted"), cls: `hueke-kind-period is-${kind} is-posted` });
+  const { says } = r;
+  if (!transaction && says && (next || s === "overdue"))
+    recordButton(c, about, says).classList.add("hueke-period-record");
   if (r.differences.length === 0) return;
   const changes = createDiv(el, { cls: "hueke-period-changes" });
   for (const d of r.differences) createDiv(changes, { text: differenceText(c, d) });

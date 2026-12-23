@@ -124,6 +124,10 @@
   font-size: var(--font-ui-smaller);
 }
 
+.hueke-period-record {
+  margin-left: auto;
+}
+
 /* Not in the color of the rule's kind: orange would read as not cleared. */
 .hueke-period-changes {
   color: var(--text-normal);

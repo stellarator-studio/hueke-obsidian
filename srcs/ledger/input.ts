@@ -16,21 +16,29 @@ import {
 } from "@hueke/hueke";
 import { messageOf } from "./format";
 import { perLedger } from "./memo";
+import { billingAccounts } from "./statements";
 
 const ROOT = "form.hueke";
 const FIELD = "field.hueke";
 
-/** What Core finds only with the rest of the ledger, which the record is read without. */
-const ELSEWHERE: ReadonlySet<string> = new Set(["balance.mismatch", "tag.wrong-target"]);
+/**
+ * What Core finds only with the rest of the ledger, or of the record, such as its date, which a
+ * field is read without.
+ */
+const ELSEWHERE: ReadonlySet<string> = new Set([
+  "balance.mismatch",
+  "statement.close-out-of-range",
+  "tag.wrong-target",
+]);
 
 /** What has been read on a ledger: a form asks for the same few texts again and again. */
 const read = new WeakMap<Hueke, Map<string, string | undefined>>();
 
 /**
  * Why Core cannot read a short record, such as a transaction with only the field's value; none
- * when it can. Read by itself, with the options and commodities the ledger's root declares and
- * nothing else, so it is quick; what depends on the rest, such as whether a tag names a record, is
- * left to the check before writing. `lost` is said where Core finds no record in the text at all,
+ * when it can. Read by itself, with the options and commodities the ledger's root declares, and
+ * what has periods when it names one, so it is quick; what depends on the rest, such as whether a
+ * tag names a record, is left to the check before writing. `lost` is said where Core finds no record in the text at all,
  * or would take the end of it for a comment.
  */
 export function inputProblem(ledger: Hueke, record: string, lost: string): string | undefined {
@@ -58,7 +66,7 @@ function problemOf(ledger: Hueke, record: string, lost: string): string | undefi
 function trialOf(ledger: Hueke, record: string): { trial: Hueke; field: ModuleData } {
   const trial = new Hueke();
   const field = parse(FIELD, `${record}\n`);
-  trial.load(ROOT, settingsOf(ledger));
+  trial.load(ROOT, NAMES_PERIOD.test(record) ? withCycles(ledger) : settingsOf(ledger));
   trial.load(FIELD, field);
   trial.init(ROOT);
   return { trial, field };
@@ -72,6 +80,28 @@ const settingsOf = perLedger((ledger: Hueke): ModuleData => {
     ...include,
     items: [...(ledger.data.get(ledger.root)?.items.filter(kept) ?? []), ...include.items],
   };
+});
+
+/** A period after an anchor, as in `%rent/2026-11`: whether it can be there depends on the anchor. */
+const NAMES_PERIOD = /%[^\s/]+\//;
+
+/** The same with what has periods: the schedules, installment plans and accounts with statements. */
+const withCycles = perLedger((ledger: Hueke): ModuleData => {
+  const settings = settingsOf(ledger);
+  const names = new Set([
+    ...ledger.schedules.map((x) => x.id),
+    ...ledger.installments.map((x) => x.id),
+    ...billingAccounts(ledger).map((x) => x.anchor),
+  ]);
+  const kept = [...ledger.data.values()]
+    .flatMap((m) => m.items)
+    .filter(
+      (x) =>
+        (x.kind === "schedule" || x.kind === "installment" || x.kind === "account") &&
+        x.anchor !== undefined &&
+        names.has(x.anchor.name),
+    );
+  return { ...settings, items: [...kept, ...settings.items] };
 });
 
 /** Text as typed with full-width digits, letters and signs, as the ledger writes them. */

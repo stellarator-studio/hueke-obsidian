@@ -52,12 +52,13 @@ The plugin writes ledger files only through Hueke's text patches. What it can wr
 
 - **Transactions**: a new one, from the calendar's ＋, the ledger page's ⋯ menu or the command "New transaction"; and changing, copying, marking cleared, planning, cancelling or removing one, from its dialog. In the form, a posting's price or cost can be swapped with its amount, as `3900.6 NTD @@ 18,000 JPY` for `18,000 JPY @ 0.2167 NTD`. The form previews the text it will write; "Write and add another" keeps it open for the next one, on the same day and paid from the same account. A planned transaction can be said to have occurred from the Calendar tab. A transaction changed is written again in Hueke's standard form, with its comments, metadata and breakdown kept in their places.
 - **Balance assertions** and **cleared marks**: from the Reconcile tab.
+- **Periods** of a schedule or an installment plan: one Hueke posted by itself can be edited, marked cleared, planned or cancelled like a written transaction, and one overdue or next can be recorded. The form shows what the schedule or plan says and what differs from it. While the period is not cleared, only what differs is written, and the rest follows the schedule or plan; cleared, it is written in full.
 - **Accounts**: a new one, with an opening balance if wanted, from the ledger page's ⋯ menu, or where a form chooses an account. The account it goes under is chosen first, one level at a time, then its name typed.
 - **Ledger settings** and **prices**: from their dialogs.
 
-Before it writes a transaction, a Balance assertion or an account, the plugin loads the ledger with the change in memory and lists the problems the change would add, if any; it then writes only when asked again. A ledger setting or a price is written at once. The notice after writing, whatever was written, has an Undo button, which puts the file back as long as it has not changed since. Transactions that Hueke generates, such as a pad's, are changed at their source. Everything else is changed in the ledger text.
+Before it writes a transaction, a Balance assertion or an account, the plugin loads the ledger with the change in memory and lists the problems the change would add, if any; it then writes only when asked again. A ledger setting or a price is written at once. The notice after writing, whatever was written, has an Undo button, which puts the file back as long as it has not changed since. Other transactions that Hueke generates, such as a pad's, are changed at their source. Everything else is changed in the ledger text.
 
-A setting names the file new transactions and Balance assertions go to; without one they go to the ledger's root.
+A setting names the file new transactions and Balance assertions go to; without one they go to the ledger's root. A recorded period goes there too.
 
 ### Instructions for AI agents
 
@@ -129,7 +130,7 @@ What is estimated or still to come, as of today, in two views chosen as tabs: th
 **Recurring & installments**: the schedules, then the installment plans, each with how it repeats, its next period or how many are overdue, and for a plan how many of its periods have happened. A click opens one:
 
 - What it says: how it repeats, from when until when, its accounts and amounts, whether it posts by itself or waits to be recorded, and the periods it skips or changes. A plan also has its principal, interest and fee, and what is repaid and left.
-- Its periods, the latest first, each with its number, day, state and amount, and what it has otherwise than the schedule or plan says. One with a transaction opens it.
+- Its periods, the latest first, each with its number, day, state and amount, and what it has otherwise than the schedule or plan says. One with a transaction opens it; one overdue or next without a transaction has a button to record it.
 
 Hueke posts the periods up to today in the ledger's time zone; the ledger loads again when the day changes.
 

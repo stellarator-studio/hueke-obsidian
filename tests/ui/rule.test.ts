@@ -5,7 +5,8 @@ import { Hueke, parse } from "@hueke/hueke";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../srcs/i18n";
 import { PlanningTab } from "../../srcs/ui/views/planning";
-import { contextOf, DECLARATIONS, surface, type FakeElement } from "../helpers";
+import { TransactionForm } from "../../srcs/ui/views/form";
+import { after, contextOf, DECLARATIONS, settle, surface, type FakeElement } from "../helpers";
 
 const TODAY = "2026-12-10";
 const TEXT = `${DECLARATIONS}
@@ -269,6 +270,47 @@ describe("the periods", () => {
     expect(popups).toEqual([]);
     period("2026-11").fire("click");
     expect(popups).toEqual([{ kind: "transaction", id: "rent/2026-11" }]);
+  });
+});
+
+describe("recording a period", () => {
+  const recordable = (rule: string): (string | undefined)[] =>
+    ofRule(rule)
+      .el.all("hueke-period")
+      .filter((x) => x.all("hueke-period-record").length > 0)
+      .map((x) => x.dataset.period);
+
+  it("is offered for those overdue and the next one that is to happen", () => {
+    // December's is skipped.
+    expect(recordable("rent")).toEqual(["2027-01"]);
+    expect(recordable("power")).toEqual(["2026-12", "2026-11"]);
+    expect(recordable("scooter")).toEqual(["2026-12"]);
+  });
+
+  it("opens the form of its transaction, filled in", async () => {
+    const { c, period, popups, written } = ofRule("power");
+    period("2026-11").one("hueke-period-record").fire("click");
+    const [link] = popups;
+    if (link?.kind !== "form") throw new Error("no form");
+    expect(link.seed).toEqual({ mode: "edit", id: "power/2026-11", planned: "2026-11-20" });
+    const form = new TransactionForm(link.seed);
+    expect(form.title()).toBe(t("rule.record"));
+    const { el, html } = surface();
+    form.render(c, html);
+    expect(el.one("hueke-form-rule").textContent).toContain("1,200 NTD");
+    const write = el.tags("button").find((b) => b.textContent === t("form.write"));
+    write?.fire("click");
+    await settle();
+    const text = after(written[0]?.edits ?? [], "main.hueke");
+    expect(text).toContain("\n2026-11-20 %power/2026-11\n");
+  });
+
+  it("of a period moved to another day starts from that day", () => {
+    const { period, popups } = ofRule("rent");
+    period("2027-01").one("hueke-period-record").fire("click");
+    expect(popups).toEqual([
+      { kind: "form", seed: { mode: "edit", id: "rent/2027-01", planned: "2027-01-08" } },
+    ]);
   });
 });
 

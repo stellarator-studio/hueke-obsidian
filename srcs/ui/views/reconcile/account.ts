@@ -14,7 +14,6 @@
 
 import {
   compareValues,
-  markStatus,
   type Amount,
   type Hueke,
   type Id,
@@ -27,7 +26,9 @@ import { lastDayOf, monthOf, today } from "../../../ledger/calendar";
 import { halfWidth, readAmount, turnedNumber } from "../../../ledger/input";
 import { postingIndex } from "../../../ledger/memo";
 import { monthsOf, monthViews, type AccountMonth } from "../../../ledger/months";
-import { bankDifference, isMarkable, isZero } from "../../../ledger/reconciliation";
+import { isChangeable, markPatches } from "../../../ledger/periods";
+import { bankDifference, isZero } from "../../../ledger/reconciliation";
+import { targetFile } from "../../../ledger/write";
 import { runningBalances } from "../../../ledger/register";
 import { postingRows, type PostingRow } from "../../../ledger/rows";
 import { savedObject, savedText } from "../../../ledger/saved";
@@ -298,7 +299,7 @@ export class Reconciliation {
       ledger,
       pick(v.uncleared).filter((p) => !own.has(p.id)),
       "effective",
-    ).filter((p) => dateOf(p.date) <= until && isMarkable(ledger, p.transaction, p.posting));
+    ).filter((p) => dateOf(p.date) <= until && isChangeable(ledger, p.transaction));
     if (uncleared.length === 0) return;
     const heading = createEl(section, "h5", { text: t("status.pending") });
     createSpan(heading, { cls: "hueke-catalog-note", text: `(${String(uncleared.length)})` });
@@ -414,7 +415,7 @@ export class Reconciliation {
    */
   #mark(c: PageContext, cell: HTMLElement, p: PostingRow): void {
     const state = statusOf(p.transaction, p.posting);
-    if (!isMarkable(c.ledger, p.transaction, p.posting)) {
+    if (!isChangeable(c.ledger, p.transaction)) {
       statusIcon(cell, state);
       return;
     }
@@ -432,7 +433,14 @@ export class Reconciliation {
       e.stopPropagation();
       void this.#flow.run(
         c,
-        () => markStatus(c.ledger, { ids: [p.posting.id], status: cleared ? "none" : "cleared" }),
+        () =>
+          markPatches(
+            c.ledger,
+            targetFile(c.ledger, c.host.settings().transactionFile),
+            p.transaction,
+            p.posting,
+            cleared ? "none" : "cleared",
+          ),
         { check: false },
       );
     });

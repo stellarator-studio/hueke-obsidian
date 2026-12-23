@@ -77,11 +77,13 @@ export type PopupLink =
 
 /**
  * What the transaction form starts from: a new transaction, on a day and with a first account
- * when given; a transaction to change, by ID; or one to copy into a new one, by ID.
+ * when given; a transaction to change, by ID; or one to copy into a new one, by ID. With `planned`,
+ * the day of a period of a schedule or an installment plan, that period, of which the ledger has no
+ * transaction yet.
  */
 export type FormSeed =
   | { readonly mode: "new"; readonly day?: string; readonly account?: string }
-  | { readonly mode: "edit"; readonly id: string }
+  | { readonly mode: "edit"; readonly id: string; readonly planned?: string }
   | { readonly mode: "copy"; readonly id: string };
 
 /**

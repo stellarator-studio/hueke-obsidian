@@ -8,6 +8,8 @@
 // needed: those with a value are shown, and the dashed chips of the others, once asked for, in one
 // row after them. Beside the postings' heading it says whether they balance. A new one can be
 // written with the form staying open for the next, on the same day and paid from the same account.
+// Over a period of a schedule or an installment plan is what its rule says (period-rule.ts), and
+// under each field that says otherwise, the rule's value with the way back to it.
 
 import {
   addTransaction,
@@ -19,6 +21,7 @@ import {
   type Hueke,
   type PostingData,
   type PriceData,
+  type Transaction,
   type TransactionData,
 } from "@hueke/hueke";
 import { t, type MessageKey } from "../../i18n";
@@ -34,6 +37,13 @@ import {
 } from "../../ledger/breakdown-lines";
 import { today } from "../../ledger/calendar";
 import { transactionIndex } from "../../ledger/memo";
+import {
+  periodRecord,
+  plannedPeriod,
+  recordOf,
+  rulePeriod,
+  type RulePeriod,
+} from "../../ledger/periods";
 import { tagsByUse } from "../../ledger/tags";
 import { reportCommodity } from "../../ledger/valuation";
 import {
@@ -117,6 +127,7 @@ import {
 import type { PageContext, PopupContent } from "./page";
 import type { PickerItem } from "./pickers/items";
 import { isTouch } from "./pickers/sheet";
+import { ruleBlock, ruleNote, type RuleChange } from "./period-rule";
 import { statusIcon } from "./status";
 import { timeChip, timeField } from "./time-field";
 
@@ -165,6 +176,8 @@ interface Row {
   parts: Check[];
   /** Says under its line what is wrong in them. */
   tell?: Field["tell"];
+  /** Under its line, what the rule of the period says instead. */
+  was?: HTMLElement;
   /** Its amount, while the form is drawn. */
   amount?: AmountPlace;
   /** Draws its amount and its other parts again, while the form is drawn. */
@@ -253,6 +266,10 @@ export class TransactionForm implements PopupContent {
   #open = false;
   #file = "";
   readonly #foot = new FormFoot();
+  /** What the rule says, when the transaction changed is a period of one. */
+  #rule: RulePeriod | undefined;
+  /** Under the fields of the header, by name, what the rule says instead. */
+  readonly #was = new Map<string, HTMLElement>();
   /** The header's fields, by name. */
   readonly #checks = new Map<string, Check>();
   /** Beside the postings' heading: whether they balance. */
@@ -268,7 +285,8 @@ export class TransactionForm implements PopupContent {
   }
 
   title(): string {
-    return t(this.#seed.mode === "edit" ? "form.edit" : "form.new");
+    if (this.#seed.mode !== "edit") return t("form.new");
+    return t(this.#seed.planned === undefined ? "form.edit" : "rule.record");
   }
 
   heading(_c: PageContext, el: HTMLElement): void {
@@ -285,13 +303,18 @@ export class TransactionForm implements PopupContent {
       form.classList.toggle("is-marked", this.#mark !== "");
     };
     mark();
+    this.#was.clear();
+    if (this.#rule) form.classList.add(`is-${this.#rule.rule.kind}`);
+    const changed = this.#rule && ruleBlock(c, form, this.#id, this.#rule);
     const adds = createDiv(form, { cls: "hueke-form-row hueke-form-adds" });
     this.#drawTitle(form, adds);
     this.#drawTime(c, formRow(form));
+    this.#noteUnder("time", form);
     this.#drawStatus(c, formRow(form), adds, mark);
     const entities = formField(formRow(form), t("transaction.entities"));
     this.#drawEntities(c, entities.row, this.#words);
     this.#check("@", entities, () => this.#wordsProblem(c, "@", this.#words.entities));
+    this.#noteUnder("entities", form);
     this.#drawOthers(c, form, adds);
     // After every field of the header, though it was made first.
     form.append(adds);
@@ -311,9 +334,10 @@ export class TransactionForm implements PopupContent {
       }),
       follow: () => {
         this.#drawBalance(c);
+        changed?.(this.#changes(c));
       },
       read: () => this.#read(),
-      text: () => serialize(c.ledger, this.#draft(c)),
+      text: () => serialize(c.ledger, this.#toWrite(c)),
       unfilled: () => this.#unfilled(),
       patch: () => this.#patch(c),
       ...(this.#seed.mode !== "edit" && {
@@ -351,6 +375,115 @@ export class TransactionForm implements PopupContent {
     this.#meta = [];
   }
 
+  /** A place under a field of the header for what the rule says instead. */
+  #noteUnder(name: string, el: HTMLElement): void {
+    if (this.#rule) this.#was.set(name, createDiv(el, { cls: "hueke-form-was" }));
+  }
+
+  /**
+   * What the form holds otherwise than the rule, said under each field. The day is compared without
+   * the time of day, which a rule has not; the amount of a line, with its cost and price.
+   */
+  #changes(c: PageContext): readonly RuleChange[] {
+    if (!this.#rule) return [];
+    const { record, lines } = this.#rule;
+    const changes: RuleChange[] = [];
+    const redrawn = (back: () => void) => (): void => {
+      back();
+      this.#foot.changed();
+      c.redraw();
+    };
+    const compare = (
+      el: HTMLElement | undefined,
+      name: string,
+      was: string | undefined,
+      back: () => void,
+    ): void => {
+      if (was !== undefined) changes.push({ name, back: redrawn(back) });
+      if (el) ruleNote(el, was, redrawn(back));
+    };
+    const words = wordsOf(record);
+    const said = record.description ?? "";
+    compare(
+      this.#was.get("description"),
+      t("form.description"),
+      this.#description === said ? undefined : said,
+      () => (this.#description = said),
+    );
+    compare(
+      this.#was.get("time"),
+      t("transaction.time"),
+      this.#time.date === record.effective ? undefined : record.effective,
+      () => (this.#time = timeParts(record.effective)),
+    );
+    const listed = (sigil: string, text: string): string[] =>
+      wordsIn(text).map((w) => `${sigil}${w}`);
+    compare(
+      this.#was.get("entities"),
+      t("transaction.entities"),
+      this.#words.entities === words.entities ? undefined : listed("@", words.entities).join(" "),
+      () => (this.#words.entities = words.entities),
+    );
+    compare(
+      this.#was.get("tags"),
+      t("transaction.tags"),
+      this.#words.primary === words.primary && this.#words.tags === words.tags
+        ? undefined
+        : [...listed("^", words.primary), ...listed("#", words.tags)].join(" "),
+      () => {
+        this.#words.primary = words.primary;
+        this.#words.tags = words.tags;
+      },
+    );
+    /** The rule's line as a row, in the place of `from` or at the end. */
+    const restore = (at: PostingData, from?: Row): void => {
+      const row = this.#rowFrom(c, at, at);
+      this.#rows = from ? this.#rows.map((r) => (r === from ? row : r)) : [...this.#rows, row];
+    };
+    const left = new Set(this.#filled());
+    for (const { line, amount } of lines) {
+      const row = [...left].find((r) => r.account.trim() === line.account);
+      if (!row) {
+        changes.push({
+          name: line.account,
+          back: redrawn(() => {
+            restore(line);
+          }),
+        });
+        continue;
+      }
+      left.delete(row);
+      const { cost, price } = line;
+      const same = sameFigures(c.ledger, weighed(c, row), {
+        ...(line.amount !== undefined && { amount: line.amount }),
+        ...(cost && { cost }),
+        ...(price && { price }),
+      });
+      const rates = [
+        ...(cost ? [rateText("cost", cost.kind, cost.amount)] : []),
+        ...(price ? [rateText("price", price.kind, price.amount)] : []),
+      ];
+      compare(
+        row.was,
+        t("col.amount"),
+        same ? undefined : [c.show.amount(amount, line.account), ...rates].join(" "),
+        () => {
+          restore(line, row);
+        },
+      );
+    }
+    for (const row of left) {
+      if (row.was) ruleNote(row.was, undefined, () => undefined);
+      changes.push({
+        name: row.account.trim(),
+        back: redrawn(() => {
+          this.#rows = this.#rows.filter((r) => r !== row);
+        }),
+      });
+    }
+    return changes;
+  }
+
   /** Registers a field of the header, read while typing pauses. */
   #check(name: string, field: Field, problem: Check["problem"]): void {
     this.#checks.set(name, { tell: field.tell, problem });
@@ -378,6 +511,7 @@ export class TransactionForm implements PopupContent {
     input.addEventListener("change", () => {
       input.value = this.#description;
     });
+    this.#noteUnder("description", head);
     const comment = noteInput(
       head,
       {
@@ -434,6 +568,7 @@ export class TransactionForm implements PopupContent {
         this.#wordsProblem(c, "^", this.#words.primary) ??
         this.#wordsProblem(c, "#", this.#words.tags),
     );
+    this.#noteUnder("tags", form);
     const meta = formField(formRow(form), t("form.meta"), true);
     this.#drawMeta(c, meta.row, slot(adds), this.#meta);
     this.#check("meta", meta, () => metaProblem(c.ledger, this.#meta));
@@ -763,6 +898,7 @@ export class TransactionForm implements PopupContent {
       });
       const box = createDiv(line, { cls: "hueke-form-sum" });
       drawAmount(box);
+      if (this.#rule) row.was = createDiv(group, { cls: "hueke-form-was" });
       // Its comments under it, as the transaction's are under its description.
       const note = createDiv(group, { cls: "hueke-form-posting-note" });
       const more = createDiv(group, { cls: "hueke-form-row hueke-form-more" });
@@ -957,6 +1093,13 @@ export class TransactionForm implements PopupContent {
     );
   }
 
+  /** The transaction the form changes or copies; of a period without one, the one planned. */
+  #subject(ledger: Hueke, seed: Exclude<FormSeed, { mode: "new" }>): Transaction | undefined {
+    const written = transactionIndex(ledger).get(seed.id);
+    if (written || seed.mode !== "edit" || seed.planned === undefined) return written;
+    return plannedPeriod(ledger, seed.id, seed.planned);
+  }
+
   /** Fills the form from its seed; false when the transaction is no longer in the ledger. */
   #start(c: PageContext): boolean {
     const { ledger } = c;
@@ -970,23 +1113,16 @@ export class TransactionForm implements PopupContent {
       this.#ready = true;
       return true;
     }
-    const derived = transactionIndex(ledger).get(this.#seed.id);
-    const origin = derived?.origin;
+    const derived = this.#subject(ledger, this.#seed);
+    const origin = derived && recordOf(ledger, derived);
     if (!derived || !origin) return false;
     // The commodity each written posting is in, for an amount written with a prefix alias.
     const commodities = new Map(
       derived.postings.flatMap((p) => (p.origin ? [[p.origin, p.amount.commodity] as const] : [])),
     );
-    /** A row of a posting's account and amount; `kept` is what else it starts with. */
-    const row = (p: PostingData, kept: PostingData): Row => {
-      const { number, commodity } = amountParts(p.amount, commodities.get(p));
-      const turned = c.show.flips(p.account);
-      return {
-        ...rowOf(p.account, kept, turned),
-        number: turned ? turnedNumber(number) : number,
-        commodity,
-      };
-    };
+    const row = (p: PostingData, kept: PostingData): Row =>
+      this.#rowFrom(c, p, kept, commodities.get(p));
+    if (this.#seed.mode === "edit") this.#rule = rulePeriod(ledger, derived);
     this.#description = origin.description ?? "";
     // A copy keeps what the transaction says, not what makes it this one: its ID, or tags of other
     // scopes, such as a refund's, which name this one's records.
@@ -1025,9 +1161,28 @@ export class TransactionForm implements PopupContent {
     }
     // An amount left empty, once typed, is in the commodity a new posting would have.
     for (const row of this.#rows)
-      if (row.number === "") row.commodity = this.#commodityFor(ledger, row);
+      if (row.number === "" && row.commodity === "")
+        row.commodity = this.#commodityFor(ledger, row);
     this.#ready = true;
     return true;
+  }
+
+  /**
+   * A row of a posting's account and amount; `kept` is what else it starts with, and `commodity`
+   * the one it is in, when the amount may be written with a prefix alias.
+   */
+  #rowFrom(c: PageContext, p: PostingData, kept: PostingData, commodity?: string): Row {
+    const line = this.#rule?.lines.find((x) => x.line === p);
+    const parts = amountParts(p.amount, commodity ?? line?.amount.commodity);
+    const turned = c.show.flips(p.account);
+    const row = {
+      ...rowOf(p.account, kept, turned),
+      number: turned ? turnedNumber(parts.number) : parts.number,
+      commodity: parts.commodity,
+    };
+    // An amount left empty, once typed, is in the commodity the rule gives it.
+    if (line && row.number === "") row.commodity = line.amount.commodity;
+    return row;
   }
 
   /** What the header starts from: unchanged, it stays exactly as written. */
@@ -1159,13 +1314,22 @@ export class TransactionForm implements PopupContent {
     };
   }
 
+  /** What is written for it: of a period not cleared, only what differs from its rule. */
+  #toWrite(c: PageContext): TransactionData {
+    const draft = this.#draft(c);
+    return this.#rule ? periodRecord(c.ledger, this.#rule, draft) : draft;
+  }
+
   /** Core's patch for the transaction as the form holds it; Core throws when it refuses it. */
   #patch(c: PageContext) {
-    const transaction = this.#draft(c);
+    const transaction = this.#toWrite(c);
     if (this.#seed.mode === "edit") {
       // After a reload the ID may name another transaction, or this one changed in its file.
-      const now = transactionIndex(c.ledger).get(this.#id)?.origin;
+      const tx = this.#subject(c.ledger, this.#seed);
+      const now = tx && recordOf(c.ledger, tx);
       if (JSON.stringify(now) !== JSON.stringify(this.#origin)) throw new Error(t("form.stale"));
+      // Nothing is written yet of a period Core posted.
+      if (tx && !tx.origin) return addTransaction(c.ledger, { source: this.#file, transaction });
     }
     return this.#seed.mode === "edit"
       ? replaceTransaction(c.ledger, { id: this.#id, transaction })
@@ -1213,6 +1377,25 @@ const timeOf = (time: TimeParts | undefined): string => (time ? timeText(time) :
 /** A number as the ledger writes it, from the one the page shows and the form holds. */
 const writtenNumber = (c: PageContext, row: Row): string =>
   c.show.flips(row.account) ? turnedNumber(row.number.trim()) : row.number.trim();
+
+/** Whether two postings have the same amount, cost and price; `15000 NTD` is `15,000 NTD`. */
+function sameFigures(ledger: Hueke, a: Weighed, b: Weighed): boolean {
+  const read = (text: string | undefined): string => {
+    if (text === undefined) return "";
+    const { number, commodity } = amountParts(text, undefined);
+    const amount = readAmount(ledger, number, commodity);
+    return amount ? `${amount.value} ${amount.commodity}` : text;
+  };
+  const same = (x: string | undefined, y: string | undefined): boolean =>
+    x === y || read(x) === read(y);
+  return (
+    same(a.amount, b.amount) &&
+    a.cost?.kind === b.cost?.kind &&
+    same(a.cost?.amount, b.cost?.amount) &&
+    a.price?.kind === b.price?.kind &&
+    same(a.price?.amount, b.price?.amount)
+  );
+}
 
 /** The parts of a posting that count in a balance, as written. */
 function weighed(c: PageContext, row: Row): Weighed {
