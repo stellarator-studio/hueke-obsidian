@@ -418,6 +418,8 @@ export const es: Messages = {
   "calendar.fold": "Mostrar una semana",
   "calendar.unfold": "Mostrar el mes",
   "calendar.todo": "Por hacer",
+  "calendar.todo.count": "{count}",
+  "calendar.todo.overdue": "{count} vencidos",
   "calendar.todo.more": "{count} más",
   "calendar.month": "{month}/{year}",
   "period.year": "{year}",

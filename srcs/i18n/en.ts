@@ -415,6 +415,8 @@ export const en = {
   "calendar.fold": "Show one week",
   "calendar.unfold": "Show the month",
   "calendar.todo": "To do",
+  "calendar.todo.count": "{count}",
+  "calendar.todo.overdue": "{count} overdue",
   "calendar.todo.more": "{count} more",
   "calendar.month": "{year}-{month}",
   "period.year": "{year}",

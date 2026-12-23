@@ -1,17 +1,17 @@
 // The calendar tab: a month of transactions on the txn-effective axis, in whole weeks, or only the
-// chosen day's week; under it what is waiting (todo.ts); and the chosen day's transactions below:
-// those with a time of day on a timeline, and above it, in one "All day" part, what has none: the
-// transactions over several days and the events covering the day, those written with a date only,
-// and the day's Balance assertions. A day with a Balance assertion has a dot in its top corner, on
-// a phone in its bottom corner, as the bars run along the top there. A statement's closing and due
-// dates are lines of their own before the transactions, and lead to the statement from the chosen
-// day's list. The month is the pinned title, with ‹ › beside it and a month picker under it; with
-// one week shown, ‹ › move by a week. A click on a day chooses it, moving to its month when it is a
-// day before or after; a card opens the transaction. Planned transactions are there too, faint. On
-// a phone the descriptions give way to a dot whose size tells how busy the day is compared with the
-// rest of the ledger. The calendar is precise to the day: a transaction over several days, such as
-// a month's rent, and an event, a transaction with no postings, are bars across their days, like a
-// calendar's all-day events.
+// chosen day's week; above it what is waiting, in one line (todo.ts); and the chosen day's
+// transactions below: those with a time of day on a timeline, and above it, in one "All day" part,
+// what has none: the transactions over several days and the events covering the day, those written
+// with a date only, and the day's Balance assertions. A day with a Balance assertion has a dot in
+// its top corner, on a phone in its bottom corner, as the bars run along the top there. A
+// statement's closing and due dates are lines of their own before the transactions, and lead to the
+// statement from the chosen day's list. The month is the pinned title, with ‹ › beside it and a
+// month picker under it; with one week shown, ‹ › move by a week. A click on a day chooses it,
+// moving to its month when it is a day before or after; a card opens the transaction. Planned
+// transactions are there too, faint. On a phone the descriptions give way to a dot whose size tells
+// how busy the day is compared with the rest of the ledger. The calendar is precise to the day: a
+// transaction over several days, such as a month's rent, and an event, a transaction with no
+// postings, are bars across their days, like a calendar's all-day events.
 
 import type { Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
@@ -225,6 +225,7 @@ export class CalendarTab implements PageTab<CalendarState> {
     const first = weeks[0]?.[0] ?? `${this.#month}-01`;
     const last = weeks.at(-1)?.at(-1) ?? `${this.#month}-28`;
     const days = transactionsBetween(ledger, first, last);
+    this.#todo.render(c, el);
     const grid = createEl(el, "table", { cls: "hueke-calendar" });
     const head = createEl(createEl(grid, "thead"), "tr");
     for (const w of weekdays(weekStart)) createEl(head, "th", { text: t(`weekday.${w}`) });
@@ -309,7 +310,6 @@ export class CalendarTab implements PageTab<CalendarState> {
         c.redraw();
       },
     ).setAttribute("aria-expanded", String(!this.#week));
-    this.#todo.render(c, el);
 
     // The chosen day's transactions; a day outside the month shown is looked up in its own month.
     // A pad's generated transaction is shown on its Balance's card.

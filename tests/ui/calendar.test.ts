@@ -42,6 +42,13 @@ function drawn(view: TodoList | CalendarTab, hueke: Hueke) {
 
 const texts = (el: FakeElement, cls: string): string[] => el.all(cls).map((x) => x.textContent);
 
+/** The list with its rows shown. */
+function opened(hueke: Hueke): ReturnType<typeof drawn> {
+  const list = drawn(new TodoList(), hueke);
+  list.el.one("hueke-todo-line").fire("click");
+  return list;
+}
+
 describe("TodoList", () => {
   const OCCURRED = t("transaction.occurrence.occurred");
   const planned = (date: string, name: string, account = "Expenses:Other"): string => `
@@ -54,8 +61,23 @@ ${date} ! "${name}"
     expect(drawn(new TodoList(), ledger(DECLARATIONS)).el.textContent).toBe("");
   });
 
+  it("is one line, saying how many wait and are overdue, until it is pressed", () => {
+    const records = planned(addDays(today(), -2), "Rent") + planned(today(), "Power");
+    const list = drawn(new TodoList(), ledger(`${DECLARATIONS}${records}`));
+    const line = (): FakeElement => list.el.one("hueke-todo-line");
+    expect(line().textContent).toContain(t("calendar.todo.count", { count: 2 }));
+    expect(texts(line(), "hueke-error")).toEqual([t("calendar.todo.overdue", { count: 1 })]);
+    expect(line().getAttribute("aria-expanded")).toBe("false");
+    expect(list.el.all("hueke-todo-row")).toEqual([]);
+    line().fire("click");
+    expect(line().getAttribute("aria-expanded")).toBe("true");
+    expect(texts(list.el, "hueke-todo-title")).toEqual(["Rent", "Power"]);
+    line().fire("click");
+    expect(list.el.all("hueke-todo-row")).toEqual([]);
+  });
+
   it("says a planned transaction occurred, in the ledger, at once when the check finds nothing", async () => {
-    const list = drawn(new TodoList(), ledger(`${DECLARATIONS}${planned(today(), "Rent")}`));
+    const list = opened(ledger(`${DECLARATIONS}${planned(today(), "Rent")}`));
     expect(texts(list.el, "hueke-todo-title")).toEqual(["Rent"]);
     list.button(OCCURRED).fire("click");
     await settle();
@@ -66,14 +88,14 @@ ${date} ! "${name}"
   });
 
   it("opens the transaction of a row", () => {
-    const list = drawn(new TodoList(), ledger(`${DECLARATIONS}${planned(today(), "Rent")}`));
+    const list = opened(ledger(`${DECLARATIONS}${planned(today(), "Rent")}`));
     list.el.one("hueke-todo-open").fire("click");
     expect(list.popups).toEqual([{ kind: "transaction", id: "~1" }]);
   });
 
   it("shows five, and the rest once asked for", () => {
     const many = [1, 2, 3, 4, 5, 6, 7].map((i) => planned(today(), `Plan ${String(i)}`));
-    const list = drawn(new TodoList(), ledger(`${DECLARATIONS}${many.join("")}`));
+    const list = opened(ledger(`${DECLARATIONS}${many.join("")}`));
     expect(list.el.all("hueke-todo-row")).toHaveLength(5);
     expect(texts(list.el, "hueke-todo-more")).toEqual([t("calendar.todo.more", { count: 2 })]);
     list.el.one("hueke-todo-more").fire("click");
@@ -84,8 +106,7 @@ ${date} ! "${name}"
   it("leads to a statement to pay, which has no button", () => {
     // Closed five days ago, so its label is that day's month.
     const closed = addDays(today(), -5);
-    const list = drawn(
-      new TodoList(),
+    const list = opened(
       ledger(`${DECLARATIONS}
 account Liabilities:CreditCard %card
     primary NTD
@@ -105,6 +126,84 @@ ${addDays(closed, -3)} * "Supermarket"
     expect(list.el.tags("button")).toEqual([]);
     list.el.one("hueke-todo-open").fire("click");
     expect(list.opened).toEqual([statementLink("Liabilities:CreditCard", closed.slice(0, 7))]);
+  });
+
+  describe("the periods of schedules and plans", () => {
+    const RECORD = t("rule.record");
+    const power = (mark: string, from: string): string => `
+schedule %power${mark} "Power"
+    from ${from}
+    every 1 month
+    Expenses:Other   1200 NTD
+    Assets:Cash
+`;
+    const chips = (el: FakeElement): FakeElement[] => el.all("hueke-kind-period");
+
+    it("records one that is overdue, with the form filled in for its day", () => {
+      const day = addDays(today(), -3);
+      const list = opened(ledger(`${DECLARATIONS}${power(" !", day)}`));
+      expect(texts(list.el, "hueke-todo-title")).toEqual(["Power"]);
+      expect(texts(list.el.one("hueke-todo-note"), "hueke-error")).toEqual([day]);
+      expect(chips(list.el).map((x) => x.textContent)).toEqual([t("period.schedule")]);
+      expect(list.el.one("hueke-todo-open").textContent).toContain("1,200");
+      list.button(RECORD).fire("click");
+      expect(list.popups).toEqual([
+        {
+          kind: "form",
+          seed: { mode: "edit", id: `power/${day.slice(0, 7)}`, planned: day },
+        },
+      ]);
+      expect(list.written).toEqual([]);
+    });
+
+    it("opens the page of its rule", () => {
+      const list = opened(ledger(`${DECLARATIONS}${power(" !", today())}`));
+      list.el.one("hueke-todo-open").fire("click");
+      expect(list.opened).toEqual([{ tab: "planning", rule: "power" }]);
+    });
+
+    it("says that one posts itself, with nothing to press", () => {
+      const list = opened(ledger(`${DECLARATIONS}${power("", addDays(today(), 2))}`));
+      expect(list.el.one("hueke-todo-note").textContent).toContain(t("period.posted"));
+      expect(chips(list.el)[0]?.classList.contains("is-posted")).toBe(true);
+      expect(list.el.one("hueke-todo-line").classList.contains("is-quiet")).toBe(true);
+      expect(texts(list.el, "hueke-error")).toEqual([]);
+      expect(list.el.tags("button")).toEqual([]);
+    });
+
+    it("shows what is paid in all for a plan", () => {
+      const list = opened(
+        ledger(`${DECLARATIONS}
+account Liabilities:Loan
+
+installment %phone ! "Phone"
+    principal 1200 NTD
+    count 12
+    method zero-rate
+    fee 50 NTD
+    from ${addDays(today(), 2)}
+    every 1 month
+    Liabilities:Loan   amount
+    Expenses:Other     fee
+    Assets:Cash
+`),
+      );
+      expect(chips(list.el).map((x) => x.textContent)).toEqual([t("period.installment")]);
+      expect(list.el.one("hueke-todo-open").textContent).toContain("150");
+      expect(list.button(RECORD)).toBeDefined();
+    });
+
+    it("marks a planned transaction written for a period, which still says it occurred", () => {
+      const day = today();
+      const list = opened(
+        ledger(`${DECLARATIONS}${power(" !", day)}
+${day} ! %power/${day.slice(0, 7)} "Paying late"
+`),
+      );
+      expect(texts(list.el, "hueke-todo-title")).toEqual(["Paying late"]);
+      expect(chips(list.el).map((x) => x.textContent)).toEqual([t("period.schedule")]);
+      expect(list.button(OCCURRED)).toBeDefined();
+    });
   });
 });
 

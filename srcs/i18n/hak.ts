@@ -406,6 +406,8 @@ export const hak: Messages = {
   "calendar.fold": "淨看一禮拜",
   "calendar.unfold": "看歸隻月",
   "calendar.todo": "愛處理",
+  "calendar.todo.count": "{count} 筆",
+  "calendar.todo.overdue": "過期 {count} 筆",
   "calendar.todo.more": "還有 {count} 筆",
   "calendar.month": "{year} 年 {month} 月",
   "period.year": "{year} 年",

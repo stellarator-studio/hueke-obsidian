@@ -581,6 +581,8 @@ export const nan: Bilingual = {
   "calendar.fold": { hani: "干焦看一禮拜", latn: "Kan-na khuànn tsi̍t lé-pài" },
   "calendar.unfold": { hani: "看規個月", latn: "Khuànn kui kò gue̍h" },
   "calendar.todo": { hani: "愛處理", latn: "Ài tshú-lí" },
+  "calendar.todo.count": { hani: "{count} 筆", latn: "{count} pit" },
+  "calendar.todo.overdue": { hani: "過期 {count} 筆", latn: "Kuè-kî {count} pit" },
   "calendar.todo.more": { hani: "猶有 {count} 筆", latn: "Iáu ū {count} pit" },
   "calendar.month": { hani: "{year} 年 {month} 月", latn: "{year} nî {month} gue̍h" },
   "period.year": { hani: "{year} 年", latn: "{year} nî" },
