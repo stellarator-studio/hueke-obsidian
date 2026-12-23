@@ -138,6 +138,7 @@ export default class HuekePlugin extends Plugin {
       ["reconcile", { tab: "reconcile" }, "command.reconcile"],
       ["flow", { tab: "flow" }, "command.flow"],
       ["reports", { tab: "flow", view: "reports" }, "command.reports"],
+      ["planning", { tab: "planning" }, "command.planning"],
       ["account", { tab: "account" }, "command.account"],
       ["obligations", { tab: "reconcile", view: "obligations" }, "command.obligations"],
       ["query", { tab: "query" }, "command.query"],

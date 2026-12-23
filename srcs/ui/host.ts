@@ -10,7 +10,8 @@ import type { LedgerStore } from "../ledger/store";
 import type { FileEdit } from "../ledger/write";
 
 /** The tabs of the ledger page. */
-export type PageTabName = "calendar" | "reconcile" | "flow" | "account" | "query" | "diagnostics";
+export type PageTabName =
+  "calendar" | "reconcile" | "flow" | "planning" | "account" | "query" | "diagnostics";
 
 /**
  * A place on the ledger page: a tab, with what it shows. Views link to the page with it, and the

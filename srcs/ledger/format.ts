@@ -2,13 +2,33 @@
 // "Output") so a number reads the same in the terminal and in Obsidian. Nothing here changes what
 // the API computed.
 
-import type { Hueke, Id } from "@hueke/hueke";
+import { valueText, type Amount, type Hueke, type Id } from "@hueke/hueke";
 import { accountIndex, commodityIndex, entityIndex } from "./memo";
 
 /** Each commodity's precision, the places its amounts are padded to; 0 for one not listed. */
 export function precisionOf(ledger: Hueke): (commodity: string) => number {
   const commodities = commodityIndex(ledger);
   return (commodity) => commodities.get(commodity)?.precision ?? 0;
+}
+
+/** The places past a commodity's precision that a unit price worked out is written with, at most. */
+const UNIT_PRICE_PLACES = 4;
+
+/** The most places a unit price is written with, however small. */
+const UNIT_PRICE_MOST = 12;
+
+/**
+ * A unit price without its commodity, with more places than an amount: it is multiplied by a
+ * quantity, so `0.21` for `0.2164` would not give the value beside it. One too small for those
+ * places gets enough to show its first digits, rather than `0`.
+ */
+export function roundedUnitPrice(ledger: Hueke, a: Amount): string {
+  let places = precisionOf(ledger)(a.commodity) + UNIT_PRICE_PLACES;
+  if (roundedValue(a.value, places) === "0") {
+    while (places < UNIT_PRICE_MOST && roundedValue(a.value, places) === "0") places++;
+    places += 2;
+  }
+  return valueText(ledger)({ ...a, value: roundedValue(a.value, places) });
 }
 
 /** What a thrown value says, for a message. */

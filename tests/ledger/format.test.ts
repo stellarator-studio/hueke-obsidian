@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { mixedParts, reducedFraction, roundedValue, shownName } from "../../srcs/ledger/format";
+import {
+  mixedParts,
+  reducedFraction,
+  roundedUnitPrice,
+  roundedValue,
+  shownName,
+} from "../../srcs/ledger/format";
 import { diagnosticPlace } from "../../srcs/ledger/place";
 import { postingRows } from "../../srcs/ledger/rows";
 import { statusOf } from "../../srcs/ledger/status";
@@ -68,6 +74,22 @@ describe("roundedValue", () => {
     expect(roundedValue("1000/3", 2)).toBe("333.33");
     expect(roundedValue("-2000/3", 2)).toBe("-666.67");
     expect(roundedValue("1/8", 2)).toBe("0.13");
+  });
+});
+
+describe("roundedUnitPrice", () => {
+  const price = (value: string): string =>
+    roundedUnitPrice(ledger(DECLARATIONS), { value, commodity: "NTD" });
+
+  it("keeps four places more than the commodity's precision", () => {
+    expect(price("0.2164")).toBe("0.2164");
+    expect(price("1/3")).toBe("0.3333");
+    expect(price("4992.6")).toBe("4,992.6");
+  });
+
+  it("gives one too small for those places its first digits, not 0", () => {
+    expect(price("0.0000123456")).toMatch(/^0\.00001\d+$/);
+    expect(price("0")).toBe("0");
   });
 });
 

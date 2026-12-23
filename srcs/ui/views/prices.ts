@@ -38,7 +38,7 @@ function unitPrice(c: PageContext, parent: HTMLElement, a: Amount, written: bool
 }
 
 /** A unit price as typed: digits with `.` as the decimal mark; Core's values read it as written. */
-const typedPrice = (text: string): string | undefined => {
+export const typedPrice = (text: string): string | undefined => {
   const v = text.trim();
   return /^\d+(\.\d+)?$/.test(v) && isPositive(v) ? v : undefined;
 };

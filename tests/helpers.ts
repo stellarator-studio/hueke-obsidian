@@ -264,6 +264,9 @@ export class FakeElement {
       if (e === this) return true;
     return false;
   }
+  get parentElement(): FakeElement | null {
+    return this.parent ?? null;
+  }
   get firstElementChild(): FakeElement | null {
     return this.children.find((c) => c instanceof FakeElement) ?? null;
   }

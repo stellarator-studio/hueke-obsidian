@@ -43,6 +43,7 @@ import {
 import { savedCount, savedObject } from "../../ledger/saved";
 import type { Steps } from "./steps";
 import { OverviewTab } from "./overview";
+import { PlanningTab } from "./planning";
 import { QueryTab } from "./query/tab";
 import { ReconcileTab } from "./reconcile/tab";
 import { TransactionDetails } from "./transaction";
@@ -61,11 +62,20 @@ type Tab = PageTabName;
 const LEDGERS_LISTED = 3;
 
 /** The tabs in the menu's order, a group's tabs together; the diagnostics are not in it. */
-const TABS: readonly Tab[] = ["calendar", "reconcile", "flow", "account", "query", "diagnostics"];
+const TABS: readonly Tab[] = [
+  "calendar",
+  "reconcile",
+  "flow",
+  "planning",
+  "account",
+  "query",
+  "diagnostics",
+];
 const ICONS: Readonly<Record<Tab, string>> = {
   calendar: "calendar-days",
   reconcile: "list-checks",
   flow: "layout-dashboard",
+  planning: "trending-up",
   account: "wallet",
   query: "search",
   diagnostics: "alert-triangle",
@@ -78,6 +88,7 @@ const GROUPS: Readonly<Record<Tab, "ledger" | "lookup" | undefined>> = {
   calendar: "ledger",
   reconcile: "ledger",
   flow: "ledger",
+  planning: "ledger",
   account: "lookup",
   query: "lookup",
   diagnostics: undefined,
@@ -310,6 +321,7 @@ export class LedgerPage extends LedgerPanel {
     calendar: new CalendarTab(),
     reconcile: new ReconcileTab(),
     flow: new OverviewTab(this.host),
+    planning: new PlanningTab(),
     account: new AccountTab(),
     query: new QueryTab(),
     diagnostics: new DiagnosticsTab(),

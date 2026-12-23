@@ -56,6 +56,7 @@ export const nan: Bilingual = {
   "page.tab.calendar": { hani: "月曆", latn: "Gue̍h-li̍k" },
   "page.tab.reconcile": { hani: "對數", latn: "Tuì-siàu" },
   "page.tab.flow": { hani: "總覽", latn: "Tsóng-lám" },
+  "page.tab.planning": { hani: "規劃", latn: "Kui-uē" },
   "page.tab.account": { hani: "口座", latn: "Kháu-tsō" },
   "account.postings": { hani: "分錄", latn: "Hun-lo̍k" },
   "account.balances.at": { hani: "到 {date} 為止的餘額。", latn: "Kàu {date} uî-tsí ê û-gia̍h." },
@@ -303,6 +304,7 @@ export const nan: Bilingual = {
 
   "command.calendar": { hani: "拍開月曆", latn: "Phah-khui gue̍h-li̍k" },
   "command.flow": { hani: "拍開總覽", latn: "Phah-khui tsóng-lám" },
+  "command.planning": { hani: "拍開規劃", latn: "Phah-khui kui-uē" },
   "command.account": { hani: "拍開口座", latn: "Phah-khui kháu-tsō" },
   "command.query": { hani: "拍開查詢", latn: "Phah-khui tshâ-sûn" },
   "command.reconcile": { hani: "拍開對數", latn: "Phah-khui tuì-siàu" },
@@ -688,6 +690,17 @@ export const nan: Bilingual = {
   "commodity.adjust.try": { hani: "試算", latn: "Tshì-sǹg" },
   "commodity.adjust.clear": { hani: "轉去數簿的", latn: "Tńg-khì siàu-phōo--ê" },
   "commodity.adjust.invalid": { hani: "毋是正數", latn: "M̄ sī tsiànn-sòo" },
+  "holdings.title": { hani: "持有", latn: "Tshî-iú" },
+  "holdings.at": { hani: "今仔日，{date}", latn: "Kin-á-ji̍t, {date}" },
+  "holdings.trying": { hani: "當咧試算，袂存", latn: "Tng-leh tshì-sǹg, buē tsûn" },
+  "holdings.value": { hani: "市值", latn: "Tshī-ta̍t" },
+  "holdings.unrealized": { hani: "未實現損益", latn: "Bī-si̍t-hiān sún-ik" },
+  "holdings.unknownCost": { hani: "成本毋知", latn: "Sîng-pún m̄-tsai" },
+  "holdings.leftOut": {
+    hani: "成本毋知，無算入未實現損益：{commodities}",
+    latn: "Sîng-pún m̄-tsai, bô sǹg-ji̍p bī-si̍t-hiān sún-ik: {commodities}",
+  },
+  "holdings.empty": { hani: "無其他的商品。", latn: "Bô kî-thann ê siong-phín." },
   "commodity.fallback": { hani: "備用價數", latn: "Pī-iōng kè-siàu" },
   "commodity.fallback.desc": {
     hani: "數簿內底無換算的根據才用。存佇 Hueke 的設定，無寫入數簿。",

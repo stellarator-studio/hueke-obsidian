@@ -72,7 +72,7 @@ Each view opens from the command palette, as "Hueke: Open ledger", "Hueke: Open 
 
 One ledger in tabs. It opens from Hueke's icon in the ribbon, from the header button of a root file, or from a root file's menu, and each tab has its own command, which opens the page at that tab.
 
-The tabs follow the day's work: write what happened on the **Calendar**, **Reconcile** it with the bank, and look back in the **Overview**; then those to look things up: **Account** and **Query**. The diagnostics open from the status bar, the settings menu or their command.
+The tabs follow the day's work: write what happened on the **Calendar**, **Reconcile** it with the bank, look back in the **Overview**, and look ahead in **Planning**; then those to look things up: **Account** and **Query**. The diagnostics open from the status bar, the settings menu or their command.
 
 - The ledger is chosen from the settings menu, which the page's name in the view's title opens, or in "Manage ledgers"; that menu also has the ledger's settings and Hueke's. The ⋯ menu shows the catalog, and the eye button in the header hides the amounts.
 - The view's header names the tab after the page, as a note's names its folder (`Hueke ledger / Calendar`).
@@ -114,6 +114,14 @@ The chosen period as the pinned title, between ‹ ›, which all its views but 
 - **Account changes**: how much each account changed in the chosen period, on the accounting time, as a tree.
 - **Cash flow**: each asset account's net change in the chosen period, on the effective time, as a tree.
 - **Custom**: saved queries grouped by account, entity, tag, time period or metadata, totalled or counted, as a table or bar chart, saved in the plugin settings. A report's accounts and filters are its conditions.
+
+#### Planning
+
+What is estimated, as of today. For now, the holdings: every commodity in the asset accounts but the one they are valued in, stocks and foreign cash alike.
+
+- Two cards have the market value in all, and the unrealized gain with its rate and the cost. Each commodity has its value, quantity, unit price and gain, the largest value first. It is valued in the report commodity, or in another chosen from the menu.
+- What cannot be converted, or whose cost the ledger does not tell, says so, and is listed as left out of the totals. The fallback prices and the reference rates give a value now, never a cost.
+- A click on a commodity opens a field to try out another unit price, which counts at once in the totals and in what is converted through that commodity. It is never saved.
 
 #### Query
 

@@ -302,6 +302,7 @@ describe("LedgerPage menus", () => {
       "ledger / Calendar ✓",
       "ledger / Reconcile",
       "ledger / Overview",
+      "ledger / Planning",
       "lookup / Account",
       "lookup / Query",
     ]);
@@ -315,7 +316,7 @@ describe("LedgerPage menus", () => {
       transaction: { id: "t_lunch" },
     });
     expect(entries(page)[0]).toBe("ledger / Calendar ✓");
-    expect(entries(page)).toHaveLength(5);
+    expect(entries(page)).toHaveLength(6);
   });
 
   it("lists the tabs in its own menu too, with the catalog and what adds to the ledger", () => {
@@ -327,6 +328,7 @@ describe("LedgerPage menus", () => {
       "ledger / Calendar ✓",
       "ledger / Reconcile",
       "ledger / Overview",
+      "ledger / Planning",
       "lookup / Account",
       "lookup / Query",
       "lookup / Catalog",
