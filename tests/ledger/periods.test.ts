@@ -1,9 +1,9 @@
 // Periods of schedules and installment plans that Core posts by itself: which transactions they
-// are.
+// are, and what their rule says of them.
 
-import { Hueke, parse } from "@hueke/hueke";
+import { Hueke, parse, type Transaction } from "@hueke/hueke";
 import { describe, expect, it } from "vitest";
-import { isPosted } from "../../srcs/ledger/periods";
+import { isPosted, rulePeriod } from "../../srcs/ledger/periods";
 import { DECLARATIONS } from "../helpers";
 
 const NOW = "2026-12-10";
@@ -47,6 +47,12 @@ function load(text: string, now = NOW): Hueke {
   return hueke;
 }
 
+function of(ledger: Hueke, id: string): Transaction {
+  const tx = ledger.transactions.find((t) => t.id === id);
+  if (!tx) throw new Error(`no transaction ${id}`);
+  return tx;
+}
+
 describe("periods Core posted", () => {
   it("are told from what is written", () => {
     const ledger = load(TEXT);
@@ -57,5 +63,17 @@ describe("periods Core posted", () => {
       ["dollars/2026-12", true],
       ["rent/2026-12", true],
     ]);
+  });
+});
+
+describe("what a rule says of a period", () => {
+  it("follows the day an override gives the period", () => {
+    const text = TEXT.replace(
+      "    Expenses:Housing   15000 NTD",
+      "    override 2026-12 date 2026-12-08\n    Expenses:Housing   15000 NTD",
+    );
+    const ledger = load(text);
+    const day = (id: string) => rulePeriod(ledger, of(ledger, id))?.record.effective;
+    expect([day("rent/2026-11"), day("rent/2026-12")]).toEqual(["2026-11-05", "2026-12-08"]);
   });
 });

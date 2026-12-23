@@ -1,5 +1,6 @@
-// The planning tab: what is estimated, not what has happened. For now, the holdings: every
-// commodity held but the one they are valued in, with its value today and its unrealized gain,
+// The planning tab: what is estimated, not what has happened, in two views: the holdings, and the
+// schedules and installment plans (rule.ts), one of which opens in their place. The holdings:
+// every commodity held but the one they are valued in, with its value today and its unrealized gain,
 // under the totals. A click on one opens a field to try out another unit price, which counts in
 // its row and the totals until cleared, or until the ledger or the commodity they are valued in
 // changes; it is never saved.
@@ -9,25 +10,36 @@ import { t } from "../../i18n";
 import { today } from "../../ledger/calendar";
 import { holdingQuotes, holdingTotals, positions, type Position } from "../../ledger/holdings";
 import { commodityIndex } from "../../ledger/memo";
+import { findRule } from "../../ledger/period-list";
 import { isReference } from "../../ledger/rates";
 import { savedObject, savedText } from "../../ledger/saved";
 import { reportCommodity } from "../../ledger/valuation";
 import { activatable, clear, createDiv, createEl, createSpan } from "../dom";
 import { ratioText } from "./chart";
-import { amountInto, button, commodityMenu } from "./controls";
+import { amountInto, button, commodityMenu, iconButton, tabStrip } from "./controls";
 import { amountTone } from "./feed";
 import { gainInto, unitPriceInto, valueInto } from "./figures";
-import type { PageContext, PageTab } from "./page";
+import type { HeaderSlots, PageContext, PageTab } from "./page";
 import { typedPrice } from "./prices";
+import { ruleList, ruleName, RulePeriods } from "./rule";
 import { toneClasses } from "./timeline";
 
 interface PlanningState {
   /** The commodity the holdings are valued in, "" for the report commodity of the settings. */
   readonly quote: string;
+  readonly view: PlanningView;
+  /** The schedule or installment plan open, by its anchor; "" for the list of them. */
+  readonly rule: string;
 }
+
+const VIEWS = ["holdings", "rules"] as const;
+type PlanningView = (typeof VIEWS)[number];
 
 export class PlanningTab implements PageTab<PlanningState> {
   #quote = "";
+  #view: PlanningView = "holdings";
+  #rule = "";
+  readonly #periods = new RulePeriods();
   /** The unit prices tried out, by commodity. */
   readonly #trials = new Map<string, string>();
   /** The ledger and the commodity the trials are for. */
@@ -39,18 +51,64 @@ export class PlanningTab implements PageTab<PlanningState> {
   #invalid = false;
 
   parse(state: unknown): PlanningState {
-    return { quote: savedText(savedObject(state), "quote", "") };
+    const saved = savedObject(state);
+    const view = savedText(saved, "view", "");
+    return {
+      quote: savedText(saved, "quote", ""),
+      // The schedules and the plans were a view each.
+      view:
+        view === "schedule" || view === "installment"
+          ? "rules"
+          : (VIEWS.find((v) => v === view) ?? "holdings"),
+      rule: savedText(saved, "rule", ""),
+    };
   }
 
   save(): PlanningState {
-    return { quote: this.#quote };
+    return { quote: this.#quote, view: this.#view, rule: this.#rule };
   }
 
   restore(state: PlanningState): void {
     this.#quote = state.quote;
+    this.#view = state.view;
+    this.#rule = state.rule;
   }
 
   render(c: PageContext, el: HTMLElement): void {
+    if (this.#rule !== "") this.#periods.render(c, el, this.#rule);
+    else if (this.#view === "holdings") this.#drawHoldings(c, el);
+    else {
+      ruleList(c, el, "schedule");
+      ruleList(c, el, "installment");
+    }
+  }
+
+  /** The views; with a rule open, its name after the way back to the lists. */
+  header(c: PageContext, slots: HeaderSlots): void {
+    if (this.#rule === "") {
+      tabStrip(
+        createDiv(slots.below, { cls: "hueke-mode-bar" }),
+        VIEWS.map((v) => [v, t(v === "holdings" ? "holdings.title" : "planning.rules")] as const),
+        this.#view,
+        (value) => {
+          c.navigate(() => {
+            this.#view = VIEWS.find((v) => v === value) ?? "holdings";
+          });
+        },
+      );
+      return;
+    }
+    const rule = findRule(c.ledger, this.#rule);
+    iconButton(slots.left, "chevron-left", t("planning.rules"), () => {
+      c.navigate(() => {
+        this.#view = "rules";
+        this.#rule = "";
+      });
+    });
+    slots.title.append(rule ? ruleName(rule) : `%${this.#rule}`);
+  }
+
+  #drawHoldings(c: PageContext, el: HTMLElement): void {
     const at = today();
     const report = reportCommodity(c.ledger, c.host.settings().reportCommodity);
     const choices = report === undefined ? [] : holdingQuotes(c.ledger, report);

@@ -1,0 +1,154 @@
+/* A schedule or an installment plan with its periods, and the lists of them, on the
+   planning tab: one row a period, its amount at the right, what it changes under it. */
+
+/* Names beside what they say on a phone too, so that the periods start higher up. */
+.hueke-facts.hueke-rule-facts {
+  grid-template-columns: max-content 1fr;
+  gap: var(--size-2-2) var(--size-4-4);
+}
+
+.hueke-facts.hueke-rule-facts dd {
+  display: block;
+  margin-bottom: 0;
+}
+
+/* A line of the template: the account, then its amount at the right, its chips under them. */
+.hueke-rule-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--size-2-1) var(--size-4-3);
+}
+
+.hueke-rule-line + .hueke-rule-line {
+  margin-top: var(--size-2-2);
+}
+
+.hueke-rule-word {
+  color: var(--text-muted);
+}
+
+.hueke-rule-own {
+  grid-column: 1 / -1;
+}
+
+.hueke-facts.hueke-rule-facts dd:has(> .hueke-chip),
+.hueke-rule-own {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+}
+
+.hueke-rule-bar {
+  height: var(--size-2-3);
+  margin-top: var(--size-4-3);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-border);
+  overflow: hidden;
+}
+
+.hueke-rule-bar > div {
+  height: 100%;
+  background: var(--hueke-period);
+}
+
+.hueke-rule-progress {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Over a list of schedules or plans: its name. */
+.hueke-rules-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-2);
+}
+
+.hueke-rules-head h4 {
+  margin: 0;
+}
+
+.hueke-rule-later {
+  margin-bottom: var(--size-4-2);
+}
+
+.hueke-period {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--size-2-1) var(--size-4-3);
+  padding: var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.hueke-period.is-clickable {
+  cursor: var(--cursor);
+}
+
+.hueke-period.is-clickable:hover {
+  background: var(--background-modifier-hover);
+}
+
+.hueke-period-name,
+.hueke-period-about,
+.hueke-period-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-2-1) var(--size-4-2);
+}
+
+/* One width for one digit and two, so the labels line up. */
+.hueke-period-number {
+  justify-content: center;
+  min-width: 3em;
+  text-align: center;
+}
+
+.hueke-period-label {
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+}
+
+.hueke-period-about,
+.hueke-period-changes {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* Not in the color of the rule's kind: orange would read as not cleared. */
+.hueke-period-changes {
+  color: var(--text-normal);
+}
+
+/* What has not happened is grey, its amount and its chip too; what will not is struck out. */
+.hueke-period:is(.is-upcoming, .is-skipped, .is-cancelled) {
+  --hueke-period: var(--text-muted);
+
+  color: var(--text-muted);
+}
+
+.hueke-period:is(.is-upcoming, .is-skipped, .is-cancelled) .hueke-kind-period {
+  --hueke-period: var(--text-muted);
+}
+
+.hueke-period:is(.is-upcoming, .is-skipped, .is-cancelled) > .hueke-period-changes,
+.hueke-period:is(.is-upcoming, .is-skipped, .is-cancelled, .is-next) > .hueke-amount {
+  color: var(--text-muted);
+}
+
+.hueke-period:is(.is-skipped, .is-cancelled) :is(.hueke-period-label, .hueke-amount) {
+  text-decoration: line-through;
+}
+
+.hueke-period.is-overdue .hueke-period-state {
+  color: var(--hueke-error);
+}

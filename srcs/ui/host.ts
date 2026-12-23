@@ -45,6 +45,8 @@ export type PageLink =
       /** The date as of which, a local date; today without it. */
       readonly at?: string;
     }
+  /** The planning tab on one schedule or installment plan, by its anchor, with its periods. */
+  | { readonly tab: "planning"; readonly rule: string }
   /** The query tab with these conditions. */
   | { readonly tab: "query"; readonly filters: Filters }
   /** The calendar on one day, a local date, in its month. */

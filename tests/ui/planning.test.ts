@@ -227,7 +227,7 @@ describe("a price tried out", () => {
     attempt("AAPL", "6000");
     page.reload(ledger(TEXT));
     expect(el.textContent).toContain(t("holdings.trying"));
-    expect(tab.save()).toEqual({ quote: "" });
+    expect(tab.save()).toEqual({ quote: "", view: "holdings", rule: "" });
   });
 });
 
@@ -254,9 +254,9 @@ describe("what the holdings are valued in", () => {
     ]);
     value("USD");
     expect(totals()[0]).toMatch(/USD$/);
-    expect(tab.save()).toEqual({ quote: "USD" });
+    expect(tab.save()).toEqual({ quote: "USD", view: "holdings", rule: "" });
     value("NTD");
-    expect(tab.save()).toEqual({ quote: "" });
+    expect(tab.save()).toEqual({ quote: "", view: "holdings", rule: "" });
   });
 
   it("comes back with the saved state, or is the report commodity when the ledger has no such", () => {
@@ -267,7 +267,7 @@ describe("what the holdings are valued in", () => {
     tab.restore(tab.parse({ quote: "EUR" }));
     draw();
     expect(totals()[0]).toBe("99,200 NTD");
-    expect(tab.parse(undefined)).toEqual({ quote: "" });
-    expect(tab.parse({ quote: 3 })).toEqual({ quote: "" });
+    expect(tab.parse(undefined)).toEqual({ quote: "", view: "holdings", rule: "" });
+    expect(tab.parse({ quote: 3 })).toEqual({ quote: "", view: "holdings", rule: "" });
   });
 });

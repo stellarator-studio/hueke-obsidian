@@ -21,6 +21,7 @@ import {
   type ModuleView,
 } from "../../ledger/module";
 import { optionStates, OPTION_NAMES, type OptionName } from "../../ledger/options";
+import { findRule } from "../../ledger/period-list";
 import { placeOf, placeText, type Place } from "../../ledger/place";
 import { tokens } from "../../ledger/tokens";
 import { activatable, clear, createDiv, createEl, createSpan } from "../dom";
@@ -464,10 +465,16 @@ export class ModuleReader {
       }
       case "schedule":
       case "installment":
-      case "rule":
-        if (item.anchor) part(`%${item.anchor.name}`, "hueke-tok-anchor");
+      case "rule": {
+        const id = item.anchor?.name;
+        const e = id === undefined ? undefined : part(`%${id}`, "hueke-tok-anchor");
+        if (e && id !== undefined && ledger && root !== undefined && findRule(ledger, id))
+          popup(e, () => {
+            this.host.openPage(root, { tab: "planning", rule: id });
+          });
         if (item.tail?.description !== undefined) part(item.tail.description);
         return;
+      }
       case "module":
         part(
           [...item.args, ...(item.description === undefined ? [] : [item.description])].join(" "),

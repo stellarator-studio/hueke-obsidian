@@ -46,6 +46,7 @@ import { statusIcon } from "./status";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { icon } from "../icons";
 import { amountInto, amountText, button, entityChip, iconButton, table } from "./controls";
+import { ruleOf } from "../../ledger/periods";
 import { isWritable } from "../../ledger/write";
 import { WriteFlow } from "./write";
 
@@ -303,7 +304,7 @@ function eventMembers(c: PageContext, el: HTMLElement, tx: Transaction): void {
 }
 
 /** A primary tag as a chip, which opens the tag. */
-function primaryChip(c: PageContext, el: HTMLElement, tag: string): void {
+export function primaryChip(c: PageContext, el: HTMLElement, tag: string): void {
   const chip = createSpan(el, {
     cls: "hueke-chip hueke-primary-tag hueke-link",
     text: `^${tag}`,
@@ -343,7 +344,14 @@ function details(
   const kind = transactionKind(ledger, tx);
   if (kind || (tx.description !== undefined && tx.description !== "")) {
     const title = createDiv(head, { cls: "hueke-form-title" });
-    if (kind) kindChip(title, kind);
+    if (kind) {
+      const chip = kindChip(title, kind);
+      const rule = ruleOf(ledger, tx);
+      if (rule)
+        activatable(chip, () => {
+          c.open({ tab: "planning", rule: rule.record.id });
+        });
+    }
     if (tx.description !== undefined && tx.description !== "")
       createSpan(title, { cls: "hueke-read-title", text: tx.description });
   }
@@ -487,7 +495,7 @@ function postingHead(c: PageContext, box: HTMLElement, tx: Transaction, p: Posti
 }
 
 /** A posting's own tags: Core gives it its transaction's too, shown once above. */
-function ownTags(tx: Transaction, p: Posting): readonly Tag[] {
+export function ownTags(tx: Pick<Transaction, "tags">, p: Pick<Posting, "tags">): readonly Tag[] {
   const inherited = new Set(tx.tags.map(tagKey));
   return p.tags.filter((x) => !inherited.has(tagKey(x)));
 }
@@ -572,7 +580,7 @@ function breakdown(
  * Tag chips that open the tag: a plain tag's query; a payment's statement; another scope's linked
  * records, by anchor, except `system`'s.
  */
-function tagChips(c: PageContext, el: HTMLElement, tags: readonly Tag[]): void {
+export function tagChips(c: PageContext, el: HTMLElement, tags: readonly Tag[]): void {
   for (const x of tags) {
     // A `system` tag marks what Core generates, such as a pad's transaction; it links nothing.
     if (x.scope === "system") {

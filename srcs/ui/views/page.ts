@@ -1022,6 +1022,7 @@ function linkState(link: PageLink): Record<string, unknown> {
     };
   else if (link.tab === "reconcile" && "view" in link)
     state.reconcile = { view: link.view, account: "" };
+  else if ("rule" in link) state.planning = { rule: link.rule };
   else if ("view" in link) state.flow = { view: link.view };
   // A new query opens on its summary, with its donuts' own side.
   else if ("filters" in link)

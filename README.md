@@ -118,11 +118,20 @@ The chosen period as the pinned title, between ‹ ›, which all its views but 
 
 #### Planning
 
-What is estimated, as of today. For now, the holdings: every commodity in the asset accounts but the one they are valued in, stocks and foreign cash alike.
+What is estimated or still to come, as of today, in two views chosen as tabs: the holdings, and the schedules and installment plans (**Recurring & installments**).
+
+**Holdings**: every commodity in the asset accounts but the one they are valued in, stocks and foreign cash alike.
 
 - Two cards have the market value in all, and the unrealized gain with its rate and the cost. Each commodity has its value, quantity, unit price and gain, the largest value first. It is valued in the report commodity, or in another chosen from the menu.
 - What cannot be converted, or whose cost the ledger does not tell, says so, and is listed as left out of the totals. The fallback prices and the reference rates give a value now, never a cost.
 - A click on a commodity opens a field to try out another unit price, which counts at once in the totals and in what is converted through that commodity. It is never saved.
+
+**Recurring & installments**: the schedules, then the installment plans, each with how it repeats, its next period or how many are overdue, and for a plan how many of its periods have happened. A click opens one:
+
+- What it says: how it repeats, from when until when, its accounts and amounts, whether it posts by itself or waits to be recorded, and the periods it skips or changes. A plan also has its principal, interest and fee, and what is repaid and left.
+- Its periods, the latest first, each with its number, day, state and amount, and what it has otherwise than the schedule or plan says. One with a transaction opens it.
+
+Hueke posts the periods up to today in the ledger's time zone; the ledger loads again when the day changes.
 
 #### Query
 

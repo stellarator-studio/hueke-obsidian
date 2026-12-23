@@ -536,7 +536,7 @@ export const drawFigure = (el: HTMLElement, f: Figure): void => {
   figure(el, f, "");
 };
 
-function figure(el: HTMLElement, f: Figure, cls: string): void {
+export function figure(el: HTMLElement, f: Figure, cls: string): void {
   const span = createSpan(el, {
     cls: `hueke-amount ${cls}${f.parts ? "" : toneClass(f)}${f.derived === true ? " hueke-derived" : ""}`,
     ...((f.derived === true || f.exact !== undefined) && {

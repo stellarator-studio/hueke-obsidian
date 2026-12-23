@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { t } from "../../srcs/i18n";
 import { transactionIndex } from "../../srcs/ledger/memo";
 import { transactionCard } from "../../srcs/ui/views/feed";
+import { TransactionDetails } from "../../srcs/ui/views/transaction";
 import { contextOf, DECLARATIONS, surface } from "../helpers";
 
 const TEXT = `${DECLARATIONS}
@@ -44,5 +45,13 @@ describe("the chip of a period", () => {
     expect(chip("rent/2026-12")).toEqual([t("period.schedule"), true]);
     expect(chip("rent/2026-11")).toEqual([t("period.schedule"), false]);
     expect(chip("lunch")).toBeUndefined();
+  });
+
+  it("opens the schedule from the transaction's details", () => {
+    const { c, opened } = contextOf(load());
+    const { el, html } = surface();
+    new TransactionDetails("rent/2026-12").render(c, html);
+    el.one("hueke-kind-period").fire("click");
+    expect(opened).toEqual([{ tab: "planning", rule: "rent" }]);
   });
 });

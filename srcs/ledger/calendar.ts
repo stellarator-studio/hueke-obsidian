@@ -47,6 +47,9 @@ export function dayIn(timezone: string, now: Date): string {
   return `${of("year").padStart(4, "0")}-${of("month")}-${of("day")}`;
 }
 
+/** Today where the ledger is: the day its schedules post their periods up to. */
+export const todayIn = (ledger: Hueke): string => dayIn(ledger.settings.timezone, new Date());
+
 /** "2026-11" for the month containing a local date "2026-11-03". */
 export const monthOf = (date: string): string => date.slice(0, 7);
 
