@@ -73,7 +73,14 @@ export type PopupLink =
   | { readonly kind: "account"; readonly id: string }
   | { readonly kind: "form"; readonly seed: FormSeed }
   | { readonly kind: "balanceForm"; readonly seed: BalanceSeed }
-  | { readonly kind: "accountForm"; readonly seed: AccountSeed };
+  | { readonly kind: "accountForm"; readonly seed: AccountSeed }
+  | { readonly kind: "ruleForm"; readonly seed: RuleSeed };
+
+/** What the form of a schedule or an installment plan starts from: a new one, or one to change. */
+export interface RuleSeed {
+  readonly kind: "schedule" | "installment";
+  readonly id?: string;
+}
 
 /**
  * What the transaction form starts from: a new transaction, on a day and with a first account

@@ -30,7 +30,7 @@ interface FootOptions {
   read?(): boolean;
   /** Whether the form is not filled in yet: there is nothing to write, nor to say about it. */
   unfilled?(): boolean;
-  patch(): TextPatch;
+  patch(): TextPatch | readonly TextPatch[];
   /** Runs once it is written and the form closed, such as to use what was added. */
   written?(): void;
   /**

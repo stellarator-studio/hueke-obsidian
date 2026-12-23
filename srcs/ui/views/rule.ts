@@ -222,6 +222,9 @@ export function ruleList(c: PageContext, parent: HTMLElement, kind: AnyRule["kin
   const el = createDiv(parent, { cls: "hueke-section" });
   const head = createDiv(el, { cls: "hueke-rules-head" });
   createEl(head, "h4", { text: t(`rule.list.${kind}`) });
+  button(head, t(`ruleForm.new.${kind}`), () => {
+    c.popup({ kind: "ruleForm", seed: { kind } });
+  }).classList.add("hueke-rule-new");
   if (rules.length === 0) {
     createDiv(el, { cls: "hueke-empty", text: t(`rule.none.${kind}`) });
     return;

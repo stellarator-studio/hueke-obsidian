@@ -60,7 +60,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Over a list of schedules or plans: its name. */
+.hueke-form input.hueke-form-count {
+  width: 4.5em;
+}
+
+/* Over a list of schedules or plans: its name, and what adds one. */
 .hueke-rules-head {
   display: flex;
   align-items: center;

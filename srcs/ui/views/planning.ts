@@ -99,6 +99,7 @@ export class PlanningTab implements PageTab<PlanningState> {
       return;
     }
     const rule = findRule(c.ledger, this.#rule);
+    const kind = rule?.kind ?? "schedule";
     iconButton(slots.left, "chevron-left", t("planning.rules"), () => {
       c.navigate(() => {
         this.#view = "rules";
@@ -106,6 +107,10 @@ export class PlanningTab implements PageTab<PlanningState> {
       });
     });
     slots.title.append(rule ? ruleName(rule) : `%${this.#rule}`);
+    if (rule)
+      iconButton(slots.right, "pencil", t(`ruleForm.edit.${kind}`), () => {
+        c.popup({ kind: "ruleForm", seed: { kind, id: rule.record.id } });
+      });
   }
 
   #drawHoldings(c: PageContext, el: HTMLElement): void {

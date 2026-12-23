@@ -48,6 +48,7 @@ import { QueryTab } from "./query/tab";
 import { ReconcileTab } from "./reconcile/tab";
 import { TransactionDetails } from "./transaction";
 import { TransactionForm } from "./form";
+import { RuleForm } from "./rule-form";
 import { BalanceForm } from "./balance-form";
 import { AccountForm } from "./account-form";
 import { LedgerManager } from "./manage-ledgers";
@@ -826,7 +827,9 @@ export class LedgerPage extends LedgerPanel {
                     ? new BalanceForm(link.seed)
                     : link.kind === "accountForm"
                       ? new AccountForm(link.seed)
-                      : new LedgerOptions();
+                      : link.kind === "ruleForm"
+                        ? new RuleForm(link.seed)
+                        : new LedgerOptions();
     let body: HTMLElement | undefined;
     let heading: HTMLElement | undefined;
     let tools: HTMLElement | undefined;
