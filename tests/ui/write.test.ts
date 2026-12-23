@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addTransaction,
   check,
@@ -29,11 +29,28 @@ import {
   FakeElement,
   focused,
   ledger,
-  left,
   listed,
-  settle,
   surface,
 } from "../helpers";
+
+// The tests move the clock on instead of waiting; it also goes on by itself, for a write awaited.
+// `left` and `settle` below take the place of those in the helpers, which wait in real time.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const wait = async (ms: number): Promise<void> => {
+  await vi.advanceTimersByTimeAsync(ms);
+};
+/** Longer than typing pauses before the fields are read. */
+const paused = (): Promise<void> => wait(430);
+/** Longer than a form's field waits, once left, before its chip comes back. */
+const left = (): Promise<void> => wait(70);
+/** Lets a write under way finish: the check waits for one turn of timers first. */
+const settle = (): Promise<void> => wait(10);
 
 const MAIN = `${DECLARATIONS}
 2026-10-11 * %t_taxi "Taxi"
@@ -253,9 +270,6 @@ describe("WriteFlow guards and checks", () => {
     expect(onWritten).not.toHaveBeenCalled();
   });
 });
-
-/** Longer than typing pauses before the fields are read. */
-const paused = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 430));
 
 /** The text field of a date, in the box it is drawn in. */
 const dateIn = (box: FakeElement): FakeElement[] =>
