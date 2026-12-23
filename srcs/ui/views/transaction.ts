@@ -13,6 +13,7 @@ import {
   setOccurrence,
   type Breakdown,
   type Figure,
+  type Hueke,
   type Posting,
   type Reference,
   type Tag,
@@ -35,7 +36,7 @@ import { isPadTransaction } from "../../ledger/assertions";
 import { groupOf, pairedPayment, shownTransaction, withPayment } from "../../ledger/groups";
 import { obligationOf, shownAccount } from "../../ledger/navigation";
 import { linkedSubject } from "../../ledger/linked";
-import { accountOpener, groupChip, subjectMark } from "./feed";
+import { accountOpener, groupChip, periodKind, subjectMark } from "./feed";
 import { definedAnchor, isEvent, isWrittenId, membersOf } from "../../ledger/events";
 import { kindChip, linkMark, type CardKind } from "./timeline";
 import { anchorOfKey, keyOfPrimary, primaryOfKey, tagKey, tagText } from "../../ledger/tags";
@@ -271,13 +272,14 @@ export function sourceLink(c: PageContext, el: HTMLElement, place: Place): void 
 }
 
 /**
- * The chip of a transaction's kind in its title: an event or what a Balance's pad generated; none
- * else. A transaction converted from a group ledger has its chip on its shared account.
+ * The chip of a transaction's kind in its title: an event, what a Balance's pad generated, or a
+ * period of a schedule or an installment plan; none else. A transaction converted from a
+ * group ledger has its chip on its shared account.
  */
-function transactionKind(tx: Transaction): CardKind | undefined {
+function transactionKind(ledger: Hueke, tx: Transaction): CardKind | undefined {
   if (isEvent(tx)) return { text: t("event.kind"), cls: "hueke-kind-event" };
   if (isPadTransaction(tx)) return { text: "balance", cls: "hueke-kind-balance" };
-  return undefined;
+  return periodKind(ledger, tx).kind;
 }
 
 /**
@@ -338,7 +340,7 @@ function details(
 ): void {
   const { ledger } = c;
   const head = createDiv(form, { cls: "hueke-form-head" });
-  const kind = transactionKind(tx);
+  const kind = transactionKind(ledger, tx);
   if (kind || (tx.description !== undefined && tx.description !== "")) {
     const title = createDiv(head, { cls: "hueke-form-title" });
     if (kind) kindChip(title, kind);

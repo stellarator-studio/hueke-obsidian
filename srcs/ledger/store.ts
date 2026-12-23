@@ -7,6 +7,7 @@
 // and most are never shown in a session.
 
 import { check, parse, type Diagnostic, type Hueke, type ModuleData } from "@hueke/hueke";
+import { dayIn } from "./calendar";
 import { countTransactions } from "./files";
 import { messageOf } from "./format";
 import { collect, initLedger, type Parsed } from "./load";
@@ -82,7 +83,15 @@ export class LedgerStore {
   constructor(
     private readonly files: LedgerFiles,
     private readonly settings: () => LoadSettings,
+    private readonly now: () => Date = () => new Date(),
   ) {}
+
+  /** Reloads when a ledger shown was loaded on another day, and its schedules post their periods. */
+  checkDay(): void {
+    if (this.#running) return;
+    const now = this.now();
+    if ([...this.ledgers.values()].some((e) => !isCurrent(e.ledger, now))) void this.reload();
+  }
 
   /**
    * Calls `listener` after every reload that changed something; returns a function that stops
@@ -135,6 +144,7 @@ export class LedgerStore {
     const generation = ++this.#generation;
     this.#running = true;
     const { scope, strict } = this.settings();
+    const now = this.now();
     try {
       const texts = new Map<string, string | undefined>();
       const read = async (path: string): Promise<string | undefined> => {
@@ -193,7 +203,12 @@ export class LedgerStore {
         if (!roots.has(root)) continue;
         const before = this.#loads.get(root);
         const asked = reads.get(root) ?? new Map<string, string | undefined>();
-        if (!fresh && before?.strict === strict && sameReads(before.reads, asked)) {
+        if (
+          !fresh &&
+          before?.strict === strict &&
+          sameReads(before.reads, asked) &&
+          (!before.entry || isCurrent(before.entry.ledger, now))
+        ) {
           if (before.entry) ledgers.set(root, before.entry);
           if (before.failure !== undefined) failures.set(root, before.failure);
           loads.set(root, before);
@@ -231,7 +246,7 @@ export class LedgerStore {
         const next = new Map(this.ledgers);
         const failed = new Map(this.failures);
         try {
-          const ledger = initLedger(root, files, { strict });
+          const ledger = initLedger(root, files, { strict, now: now.toISOString() });
           const entry: LedgerEntry = {
             root,
             ledger,
@@ -324,6 +339,12 @@ interface LedgerLoad {
   readonly failure?: string;
   readonly strict: boolean;
   readonly reads: ReadonlyMap<string, string | undefined>;
+}
+
+/** Whether the day a ledger was loaded on is still the day, or makes no difference to it. */
+function isCurrent(ledger: Hueke, now: Date): boolean {
+  const posts = [...ledger.schedules, ...ledger.installments].some((r) => r.automatic);
+  return !posts || ledger.today === dayIn(ledger.settings.timezone, now);
 }
 
 /** Whether a ledger asked for the same files and read the same text in each. */

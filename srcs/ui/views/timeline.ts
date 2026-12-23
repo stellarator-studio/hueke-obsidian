@@ -244,8 +244,8 @@ export function linkMark(el: HTMLElement, m: LinkMark, inline = false): void {
 export type CardEntity = ChipEntity;
 
 /**
- * A chip in place of a card's state, naming a record that is not an ordinary transaction, such as
- * a Balance assertion: its keyword, in a color of its kind.
+ * A chip after a card's state, naming what kind of record it is, such as a Balance assertion or a
+ * period of a schedule: its keyword or name, in a color of its kind.
  */
 export interface CardKind {
   readonly text: string; // "balance"
@@ -257,7 +257,7 @@ export interface CardKind {
 
 export interface Card {
   readonly status?: StatusKind;
-  /** Drawn in place of the state. */
+  /** Drawn after the state. */
   readonly kind?: CardKind;
   readonly time?: string; // time of day, "12:30"
   /** The time's zone, as a chip before the time, when it is not the ledger's. */
@@ -324,8 +324,8 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
   activatable(box, c.onOpen, "button");
   const meta = createDiv(box, { cls: "hueke-card-meta" });
   const when = createDiv(meta, { cls: "hueke-card-when" });
+  if (c.status) statusIcon(when, c.status);
   if (c.kind) kindChip(when, c.kind);
-  else if (c.status) statusIcon(when, c.status);
   if (c.zone !== undefined) zoneChip(when, c.zone);
   if (c.time !== undefined) createSpan(when, { cls: "hueke-card-time", text: c.time });
   for (const e of c.entities ?? []) entityChip(when, e);

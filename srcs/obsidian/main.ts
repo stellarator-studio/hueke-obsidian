@@ -283,6 +283,12 @@ export default class HuekePlugin extends Plugin {
         }),
       );
       void this.store.reload();
+      // Schedules post their periods by the day; also after the device was asleep.
+      this.registerInterval(
+        window.setInterval(() => {
+          this.store.checkDay();
+        }, 60_000),
+      );
       void this.#ensureCatalog();
       this.#updateNewTabs();
       // The tabs restored at start-up, or open when the plugin is enabled, stay as they were.

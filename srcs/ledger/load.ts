@@ -13,6 +13,8 @@ export interface Parsed {
 
 interface LoadOptions {
   readonly strict?: boolean;
+  /** The time it is, or the day: periods are posted up to then. */
+  readonly now?: string;
 }
 
 /**
@@ -50,7 +52,10 @@ export function initLedger(
   parsed: ReadonlyMap<SourcePath, Parsed>,
   options: LoadOptions = {},
 ): Hueke {
-  const ledger = new Hueke(options.strict === true ? { strict: true } : {});
+  const ledger = new Hueke({
+    ...(options.strict === true && { strict: true }),
+    ...(options.now !== undefined && { now: options.now }),
+  });
   for (const [path, x] of parsed) ledger.load(path, x.module);
   ledger.init(root);
   return ledger;

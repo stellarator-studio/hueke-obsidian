@@ -422,6 +422,8 @@ export const hak: Messages = {
   "group.nothingToSplit": "免分帳",
   "group.total": "合計",
   "event.kind": "事件",
+  "period.schedule": "週期",
+  "period.installment": "分期",
   "event.days": "{count} 日",
   "event.members": "{count} 筆紀錄",
   "event.memberCount": "紀錄",

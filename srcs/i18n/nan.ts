@@ -597,6 +597,8 @@ export const nan: Bilingual = {
   "group.nothingToSplit": { hani: "免分帳", latn: "Bián pun-siàu" },
   "group.total": { hani: "合計", latn: "Ha̍p-kè" },
   "event.kind": { hani: "事件", latn: "Sū-kiānn" },
+  "period.schedule": { hani: "週期", latn: "Chiu-kî" },
+  "period.installment": { hani: "分期", latn: "Hun-kî" },
   "event.days": { hani: "{count} 工", latn: "{count} kang" },
   "event.members": { hani: "{count} 筆紀錄", latn: "{count} pit kì-lo̍k" },
   "event.memberCount": { hani: "紀錄", latn: "Kì-lo̍k" },

@@ -31,6 +31,7 @@ The plugin works on desktop and mobile.
 
 - Income and expense shown from the owner's side (income positive, expense negative; on by default), and negative figures with a minus sign or in parentheses.
 - States are icons: cleared ✓, not cleared ○, planned (clock), cancelled ✕. A card has one only when planned or cancelled; cleared or not is told where one reconciles and in the transaction's dialog.
+- A transaction that is a period of a schedule or an installment plan has a chip, `Recurring` or `Installment`, dashed while Hueke posts it by itself and nothing is written for it.
 - A transaction's card has its plain tags as chips; a posting's card also the other side of its transaction, such as `→ Expenses:Food`.
 - Amounts are written rounded to two places past their commodity's precision, such as `333.33 NTD` for a third of 1,000 NTD, and through the commodity's format when it has one; a posting card's cost and price are shown as written.
 - A transaction card's amount is the money that came in or went out to make it, read from the assets and liabilities: a purchase in JPY paid by a card in TWD is the TWD that left the card. A move between one's own funds shows how much moved, and an exchange what came in, with what was given small above it.

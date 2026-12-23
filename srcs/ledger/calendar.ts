@@ -35,6 +35,18 @@ export function today(): string {
   return `${String(d.getFullYear())}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
 
+/** The local date of an instant in a time zone. */
+export function dayIn(timezone: string, now: Date): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const of = (type: string): string => parts.find((p) => p.type === type)?.value ?? "";
+  return `${of("year").padStart(4, "0")}-${of("month")}-${of("day")}`;
+}
+
 /** "2026-11" for the month containing a local date "2026-11-03". */
 export const monthOf = (date: string): string => date.slice(0, 7);
 

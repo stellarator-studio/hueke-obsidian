@@ -51,6 +51,7 @@ import {
   type FeedItem,
   type Time,
 } from "../../ledger/timeline";
+import { isPosted, ruleOf, type Rule } from "../../ledger/periods";
 import { obligationOf, shownAccount } from "../../ledger/navigation";
 import {
   arrow,
@@ -119,6 +120,7 @@ export function transactionCard(
   const figure = figureOf(c, top);
   card(line, {
     ...statusMark(tx),
+    ...periodKind(ledger, tx),
     ...(time !== undefined && { time }),
     ...(zone !== undefined && { zone }),
     ...primaryChip(tx),
@@ -489,6 +491,19 @@ export function accountOpener(
 const statusMark = (tx: Transaction, p?: Posting): { status?: StatusKind } =>
   tx.occurrence === "occurred" ? {} : { status: statusOf(tx, p) };
 
+/** The chip of a period of a schedule or an installment plan, by its ID; `dashed` when nothing is written. */
+export const periodChip = (kind: Rule["kind"], id: string, dashed: boolean): CardKind => ({
+  text: t(`period.${kind}`),
+  cls: `hueke-kind-period is-${kind}${dashed ? " is-posted" : ""}`,
+  title: `%${id}`,
+});
+
+/** That chip on a transaction of one, dashed while Core posts it by itself. */
+export function periodKind(ledger: Hueke, tx: Transaction): { kind?: CardKind } {
+  const rule = ruleOf(ledger, tx);
+  return rule ? { kind: periodChip(rule.kind, tx.id, isPosted(tx)) } : {};
+}
+
 /**
  * The chips of a record's plain tags, a group ledger's among them, which group records; each opens
  * the query tab on its tag. Tags of other scopes link records, which the card's link mark says.
@@ -676,6 +691,7 @@ export function postingCard(
   const [zone] = zonesOf(r.date, c.ledger.settings.timezone);
   const item = card(line, {
     ...statusMark(r.transaction, r.posting),
+    ...periodKind(c.ledger, r.transaction),
     ...(time !== undefined && { time }),
     ...(zone !== undefined && { zone }),
     ...(hasPrimaryTag(r.transaction, o.marked ?? []) && primaryChip(r.transaction)),

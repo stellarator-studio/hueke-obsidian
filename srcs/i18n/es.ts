@@ -434,6 +434,8 @@ export const es: Messages = {
   "group.nothingToSplit": "Nada que repartir",
   "group.total": "Total",
   "event.kind": "Evento",
+  "period.schedule": "Periódico",
+  "period.installment": "Plazo",
   "event.days": "{count} días",
   "event.members": "{count} registros",
   "event.memberCount": "Registros",

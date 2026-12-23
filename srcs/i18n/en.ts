@@ -431,6 +431,8 @@ export const en = {
   "group.nothingToSplit": "Nothing to split",
   "group.total": "Total",
   "event.kind": "Event",
+  "period.schedule": "Recurring",
+  "period.installment": "Installment",
   "event.days": "{count} days",
   "event.members": "{count} records",
   "event.memberCount": "Records",
