@@ -71,3 +71,20 @@
 .hueke-holding-trial {
   padding: 0 var(--size-4-2) var(--size-4-2);
 }
+
+/* The commodity dialog's trades, in the same rows. */
+.hueke-trade-kind {
+  margin-inline-end: var(--size-4-2);
+  font-weight: var(--font-semibold);
+}
+
+/* A price alone: one faint line among them. */
+.hueke-trade-price {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  padding-block: var(--size-2-2);
+}
+
+.hueke-facts.hueke-holding-facts {
+  margin-block: var(--size-4-2) var(--size-4-4);
+}

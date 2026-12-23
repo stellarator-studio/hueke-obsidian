@@ -1,18 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { priceAt } from "@hueke/hueke";
-import {
-  isReference,
-  REFERENCE_RATES,
-  referenceRows,
-  withReference,
-} from "../../srcs/ledger/rates";
+import { isReference, REFERENCE_RATES, withReference } from "../../srcs/ledger/rates";
 import { DECLARATIONS, ledger } from "../helpers";
 
 describe("the reference rates", () => {
   it("price each currency in US dollars, once per pair", () => {
     expect(REFERENCE_RATES.every((e) => e.commodity === "USD")).toBe(true);
     expect(new Set(REFERENCE_RATES.map((e) => e.quote)).size).toBe(REFERENCE_RATES.length);
-    expect(referenceRows("JPY")).toEqual([{ commodity: "USD", quote: "JPY", unitPrice: "145" }]);
+    expect(REFERENCE_RATES).toContainEqual({ commodity: "USD", quote: "JPY", unitPrice: "145" });
   });
   it("come after the fallback prices, which win for the same pair", () => {
     const own = [{ commodity: "JPY", quote: "USD", unitPrice: "0.007" }];

@@ -1,7 +1,8 @@
 // The commodity dialog: one commodity's settings as Core gives them (hueke
 // docs/core/commodities.md), read only, and how many transactions the query tab lists for it,
 // which opens that query. Its parent and the commodities under it open their own dialogs. Its
-// prices follow (`prices.ts`).
+// holdings (`trades.ts`), its price now (`prices.ts`), and its trades and past prices as one list
+// (`trades.ts`) follow, in the same commodity.
 
 import { t } from "../../i18n";
 import { commodityDetails, type CommodityDetails } from "../../ledger/commodity";
@@ -10,12 +11,15 @@ import { commodityLink } from "../host";
 import { declaredFact, diagnosticLine, dialogHeading, factList, metadataFact } from "./controls";
 import type { PageContext, PopupContent } from "./page";
 import { CommodityPrices } from "./prices";
+import { CommodityTrades } from "./trades";
 
 export class CommodityInfo implements PopupContent {
   readonly #prices: CommodityPrices;
+  readonly #trades: CommodityTrades;
 
   constructor(readonly id: string) {
     this.#prices = new CommodityPrices(id);
+    this.#trades = new CommodityTrades(id);
   }
 
   title(): string {
@@ -81,7 +85,15 @@ export class CommodityInfo implements PopupContent {
     });
 
     for (const d of details.diagnostics) diagnosticLine(el, c.host, c.ledger, d);
+    const quotes = {
+      ...this.#prices.quotes(c),
+      switchTo: (quote: string) => {
+        this.#prices.switchTo(c, quote);
+      },
+    };
+    this.#trades.holding(c, el, quotes);
     this.#prices.render(c, el);
+    this.#trades.list(c, el, quotes.quote);
   }
 
   /** The format as written, and below it an example amount written through it. */

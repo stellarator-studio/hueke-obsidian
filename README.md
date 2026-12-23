@@ -152,7 +152,7 @@ The custom reports, the obligations, and the account and query tabs each keep th
 - **Transaction**: one transaction in full, laid out as the form that writes one, with only the fields that have something in them: its description, after its kind, such as Event, and its comments come first, where the form has them, and the title bar reads `Transaction` alone. A breakdown lists each item with its total; the full table, with quantities and unit prices, is under Details. Its primary tag is listed first among its tags; its source opens its place in the ledger file, and its accounts, tags and entities open the query on them, or, on an obligation or a tag of another scope, the linked records.
 - **Linked records**: an obligation's repayment and payment history, together with the records that tags other than plain ones link by the same ID, such as a refund with the transaction it refunds and how far it is refunded. A card has one mark for them: on an obligation, whether it is settled; else "Linked records".
 - **Ledger settings**: the ledger's options (time zone, pad account, first day of the week, strict mode, merged income and expense, number format), each written into the root file as it is changed.
-- **Commodity**: a commodity's declaration, parent and children, precision, format with an example, aliases, metadata, transactions and diagnostics, read only.
+- **Commodity**: a commodity's declaration, parent and children, precision, format with an example, aliases, metadata, transactions and diagnostics, read only; then how much is held, what it cost and what its sales gained, its price now, which can be written to the ledger, tried out, or given a fallback for when the ledger tells none, and its trades and past prices as one list, the newest first.
 
 A transaction converted from a group ledger has a "Shared" chip on its shared account. An actual payment and the converted transaction it pays are one card at the payment's time, with the postings of both, and one posting on the shared account, with no "Linked records" mark between them; the transaction dialog adds the payment's time and source.
 
@@ -160,7 +160,7 @@ A transaction converted from a group ledger has a "Shared" chip on its shared ac
 
 What the ledger has, by kind: accounts, entities, tags, commodities, metadata keys, breakdown names, files, and a search of the files' text. In the right sidebar.
 
-- A click on an account, entity, tag or breakdown name opens the query on it, and on a commodity its dialog; on a phone the drawer then closes.
+- A click on an account, entity, tag or breakdown name opens the query on it, and on a commodity its dialog, with its settings, how much is held and what it cost, its trades with what each sale gained, and its prices; on a phone the drawer then closes.
 - The files are the ledger's root and the files it includes, as a tree of includes, each with how many transactions it writes; a click opens the file. A file included but not found is marked so, and opens the `include` line that names it.
 - The group ledgers the root's shared accounts refer to stand under the root at their accounts, marked as group ledgers; one not found opens its account.
 - Obsidian's search does not look into `.hueke` files. The catalog's text search does: it finds the lines of the ledger's files that have the search in them, by file, and a click opens the file at the line. A search of another kind offers to search the text instead, and "Hueke: Search ledger text" opens it.
