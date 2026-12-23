@@ -23,14 +23,14 @@ const MENU_SECTIONS = ["view", "system"] as const;
  * The sections of a menu of the panel's own, such as a button's, which has no entries of
  * Obsidian's: more groups, each set apart, in the order Obsidian sorts these sections.
  */
-export const OWN_MENU_SECTIONS = ["open", "action", "view", "system"] as const;
+const OWN_MENU_SECTIONS = ["open", "action", "view", "system"] as const;
 
 /**
  * Adds a panel's entries to a menu. Obsidian sorts a menu by section and draws a separator only
  * between sections; one added with `addSeparator` is dropped. So each group of entries is a
  * section of its own, in the order of the sections of a view's menu: `system` right after `view`.
  */
-export function addEntries(
+function addEntries(
   menu: Menu,
   entries: readonly MenuEntry[],
   sections: readonly string[] = MENU_SECTIONS,
@@ -48,6 +48,18 @@ export function addEntries(
         .onClick(entry.onClick),
     );
   }
+}
+
+/** Opens a menu of entries under an element. */
+export function showMenuUnder(
+  el: HTMLElement,
+  entries: readonly MenuEntry[],
+  sections: readonly string[] = OWN_MENU_SECTIONS,
+): void {
+  const menu = new Menu();
+  addEntries(menu, entries, sections);
+  const rect = el.getBoundingClientRect();
+  menu.showAtPosition({ x: rect.left, y: rect.bottom });
 }
 
 /**
@@ -145,10 +157,7 @@ export abstract class PanelView extends ItemView {
           // A part with a menu opens it under itself.
           crumb.addClass("hueke-title-link");
           crumb.addEventListener("click", () => {
-            const menu = new Menu();
-            addEntries(menu, entries(), OWN_MENU_SECTIONS);
-            const rect = crumb.getBoundingClientRect();
-            menu.showAtPosition({ x: rect.left, y: rect.bottom });
+            showMenuUnder(crumb, entries());
           });
         } else if (onClick) {
           crumb.addClass("hueke-title-link");
@@ -175,10 +184,7 @@ export abstract class PanelView extends ItemView {
           return;
         }
         // A button with a menu opens it under itself.
-        const menu = new Menu();
-        addEntries(menu, entries(), OWN_MENU_SECTIONS);
-        const rect = button.getBoundingClientRect();
-        menu.showAtPosition({ x: rect.left, y: rect.bottom });
+        showMenuUnder(button, entries());
       });
       button.toggleClass("is-active", entry.checked);
       return button;
@@ -194,13 +200,7 @@ export abstract class PanelView extends ItemView {
   #openTitleMenu(e: MouseEvent): void {
     const entries = this.panel.titleMenu();
     if (entries.length === 0) return;
-    const menu = new Menu();
-    addEntries(menu, entries);
-    const title = e.currentTarget as HTMLElement | null;
-    if (title) {
-      const rect = title.getBoundingClientRect();
-      menu.showAtPosition({ x: rect.left, y: rect.bottom });
-    } else menu.showAtMouseEvent(e);
+    showMenuUnder(e.currentTarget as HTMLElement, entries, MENU_SECTIONS);
   }
 
   override getIcon(): string {

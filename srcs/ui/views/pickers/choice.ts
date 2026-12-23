@@ -12,7 +12,7 @@ import { closeOnOutside, openBelow } from "./floating";
 import { drawInSteps } from "../steps";
 
 /** The row under the list that adds an item there is none for, such as a new account. */
-export interface NewItem {
+interface NewItem {
   /** What the row says while nothing is typed. */
   readonly text: string;
   /**

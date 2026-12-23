@@ -1,7 +1,8 @@
-import { Hueke, parse } from "@hueke/hueke";
+import type { Hueke } from "@hueke/hueke";
 import { describe, expect, it } from "vitest";
 import { presenter } from "../../srcs/ledger/display";
 import { withPrice } from "../../srcs/ui/views/timeline";
+import { ledgerOf } from "../helpers";
 
 const MAIN = `option timezone Asia/Taipei
 account-root Shared shared
@@ -26,16 +27,10 @@ account-root Pay asset
     Pay:Card       -1618 TWD @ME
 `;
 
-function ledgerOf(): Hueke {
-  const hueke = new Hueke();
-  hueke.load("main.hueke", parse("main.hueke", MAIN));
-  hueke.load("trip.hueke", parse("trip.hueke", GROUP));
-  hueke.init("main.hueke");
-  return hueke;
-}
+const trip = (): Hueke => ledgerOf({ "main.hueke": MAIN, "trip.hueke": GROUP });
 
 describe("withPrice", () => {
-  const hueke = ledgerOf();
+  const hueke = trip();
   const show = presenter(hueke, {
     flipIncomeExpense: true,
     negative: "minus",

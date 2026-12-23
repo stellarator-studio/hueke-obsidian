@@ -13,6 +13,7 @@ import { monthName, t } from "../../i18n";
 import { addDays, weekdayOf, weekdays } from "../../ledger/calendar";
 import { axisTicks, type PeriodLength } from "../../ledger/dashboard";
 import { HIDDEN } from "../../ledger/display";
+import { daysCovered } from "../../ledger/events";
 import { activatable, createDiv, createSpan } from "../dom";
 import { amountInto } from "./controls";
 
@@ -222,9 +223,7 @@ function scrollingChart(
   const ranges = scaleList
     .filter((s) => s !== band?.scale)
     .map((scale) => {
-      const all = numbers.flatMap((values) =>
-        values.filter((n, j): n is number => n !== undefined && scaleOf(j) === scale),
-      );
+      const all = valuesOf(scale);
       return { scale, max: Math.max(0, ...all), min: Math.min(0, ...all) };
     });
   // The share of the height below zero, the same on every scale so the zeros meet; never all of
@@ -661,11 +660,7 @@ export function heatmap(el: HTMLElement, o: HeatmapOptions): void {
 }
 
 /** How many days `last` is after `first`, both local dates. */
-function dayCount(first: string, last: string): number {
-  return Math.round(
-    (Date.parse(`${last}T00:00:00Z`) - Date.parse(`${first}T00:00:00Z`)) / 86_400_000,
-  );
-}
+const dayCount = (first: string, last: string): number => daysCovered(first, last) - 1;
 
 /** The label and marker of each period on a chart's axis, from Core's period labels. */
 export function periodAxis(
@@ -868,7 +863,7 @@ export interface TilePart {
 }
 
 /** A group of tiles in a treemap, such as one side of a balance sheet. */
-export interface TileGroup {
+interface TileGroup {
   readonly tiles: readonly Tile[];
 }
 
@@ -888,7 +883,7 @@ function rateText(rate: number, tone: Tile["tone"]): string {
 }
 
 /** A rate at or above zero as a percentage: one decimal below 10%, `12%` from there. */
-export function percentText(rate: number): string {
+function percentText(rate: number): string {
   const p = rate * 100;
   return `${p < 10 ? p.toFixed(1) : Math.round(p).toString()}%`;
 }
@@ -1312,7 +1307,7 @@ function percent(n: number, total: number): string {
 }
 
 /** A decimal ("-12.5") or fraction ("1000/3") as a number, for drawing only. */
-export function toNumber(value: string): number {
+function toNumber(value: string): number {
   const [n = "0", d] = value.split("/");
   return d === undefined ? Number(n) : Number(n) / Number(d);
 }

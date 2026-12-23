@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addTransaction,
   check,
-  Hueke,
+  type Hueke,
   parse,
   removeTransaction,
   type TextPatch,
@@ -29,6 +29,7 @@ import {
   FakeElement,
   focused,
   ledger,
+  ledgerOf,
   listed,
   surface,
 } from "../helpers";
@@ -591,11 +592,7 @@ const editing = (records: string, settings?: Partial<LedgerSettings>) =>
 
 /** A root that includes `part.hueke`, which has `part`. */
 function withPart(root: string, part = ""): Hueke {
-  const hueke = new Hueke();
-  hueke.load("main.hueke", parse("main.hueke", `${root}\ninclude "part.hueke"\n`));
-  hueke.load("part.hueke", parse("part.hueke", part));
-  hueke.init("main.hueke");
-  return hueke;
+  return ledgerOf({ "main.hueke": `${root}\ninclude "part.hueke"\n`, "part.hueke": part });
 }
 
 describe("TransactionForm", () => {

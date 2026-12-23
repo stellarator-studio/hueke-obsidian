@@ -20,12 +20,13 @@ import {
 import { balanceCheck } from "./assertions";
 import { perLedger } from "./memo";
 import { accountPlace, type Place } from "./place";
+import { dateOf } from "./timeline";
 
 /** What a directive is: a record, or the keyword of a declaration. */
 export type DirectiveKind = "transaction" | "balance" | "price" | DeclarationKind;
 
 /** The kinds in the order the reading view counts them: declarations first, then records. */
-export const DIRECTIVE_KINDS: readonly DirectiveKind[] = [
+const DIRECTIVE_KINDS: readonly DirectiveKind[] = [
   "module",
   "option",
   "include",
@@ -79,9 +80,6 @@ export interface ModuleView {
    */
   readonly includedBy: readonly Place[];
 }
-
-/** The date of time text as written: its first ten characters, `2026-10-31`. */
-const dateOf = (time: string): string => time.slice(0, 10);
 
 /**
  * A module on its own, or as part of `ledger`, given as the ledger read it (`ledger.data`): the

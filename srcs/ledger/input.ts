@@ -262,7 +262,7 @@ export function turnedNumber(number: string): string {
 export type Weighed = Pick<PostingData, "amount" | "cost" | "price">;
 
 /** How a transaction's postings add up. With none of these, they balance. */
-export interface BalanceState {
+interface BalanceState {
   /** The amount Core fills in for the posting that has none, which then balances. */
   readonly filled?: Amount;
   /** What is left to balance, without its sign. */

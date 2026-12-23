@@ -9,6 +9,7 @@ import type { Host } from "../host";
 import { icon } from "../icons";
 import type { LineParts } from "../../ledger/breakdown-lines";
 import { clockNow, halfWidth, readClock, typedAmount } from "../../ledger/input";
+import { RATE_MARKS } from "../../ledger/notes";
 import { zoneName } from "../../ledger/timeline";
 import { amountInto, button, iconButton, tabStrip } from "./controls";
 import { choicePicker, type ChoiceOptions } from "./pickers/choice";
@@ -1082,12 +1083,6 @@ interface RateChipOptions extends AddPlace {
   /** Swaps it with the posting's amount, from a button beside it while it has a value. */
   readonly swap?: () => void;
 }
-
-/** What a price or a cost is written in, before and after its amount. */
-const RATE_MARKS = {
-  price: { unit: ["@ ", ""], total: ["@@ ", ""] },
-  cost: { unit: ["{", "}"], total: ["{{", "}}"] },
-} as const;
 
 /** A price or a cost as the ledger writes it, `@ 32.1 NTD`; typed with what it is for beside it. */
 export function rateChip(parent: HTMLElement, o: RateChipOptions): Place {

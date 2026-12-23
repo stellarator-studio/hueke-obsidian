@@ -3,8 +3,8 @@ import { mixedParts, reducedFraction, roundedValue, shownName } from "../../srcs
 import { diagnosticPlace } from "../../srcs/ledger/place";
 import { postingRows } from "../../srcs/ledger/rows";
 import { statusOf } from "../../srcs/ledger/status";
-import { check, formatText, query, valueText, type Commodity, type Hueke } from "@hueke/hueke";
-import { DECLARATIONS, ledger } from "../helpers";
+import { check, formatText, query, valueText } from "@hueke/hueke";
+import { commodityOf, DECLARATIONS, ledger } from "../helpers";
 
 describe("valueText", () => {
   it("pads to the commodity's precision and groups thousands", () => {
@@ -139,13 +139,6 @@ describe("diagnosticPlace", () => {
     expect(d && diagnosticPlace(hueke, d)).toEqual({ source: "main.hueke", line: 15, column: 1 });
   });
 });
-
-/** A commodity of a ledger, failing the test when there is none. */
-function commodityOf(hueke: Hueke, id: string): Commodity {
-  const commodity = hueke.commodities.find((c) => c.id === id);
-  if (!commodity) throw new Error(`no commodity ${id}`);
-  return commodity;
-}
 
 describe("formatText", () => {
   it("replaces every placeholder, as often as it is written, with the sign before the text", () => {

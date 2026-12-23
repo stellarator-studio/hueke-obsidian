@@ -2,7 +2,7 @@
 // hueke's parser: it colors what a line looks like and never reports errors; the parser's
 // diagnostics do that.
 
-export type TokenType =
+type TokenType =
   | "comment"
   | "meta"
   | "string"

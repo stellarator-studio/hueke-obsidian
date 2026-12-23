@@ -2,7 +2,7 @@
 // ledgers start with; ledger files kept in memory; a stand-in document for the views to draw in;
 // the context a view is drawn with, on a ledger.
 
-import { check, Hueke, parse, type TransactionData } from "@hueke/hueke";
+import { check, Hueke, parse, type Commodity, type TransactionData } from "@hueke/hueke";
 import { presenter } from "../srcs/ledger/display";
 import { applyPatches } from "../srcs/ledger/patch";
 import { LedgerStore, type LedgerFiles } from "../srcs/ledger/store";
@@ -11,11 +11,21 @@ import type { Host, MenuEntry, PageLink, PopupLink } from "../srcs/ui/host";
 import { DEFAULT_LEDGER_SETTINGS, type LedgerSettings } from "../srcs/ui/settings";
 import type { PageContext } from "../srcs/ui/views/page";
 
-export function ledger(text: string): Hueke {
+export const ledger = (text: string): Hueke => ledgerOf({ "main.hueke": text });
+
+/** A ledger from several modules; `main.hueke` is the root. */
+export function ledgerOf(files: Readonly<Record<string, string>>): Hueke {
   const hueke = new Hueke();
-  hueke.load("main.hueke", parse("main.hueke", text));
+  for (const [path, text] of Object.entries(files)) hueke.load(path, parse(path, text));
   hueke.init("main.hueke");
   return hueke;
+}
+
+/** A commodity of a ledger, failing the test when there is none. */
+export function commodityOf(hueke: Hueke, id: string): Commodity {
+  const commodity = hueke.commodities.find((c) => c.id === id);
+  if (!commodity) throw new Error(`no commodity ${id}`);
+  return commodity;
 }
 
 /** The first transaction of a text, as written. */
@@ -86,7 +96,7 @@ type Child = FakeElement | { readonly text: string };
  * What a listener gets: the element, and what the event was made with, such as its key or how far
  * a mouse wheel turned.
  */
-export interface FakeEvent {
+interface FakeEvent {
   readonly target: FakeElement;
   readonly key?: string;
   readonly ctrlKey?: boolean;

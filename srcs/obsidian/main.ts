@@ -8,7 +8,6 @@ import {
   editorInfoField,
   getLanguage,
   MarkdownView,
-  Menu,
   normalizePath,
   Notice,
   Platform,
@@ -37,7 +36,7 @@ import { writeAgentFiles } from "./agents";
 import { openDialog } from "./dialog";
 import { hideTooltip, showTooltip } from "./tooltip";
 import { DEFAULT_SETTINGS, HuekeSettingTab, settingsFrom, type HuekeSettings } from "./settings";
-import { addEntries, OWN_MENU_SECTIONS, panelViews, PanelView } from "./view";
+import { panelViews, PanelView, showMenuUnder } from "./view";
 
 /** How long the notice of a write, with its undo button, stays, in milliseconds. */
 const UNDO_NOTICE_MS = 10_000;
@@ -96,10 +95,7 @@ export default class HuekePlugin extends Plugin {
         this.#openSettings();
       },
       showMenu: (entries, at) => {
-        const menu = new Menu();
-        addEntries(menu, entries, OWN_MENU_SECTIONS);
-        const rect = at.getBoundingClientRect();
-        menu.showAtPosition({ x: rect.left, y: rect.bottom });
+        showMenuUnder(at, entries);
       },
       showTooltip,
       openDialog: (dialog) => openDialog(this.app, dialog),

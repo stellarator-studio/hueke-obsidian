@@ -17,12 +17,12 @@ interface Waiting {
   readonly overdue: boolean;
 }
 
-export interface PlannedTransaction extends Waiting {
+interface PlannedTransaction extends Waiting {
   readonly kind: "planned";
   readonly transaction: Transaction;
 }
 
-export interface DueStatement extends Waiting {
+interface DueStatement extends Waiting {
   readonly kind: "statement";
   readonly account: Account;
   /** The period's label, which names the statement. */

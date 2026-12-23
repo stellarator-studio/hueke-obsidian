@@ -1,14 +1,6 @@
-import { Hueke, parse } from "@hueke/hueke";
 import { describe, expect, it } from "vitest";
 import { searchText, type TextHit } from "../../srcs/ledger/text-search";
-
-/** A ledger from several modules; `main.hueke` is the root. */
-function ledgerOf(files: Readonly<Record<string, string>>): Hueke {
-  const hueke = new Hueke();
-  for (const [path, text] of Object.entries(files)) hueke.load(path, parse(path, text));
-  hueke.init("main.hueke");
-  return hueke;
-}
+import { ledgerOf } from "../helpers";
 
 /** A line as shown, with its matches in brackets. */
 const marked = (h: TextHit): string => {

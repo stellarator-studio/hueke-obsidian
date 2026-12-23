@@ -32,7 +32,7 @@ import { OPTION_LABELS } from "./options";
 const BATCH = 200;
 
 /** The file a reading view shows, as the platform has it. */
-export interface ReaderSource {
+interface ReaderSource {
   readonly path: string;
   /** The file's text now; none while the platform has not read it yet. */
   text(): string | undefined;

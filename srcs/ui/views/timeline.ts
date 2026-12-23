@@ -11,7 +11,7 @@ import { t } from "../../i18n";
 import type { Posting } from "@hueke/hueke";
 import { weekdayOf } from "../../ledger/calendar";
 import type { Presenter } from "../../ledger/display";
-import { priceText } from "../../ledger/notes";
+import { priceText, rateText } from "../../ledger/notes";
 import type { StatusKind } from "../../ledger/status";
 import { drawInSteps, type Steps } from "./steps";
 import { activatable, createDiv, createSpan } from "../dom";
@@ -508,8 +508,8 @@ export function withPrice(
 /** A posting's cost and price as Core gives them, totals, as a card writes them. */
 function totalsText(p: Posting, show: Presenter): string | undefined {
   const parts = [
-    ...(p.cost ? [`{{${show.amount(p.cost)}}}`] : []),
-    ...(p.price ? [`@@ ${show.amount(p.price)}`] : []),
+    ...(p.cost ? [rateText("cost", "total", show.amount(p.cost))] : []),
+    ...(p.price ? [rateText("price", "total", show.amount(p.price))] : []),
   ];
   return parts.length > 0 ? parts.join(" ") : undefined;
 }

@@ -19,6 +19,15 @@ import { HIDDEN } from "./display";
 const comment = (note: Note | undefined): string[] =>
   note?.kind === "comment" && note.text.trim() !== "" ? [note.text.trim()] : [];
 
+/** The comments of a record: at the end of its line, and on lines under it; none without one. */
+const commentsOf = (origin: TransactionData | PostingData | undefined): string[] =>
+  origin === undefined
+    ? []
+    : [
+        ...comment(origin.trailer),
+        ...origin.lines.flatMap((l) => (l.kind === "note" ? comment(l.note) : [])),
+      ];
+
 /** Each module's transactions as written, by where their text starts. */
 const writtenTransactions = perLedger((ledger): Map<string, Map<number, TransactionData>> => {
   const all = new Map<string, Map<number, TransactionData>>();
@@ -47,12 +56,7 @@ function writtenTransaction(ledger: Hueke, tx: Transaction): TransactionData | u
  * one converted from a group ledger, those written there.
  */
 export function transactionNotes(ledger: Hueke, tx: Transaction): string[] {
-  const origin = writtenTransaction(ledger, tx);
-  if (!origin) return [];
-  return [
-    ...comment(origin.trailer),
-    ...origin.lines.flatMap((l) => (l.kind === "note" ? comment(l.note) : [])),
-  ];
+  return commentsOf(writtenTransaction(ledger, tx));
 }
 
 /**
@@ -73,12 +77,19 @@ function writtenPosting(ledger: Hueke, p: Posting): PostingData | undefined {
  * from a group ledger, those written there.
  */
 export function postingNotes(ledger: Hueke, p: Posting): string[] {
-  const origin = writtenPosting(ledger, p);
-  if (!origin) return [];
-  return [
-    ...comment(origin.trailer),
-    ...origin.lines.flatMap((l) => (l.kind === "note" ? comment(l.note) : [])),
-  ];
+  return commentsOf(writtenPosting(ledger, p));
+}
+
+/** What is written before and after the amount of a price or cost, for each unit or in total. */
+export const RATE_MARKS = {
+  price: { unit: ["@ ", ""], total: ["@@ ", ""] },
+  cost: { unit: ["{", "}"], total: ["{{", "}}"] },
+} as const;
+
+/** A price or cost as it is written: `@ 32.10 NTD`, `{{67,340 NTD}}`. */
+export function rateText(what: "price" | "cost", kind: "unit" | "total", amount: string): string {
+  const [before, after] = RATE_MARKS[what][kind];
+  return `${before}${amount}${after}`;
 }
 
 /**
@@ -91,15 +102,10 @@ export function priceText(p: Posting, hidden: boolean): string | undefined {
   const origin = p.origin;
   if (!origin) return undefined;
   const written = (amount: string): string => (hidden ? HIDDEN : amount);
-  const parts: string[] = [];
-  if (origin.cost)
-    parts.push(
-      origin.cost.kind === "unit"
-        ? `{${written(origin.cost.amount)}}`
-        : `{{${written(origin.cost.amount)}}}`,
-    );
-  if (origin.price)
-    parts.push(`${origin.price.kind === "unit" ? "@" : "@@"} ${written(origin.price.amount)}`);
+  const parts = (["cost", "price"] as const).flatMap((what) => {
+    const rate = origin[what];
+    return rate ? [rateText(what, rate.kind, written(rate.amount))] : [];
+  });
   return parts.length > 0 ? parts.join(" ") : undefined;
 }
 

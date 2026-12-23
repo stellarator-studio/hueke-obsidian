@@ -8,7 +8,7 @@ import {
   type TextPatch,
 } from "@hueke/hueke";
 import { fileEdits, isWritable, newProblems, targetFile } from "../../srcs/ledger/write";
-import { DECLARATIONS, ledger } from "../helpers";
+import { DECLARATIONS, ledger, ledgerOf } from "../helpers";
 
 const MAIN = `${DECLARATIONS}
 include "part.hueke"
@@ -24,13 +24,8 @@ const PART = `2026-10-12 * "Taxi refund" #refund:t_taxi
 `;
 
 /** A ledger of `main.hueke` including `part.hueke`. */
-function twoFiles(main = MAIN, part = PART): Hueke {
-  const hueke = new Hueke();
-  hueke.load("main.hueke", parse("main.hueke", main));
-  hueke.load("part.hueke", parse("part.hueke", part));
-  hueke.init("main.hueke");
-  return hueke;
-}
+const twoFiles = (main = MAIN, part = PART): Hueke =>
+  ledgerOf({ "main.hueke": main, "part.hueke": part });
 
 /** A transaction as written, read through the parser. */
 function written(text: string) {

@@ -10,7 +10,7 @@ import { fileEdits, newProblems, type FileEdit } from "../../ledger/write";
 import { createDiv } from "../dom";
 import type { PageContext } from "./page";
 
-export interface WriteOptions {
+interface WriteOptions {
   /**
    * Whether to check first: false for a change of marks alone, which Core keeps valid, for a
    * setting, whose diagnostics are on its row, and for a price.

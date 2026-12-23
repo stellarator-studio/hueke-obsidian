@@ -52,7 +52,7 @@ import {
   type TimeParts,
   type Weighed,
 } from "../../ledger/input";
-import { referenceLabel, referenceText } from "../../ledger/notes";
+import { rateText, referenceLabel, referenceText } from "../../ledger/notes";
 import { isFundingAccount } from "../../ledger/sides";
 import {
   commentText,
@@ -1244,11 +1244,7 @@ function rateProblem(ledger: Hueke, row: Row, what: "cost" | "price"): string | 
   const rate = rateData(row[what], row.origin?.[what]);
   if (!rate) return undefined;
   if (row.number === "") return t("form.rate.alone");
-  const [unit, total] =
-    what === "price"
-      ? [`@ ${rate.amount}`, `@@ ${rate.amount}`]
-      : [`{${rate.amount}}`, `{{${rate.amount}}}`];
-  const text = rate.kind === "unit" ? unit : total;
+  const text = rateText(what, rate.kind, rate.amount);
   return recordProblem(ledger, `2000-01-01\n    A:B  1 X ${text}\n    A:C`);
 }
 
@@ -1307,8 +1303,8 @@ function linesProblem(c: PageContext, row: Row): string | undefined {
   const { amount, cost, price } = weighed(c, row);
   const turned = c.show.flips(row.account);
   const rates = [
-    ...(cost ? [cost.kind === "unit" ? `{${cost.amount}}` : `{{${cost.amount}}}`] : []),
-    ...(price ? [`${price.kind === "unit" ? "@" : "@@"} ${price.amount}`] : []),
+    ...(cost ? [rateText("cost", cost.kind, cost.amount)] : []),
+    ...(price ? [rateText("price", price.kind, price.amount)] : []),
   ];
   return recordProblem(
     c.ledger,

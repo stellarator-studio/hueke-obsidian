@@ -1,7 +1,7 @@
-import { Hueke, check, parse } from "@hueke/hueke";
+import { check, Hueke, parse } from "@hueke/hueke";
 import { describe, expect, it } from "vitest";
 import { moduleView } from "../../srcs/ledger/module";
-import { DECLARATIONS } from "../helpers";
+import { DECLARATIONS, ledgerOf } from "../helpers";
 
 const MAIN = `${DECLARATIONS}
 include part.hueke
@@ -19,13 +19,7 @@ const PART = `2026-01-05 * "Lunch"
 `;
 
 /** A ledger of `main.hueke` including `part.hueke`. */
-function twoFiles(part = PART): Hueke {
-  const hueke = new Hueke();
-  hueke.load("main.hueke", parse("main.hueke", MAIN));
-  hueke.load("part.hueke", parse("part.hueke", part));
-  hueke.init("main.hueke");
-  return hueke;
-}
+const twoFiles = (part = PART): Hueke => ledgerOf({ "main.hueke": MAIN, "part.hueke": part });
 
 describe("moduleView", () => {
   it("lists a file's directives in written order, with their lines and text", () => {
