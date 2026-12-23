@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareTimes, postingRows } from "../../srcs/ledger/rows";
+import { postingRows } from "../../srcs/ledger/rows";
 import { DECLARATIONS, ledger } from "../helpers";
 
 const hueke = ledger(`${DECLARATIONS}
@@ -36,26 +36,5 @@ describe("postingRows", () => {
   it("writes a time in another zone than the ledger's with its zone", () => {
     const [row] = postingRows(hueke, tx("Breakfast in Tokyo").postings, "effective");
     expect(row?.date).toBe("2026-10-02T09:00[Asia/Tokyo]");
-  });
-});
-
-describe("compareTimes", () => {
-  const time = (start: string, end = start) =>
-    ({ start, end }) as Parameters<typeof compareTimes>[0];
-
-  it("orders by the end first", () => {
-    expect(compareTimes(time("2026-10-01T00:00Z"), time("2026-10-02T00:00Z"))).toBeLessThan(0);
-    expect(compareTimes(time("2026-10-02T00:00Z"), time("2026-10-01T00:00Z"))).toBeGreaterThan(0);
-  });
-
-  it("at the same end, puts an interval before a point, and the shorter interval first", () => {
-    const end = "2026-10-03T00:00Z";
-    const point = time(end);
-    const long = time("2026-10-01T00:00Z", end);
-    const short = time("2026-10-02T00:00Z", end);
-    expect(compareTimes(long, point)).toBeLessThan(0);
-    expect(compareTimes(point, long)).toBeGreaterThan(0);
-    expect(compareTimes(short, long)).toBeLessThan(0);
-    expect(compareTimes(point, time(end))).toBe(0);
   });
 });

@@ -6,6 +6,7 @@
 // transactions are there with those that occurred; cancelled ones are not.
 
 import {
+  compareTime,
   compareText,
   periodLabel,
   query,
@@ -16,7 +17,6 @@ import {
 import { isEvent } from "./events";
 import { pairedConverted, withPayment } from "./groups";
 import { perLedger } from "./memo";
-import { compareTimes } from "./rows";
 
 export const WEEKDAYS: readonly Weekday[] = [
   "monday",
@@ -119,7 +119,7 @@ function onDays(ledger: Hueke, first: string, last: string): readonly Transactio
   const occurred = [...all.overlaps(days)];
   const planned = [...all.occurrence("planned").overlaps(days)];
   if (planned.length === 0) return occurred;
-  return [...occurred, ...planned].sort((a, b) => compareTimes(a.effective, b.effective));
+  return [...occurred, ...planned].sort((a, b) => compareTime(a.effective, b.effective));
 }
 
 /**

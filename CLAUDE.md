@@ -10,7 +10,7 @@ An Obsidian plugin that reads plain-text Hueke ledgers (`.hueke` files) in the v
 ## Relation to hueke
 
 - The plugin calls hueke's public API (`srcs/index.ts` there) and nothing else. It never imports from hueke's `srcs/cli/` or internal paths; when it needs a rule Core has, the rule is exported from Core first.
-- hueke is installed from npm as `@hueke/hueke`, in the range `package.json` gives (`~0.1.1`: any later 0.1.x) at the version `pnpm-lock.yaml` fixes, and bundled into `main.js`; `pnpm update @hueke/hueke` takes the newest in the range. Core's API for the plugin is the locked version's, not `../hueke`'s current branch.
+- hueke is installed from npm as `@hueke/hueke`, in the range `package.json` gives (`~0.2.0`: any later 0.2.x) at the version `pnpm-lock.yaml` fixes, and bundled into `main.js`; `pnpm update @hueke/hueke` takes the newest in the range. Core's API for the plugin is the locked version's, not `../hueke`'s current branch.
 - To try an unreleased Core, `pnpm hueke:link` links `../hueke` (and `pnpm core` then builds it); `pnpm hueke:unlink` goes back. Never commit while linked: `pnpm check` fails then. Code that needs an unreleased API is committed together with the version bump once Core releases it.
 - Core's documents (`../hueke/docs/`) are the specification for what the API returns. A change the plugin needs in Core follows Core's own workflow: change Core's docs first, then its code (see `../hueke/CLAUDE.md`).
 - What Core implements depends on its version; check the feature status in Core's docs at that version's tag (`0.0.1`, …) before building on a feature. Features marked `specified` or `draft` there are not available.

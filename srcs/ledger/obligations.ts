@@ -3,6 +3,7 @@
 // rows kept are those of its answer with no entity, so they stay in its order.
 
 import {
+  compareTime,
   compareText,
   obligations,
   timeOnAxis,
@@ -14,7 +15,7 @@ import {
 } from "@hueke/hueke";
 import { sumAmounts } from "./amounts";
 import { perLedger, postingIndex } from "./memo";
-import { compareTimes, postingRows, type PostingRow } from "./rows";
+import { postingRows, type PostingRow } from "./rows";
 import type { Time } from "./timeline";
 
 interface ObligationConditions {
@@ -107,7 +108,7 @@ export function obligationsByEntity(
         .flatMap((id) => index.get(id) ?? []);
       // In Core's order of their times, zones and periods included; newest first.
       const rows = postingRows(ledger, postings, "effective")
-        .sort((a, b) => compareTimes(rowTime(a), rowTime(b)))
+        .sort((a, b) => compareTime(rowTime(a), rowTime(b)))
         .reverse();
       return {
         entity,

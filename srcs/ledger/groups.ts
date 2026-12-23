@@ -3,6 +3,7 @@
 // carries `system:shared`, and its source is the group ledger's file.
 
 import {
+  compareTime,
   pairedPostings as pairsOf,
   timeOnAxis,
   type Axis,
@@ -16,7 +17,6 @@ import {
   type Transaction,
 } from "@hueke/hueke";
 import { perLedger, transactionIndex } from "./memo";
-import { compareTimes } from "./rows";
 
 type Time = Transaction["effective"];
 
@@ -36,7 +36,7 @@ export const groupOfTag = (ledger: Hueke, key: string): GroupLedger | undefined 
  * Core's order of times; rows of one time stay in written order.
  */
 export const groupRowsByTime = (g: GroupLedger): GroupRow[] =>
-  [...g.rows].sort((a, b) => compareTimes(a.effective, b.effective));
+  [...g.rows].sort((a, b) => compareTime(a.effective, b.effective));
 
 /** A day of the group table: the rows listed under it, each with its time of day if written. */
 interface GroupDay {
@@ -174,7 +174,7 @@ export function pairedPostings(
         ? -1
         : out.findIndex((p) => {
             const t = timeOf(p);
-            return t !== undefined && compareTimes(t, time) > 0;
+            return t !== undefined && compareTime(t, time) > 0;
           });
     if (at < 0) out.push(one);
     else out.splice(at, 0, one);

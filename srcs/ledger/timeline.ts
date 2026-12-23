@@ -2,6 +2,7 @@
 // matched transactions and postings on one timeline.
 
 import {
+  compareTime,
   timeOnAxis,
   timeText,
   type Axis,
@@ -10,7 +11,7 @@ import {
   type Transaction,
 } from "@hueke/hueke";
 import { shownPosting, shownTime, shownTransaction, withPayment } from "./groups";
-import { compareTimes, postingRows, type PostingRow } from "./rows";
+import { postingRows, type PostingRow } from "./rows";
 
 export interface Day<T> {
   readonly date: string; // a local date, "2026-10-12"
@@ -165,7 +166,7 @@ export function feed(
   }
   // After the items of the same time, as a transaction Core generated or wrote later would be.
   for (const { item, time } of moved) {
-    const at = times.findIndex((t) => compareTimes(t, time) > 0);
+    const at = times.findIndex((t) => compareTime(t, time) > 0);
     if (at < 0) {
       items.push(item);
       times.push(time);

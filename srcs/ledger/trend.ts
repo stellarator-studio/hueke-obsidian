@@ -13,7 +13,7 @@ import {
   sumValues,
   timeOnAxis,
   type Axis,
-  type Bucket,
+  type TimeKey,
   type Hueke,
   type Amount,
   type Id,
@@ -35,7 +35,7 @@ export function sumsByPeriod(
   ledger: Hueke,
   postings: readonly Posting[],
   axis: Axis,
-  bucket: Bucket,
+  bucket: TimeKey,
   commodity: string,
 ): Map<string, string> {
   const labels = new Map<string, string>();
@@ -172,7 +172,7 @@ const sheetSums = perLedgerKey(
     readonly assets: ReadonlyMap<string, string>;
     readonly liabilities: ReadonlyMap<string, string>;
   } => {
-    const [axis, bucket, commodity] = JSON.parse(key) as [Axis, Bucket, string];
+    const [axis, bucket, commodity] = JSON.parse(key) as [Axis, TimeKey, string];
     const { assets, liabilities } = sheetPostings(ledger);
     return {
       assets: sumsByPeriod(ledger, assets, axis, bucket, commodity),
@@ -195,7 +195,7 @@ export const sheetBalances = perLedgerKey(
     ledger: Hueke,
     key: string,
   ): { readonly end: AccountAmounts; readonly change: AccountAmounts } => {
-    const [axis, bucket, label] = JSON.parse(key) as [Axis, Bucket, string];
+    const [axis, bucket, label] = JSON.parse(key) as [Axis, TimeKey, string];
     const roots = ledger.roots
       .filter((r) => r.type === "asset" || r.type === "liability")
       .map((r) => r.name);
@@ -222,7 +222,7 @@ export const sheetBalances = perLedgerKey(
  */
 export function netWorth(
   ledger: Hueke,
-  bucket: Bucket,
+  bucket: TimeKey,
   periods: readonly Period[],
   commodity: string,
   axis: Axis = "effective",
@@ -239,7 +239,7 @@ export function netWorth(
  */
 export function netWorthIn(
   ledger: Hueke,
-  bucket: Bucket,
+  bucket: TimeKey,
   periods: readonly Period[],
   measure: Measure,
   axis: Axis = "effective",
@@ -283,7 +283,7 @@ export interface CommodityWorth {
  */
 export function worthByCommodity(
   ledger: Hueke,
-  bucket: Bucket,
+  bucket: TimeKey,
   periods: readonly Period[],
   at: number,
   measure: Measure,
@@ -333,7 +333,7 @@ export function worthByCommodity(
  */
 export function heldCommodities(
   ledger: Hueke,
-  bucket: Bucket,
+  bucket: TimeKey,
   label: string,
   axis: Axis = "accounting",
 ): string[] {

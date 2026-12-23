@@ -15,7 +15,7 @@ import {
   type AccountTreeRow,
   type AccountType,
   type Amount,
-  type Bucket,
+  type TimeKey,
   type Hueke,
   type Id,
   type Query,
@@ -72,7 +72,7 @@ export function accountBalances(ledger: Hueke, f: Filters, today: string): Accou
  * account is one row, its subtotal, which counts its obligations, settled ones too; they are not
  * listed (`withoutObligations`).
  */
-export function accountChanges(ledger: Hueke, bucket: Bucket, period: string): AccountTreeRow[] {
+export function accountChanges(ledger: Hueke, bucket: TimeKey, period: string): AccountTreeRow[] {
   return [
     ...withoutObligations(
       ledger,
@@ -119,7 +119,7 @@ export function cashFlow(ledger: Hueke, period: string): AccountTreeRow[] {
  * A period label as time text a query reads. Quarters are only group labels in Core, so
  * "2026-Q4" becomes the months it covers, "2026-10..2026-12"; other labels are time text already.
  */
-export function periodTime(bucket: Bucket, label: string): string {
+export function periodTime(bucket: TimeKey, label: string): string {
   const quarter = /^(\d{4})-Q([1-4])$/.exec(label);
   if (bucket !== "quarter" || !quarter) return label;
   const [, year = "", q = "1"] = quarter;
@@ -127,10 +127,10 @@ export function periodTime(bucket: Bucket, label: string): string {
   return `${monthKey(Number(year), first)}..${monthKey(Number(year), first + 2)}`;
 }
 
-export type { Bucket };
+export type { TimeKey };
 
 /** The period lengths the overview offers; a day is too short to compare by. */
-export type PeriodLength = Exclude<Bucket, "day">;
+export type PeriodLength = Exclude<TimeKey, "day">;
 
 export const PERIOD_LENGTHS: readonly PeriodLength[] = ["week", "month", "quarter", "year"];
 
@@ -172,7 +172,7 @@ export interface Period {
 }
 
 /** The period a date falls in. */
-export function periodOf(ledger: Hueke, bucket: Bucket, date: string): Period {
+export function periodOf(ledger: Hueke, bucket: TimeKey, date: string): Period {
   return { label: periodLabel(ledger, date, bucket), date };
 }
 
@@ -234,7 +234,7 @@ const flowGroups = perLedgerKey(
     readonly income: ReadonlyMap<string, readonly Amount[]>;
     readonly expense: ReadonlyMap<string, readonly Amount[]>;
   } => {
-    const key = bucket as Bucket;
+    const key = bucket as TimeKey;
     const byType = (type: "income" | "expense"): Map<string, readonly Amount[]> => {
       const roots = ledger.roots.filter((r) => r.type === type).map((r) => r.name);
       if (roots.length === 0) return new Map();
@@ -260,7 +260,7 @@ const flowGroups = perLedgerKey(
  */
 export function incomeExpense(
   ledger: Hueke,
-  bucket: Bucket,
+  bucket: TimeKey,
   periods: readonly Period[],
   commodities: readonly string[] = [],
   measure?: Measure,
@@ -282,7 +282,7 @@ export function incomeExpense(
 }
 
 /** The last day of the period a date falls in. */
-export function periodEnd(ledger: Hueke, bucket: Bucket, date: string): string {
+export function periodEnd(ledger: Hueke, bucket: TimeKey, date: string): string {
   return bucket === "day" ? date : periodDays(ledger, bucket, date).last;
 }
 
@@ -306,7 +306,7 @@ export interface Share {
 /** The query of one side's postings in one period on the accounting axis; none without accounts. */
 function sideQuery(
   ledger: Hueke,
-  bucket: Bucket,
+  bucket: TimeKey,
   period: string,
   type: "income" | "expense",
 ): Query | undefined {
@@ -376,7 +376,7 @@ function measuredShares(
  */
 const rawShares = perLedgerKey((ledger: Hueke, key: string): RawShare[] => {
   const [bucket, period, type, byPrimary] = JSON.parse(key) as [
-    Bucket,
+    TimeKey,
     string,
     "income" | "expense",
     boolean,
@@ -743,7 +743,7 @@ function untagged(q: Query): Query | undefined {
  */
 export function categoryShares(
   ledger: Hueke,
-  bucket: Bucket,
+  bucket: TimeKey,
   period: string,
   type: "income" | "expense",
   measure: Measure,
@@ -763,7 +763,7 @@ export function categoryShares(
  */
 export function primaryShares(
   ledger: Hueke,
-  bucket: Bucket,
+  bucket: TimeKey,
   period: string,
   type: "income" | "expense",
   measure: Measure,
