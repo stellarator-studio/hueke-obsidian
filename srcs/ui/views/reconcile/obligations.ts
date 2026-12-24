@@ -6,7 +6,7 @@
 // linked records, its payment history among them.
 
 import { t } from "../../../i18n";
-import { today } from "../../../ledger/calendar";
+import { todayIn } from "../../../ledger/calendar";
 import {
   filtersFrom,
   list,
@@ -55,7 +55,7 @@ export class ObligationsList {
   render(c: PageContext, el: HTMLElement, o: AsOf): void {
     const { ledger, show } = c;
     asOfFields(c, el, o);
-    const at = o.at === "" ? today() : o.at;
+    const at = o.at === "" ? todayIn(ledger) : o.at;
     const rows = obligationRows(ledger, {
       accounts: list(this.conditions.get().accounts),
       entities: list(this.conditions.get().who),

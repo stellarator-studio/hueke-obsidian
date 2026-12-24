@@ -14,7 +14,7 @@ import {
   type ReconcileView,
 } from "@hueke/hueke";
 import { balanceCheck } from "./assertions";
-import { today } from "./calendar";
+import { todayIn } from "./calendar";
 import { perLedger, perLedgerKey } from "./memo";
 import { obligationOf, obligationAccounts } from "./navigation";
 import { hasBillingCycle, statementsOf, viewsAt } from "./statements";
@@ -161,7 +161,7 @@ export function leftToReconcile(
   ledger: Hueke,
   last: string,
 ): { readonly at: string; readonly count: number } {
-  const now = today();
+  const now = todayIn(ledger);
   const at = last < now ? last : now;
   return { at, count: standings(ledger, at).filter((s) => s.state === "todo").length };
 }

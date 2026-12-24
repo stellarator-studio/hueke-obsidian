@@ -75,7 +75,7 @@ import type { PickerItem } from "./pickers/items";
 import { commodityIndex } from "../../ledger/memo";
 import { accountName } from "../../ledger/navigation";
 import { icon } from "../icons";
-import { today } from "../../ledger/calendar";
+import { todayIn } from "../../ledger/calendar";
 import { savedObject, savedText } from "../../ledger/saved";
 
 const VIEW_NAMES = {
@@ -116,8 +116,8 @@ const SUGGESTED = 8;
 
 export class OverviewTab implements PageTab<OverviewState> {
   #bucket: PeriodLength = "month";
-  /** A local date in the chosen period. */
-  #date = today();
+  /** A local date in the chosen period; "" until first drawn, for the ledger's today. */
+  #date = "";
   #view: View = "chart";
   /** The one commodity looked at alone; ignored while the ledger has none of it. */
   #commodity: string | undefined;
@@ -151,7 +151,7 @@ export class OverviewTab implements PageTab<OverviewState> {
     const commodity = savedText(s, "commodity", "");
     return {
       bucket: PERIOD_LENGTHS.find((b) => b === s.bucket) ?? "month",
-      date: savedText(s, "date", today(), /^\d{4}-\d{2}-\d{2}$/),
+      date: savedText(s, "date", "", /^\d{4}-\d{2}-\d{2}$/),
       view: VIEWS.find((v) => v === s.view) ?? "chart",
       commodity: commodity === "" && chosen.length === 1 ? (chosen[0] ?? "") : commodity,
       convertTo: savedText(s, "convertTo", ""),
@@ -194,6 +194,7 @@ export class OverviewTab implements PageTab<OverviewState> {
    * their own time, so neither the period nor the commodity is there.
    */
   header(c: PageContext, slots: HeaderSlots): void {
+    if (this.#date === "") this.#date = todayIn(c.ledger);
     const reports = this.#view === "reports";
     if (!reports) this.#periodSteps(c, slots);
     const row = createDiv(slots.below, { cls: "hueke-mode-bar" });
@@ -337,7 +338,7 @@ export class OverviewTab implements PageTab<OverviewState> {
       text: t("overview.left", { date: at, count }),
     });
     activatable(line, () => {
-      c.open(reconcileLink("", ...(at === today() ? [] : [at])));
+      c.open(reconcileLink("", ...(at === todayIn(c.ledger) ? [] : [at])));
     });
   }
 
@@ -361,7 +362,7 @@ export class OverviewTab implements PageTab<OverviewState> {
       this.#convertTo ?? "",
       settings.reportCommodity,
       settings.fallbackPrices,
-      today(),
+      todayIn(c.ledger),
     ]);
     const kept = this.#kept;
     if (kept?.ledger === c.ledger && kept.key === key) return kept.data;
@@ -790,7 +791,7 @@ export class OverviewTab implements PageTab<OverviewState> {
       this.#bucket,
       periods.map((p) => p.label),
     );
-    const current = periodOf(ledger, this.#bucket, today()).label;
+    const current = periodOf(ledger, this.#bucket, todayIn(ledger)).label;
     const chosen = periods.findIndex((p) => p.label === chosenLabel);
     const end = periods.findIndex((p) => p.label === current);
     comboChart(
@@ -978,7 +979,7 @@ interface ChartState {
 function workChartData(c: PageContext, s: ChartState) {
   const { ledger } = c;
   const range = accountingRange(ledger);
-  const now = today();
+  const now = todayIn(ledger);
   const first = [range?.first ?? now, s.date].sort()[0] ?? now;
   const last = [range?.last ?? now, now, s.date].sort().at(-1) ?? now;
   const periods = periodsBetween(ledger, s.bucket, first, last);

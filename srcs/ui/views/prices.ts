@@ -4,7 +4,7 @@
 
 import { addPrice, type Amount, type PriceQuote, type PriceStep } from "@hueke/hueke";
 import { t } from "../../i18n";
-import { today } from "../../ledger/calendar";
+import { todayIn } from "../../ledger/calendar";
 import { placeOf } from "../../ledger/place";
 import { isReference, withReference } from "../../ledger/rates";
 import {
@@ -211,7 +211,8 @@ export class CommodityPrices {
     this.#message = undefined;
     await this.#flow.run(
       c,
-      () => addPrice(c.ledger, { source, at: today(), commodity: this.id, quote, unitPrice }),
+      () =>
+        addPrice(c.ledger, { source, at: todayIn(c.ledger), commodity: this.id, quote, unitPrice }),
       {
         check: false,
         onWritten: () => {

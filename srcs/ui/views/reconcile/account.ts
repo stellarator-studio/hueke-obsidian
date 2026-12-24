@@ -22,7 +22,7 @@ import {
 } from "@hueke/hueke";
 import { t } from "../../../i18n";
 import { accountViewMeta, metaFields } from "../../../ledger/account";
-import { lastDayOf, monthOf, today } from "../../../ledger/calendar";
+import { lastDayOf, monthOf, todayIn } from "../../../ledger/calendar";
 import { halfWidth, readAmount, turnedNumber } from "../../../ledger/input";
 import { postingIndex } from "../../../ledger/memo";
 import { monthsOf, monthViews, type AccountMonth } from "../../../ledger/months";
@@ -146,7 +146,7 @@ export class Reconciliation {
 
   /** The account's reconciliation as of a date, today for "", kept per ledger. */
   #shown(ledger: Hueke, account: string, at: string): Shown {
-    const until = at === "" ? today() : at;
+    const until = at === "" ? todayIn(ledger) : at;
     const key = `${account}\n${until}`;
     if (!hasBillingCycle(ledger, account))
       return { views: monthViews(ledger, key), months: monthsOf(ledger, account, until), until };
@@ -471,7 +471,7 @@ export class Reconciliation {
     const month = monthOf(until);
     const at = months.findIndex((m) => m.month === month);
     const choose = (to: AccountMonth): void => {
-      asOf.set(to.month === monthOf(today()) ? "" : (lastDayOf(to.month) ?? ""));
+      asOf.set(to.month === monthOf(todayIn(c.ledger)) ? "" : (lastDayOf(to.month) ?? ""));
     };
     periodSteps(c, head, months, at, {
       names: [t("calendar.previous"), t("calendar.pick"), t("calendar.next")],

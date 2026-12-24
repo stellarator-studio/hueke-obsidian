@@ -7,7 +7,7 @@
 
 import type { Amount } from "@hueke/hueke";
 import { t } from "../../i18n";
-import { today } from "../../ledger/calendar";
+import { todayIn } from "../../ledger/calendar";
 import { holdingQuotes, holdingTotals, positions, type Position } from "../../ledger/holdings";
 import { commodityIndex } from "../../ledger/memo";
 import { findRule } from "../../ledger/period-list";
@@ -114,7 +114,7 @@ export class PlanningTab implements PageTab<PlanningState> {
   }
 
   #drawHoldings(c: PageContext, el: HTMLElement): void {
-    const at = today();
+    const at = todayIn(c.ledger);
     const report = reportCommodity(c.ledger, c.host.settings().reportCommodity);
     const choices = report === undefined ? [] : holdingQuotes(c.ledger, report);
     const quote = choices.includes(this.#quote) ? this.#quote : report;

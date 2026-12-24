@@ -3,7 +3,7 @@
 // account and over the obligations alike.
 
 import { t } from "../../../i18n";
-import { datesWithTransactions, lastDayOf, quickTimes, today } from "../../../ledger/calendar";
+import { datesWithTransactions, lastDayOf, quickTimes, todayIn } from "../../../ledger/calendar";
 import { createDiv } from "../../dom";
 import { formField, formRow } from "../form-foot";
 import type { PageContext } from "../page";
@@ -19,7 +19,7 @@ export interface AsOf {
 export function asOfFields(c: PageContext, el: HTMLElement, o: AsOf): HTMLElement {
   const row = formRow(createDiv(el, { cls: "hueke-form hueke-reconcile-fields" }));
   const field = formField(row, t("filter.at"));
-  const now = today();
+  const now = todayIn(c.ledger);
   const shown = o.at === "" ? now : o.at;
   let typed = shown;
   dateField(createDiv(field.row, { cls: "hueke-form-date" }), {
@@ -27,6 +27,7 @@ export function asOfFields(c: PageContext, el: HTMLElement, o: AsOf): HTMLElemen
     placeholder: now,
     weekStart: c.ledger.settings.weekStart,
     label: t("filter.at"),
+    today: () => now,
     quick: () =>
       quickTimes(c.ledger, now)
         .filter((q) => q.key === "today")

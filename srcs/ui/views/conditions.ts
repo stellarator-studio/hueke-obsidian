@@ -22,7 +22,7 @@ import {
   type TimeCheck,
   type TimeCondition,
 } from "../../ledger/filters";
-import { datesWithTransactions, quickTimes, today } from "../../ledger/calendar";
+import { datesWithTransactions, quickTimes, todayIn } from "../../ledger/calendar";
 import { commodityTitle } from "../../ledger/format";
 import { accountText } from "../../ledger/navigation";
 import { accountMarker } from "../../ledger/tree";
@@ -173,7 +173,9 @@ export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
       weekStart: p.weekStart,
       label: t(time.ranged ? "filter.period" : "filter.at"),
       range: time.ranged,
-      quick: () => quickTimes(p.ledger, today()).map((q) => [t(`date.${q.key}`), q.value] as const),
+      today: () => todayIn(p.ledger),
+      quick: () =>
+        quickTimes(p.ledger, todayIn(p.ledger)).map((q) => [t(`date.${q.key}`), q.value] as const),
       marked: datesWithTransactions(p.ledger),
       note: (text) => timeNote(checkTime(p.ledger, { ...time, text }, draft.axis)),
       noteRefresher: (refresh) => {

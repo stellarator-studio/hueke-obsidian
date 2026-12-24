@@ -19,7 +19,6 @@ import {
   addDays,
   dailyCounts,
   monthGrid,
-  today,
   monthOf,
   percentileRank,
   rankSize,
@@ -29,6 +28,7 @@ import {
   transactionsBetween,
   type Bar,
   weekdays,
+  todayIn,
 } from "../../ledger/calendar";
 import { assertions } from "../../ledger/assertions";
 import {
@@ -82,8 +82,9 @@ interface CalendarState {
 }
 
 export class CalendarTab implements PageTab<CalendarState> {
-  #month = monthOf(today());
-  #day = today();
+  /** The month and the day chosen; "" until first drawn, for the ledger's today. */
+  #month = "";
+  #day = "";
   /** Set by choosing a day in the grid: the next drawing gives the focus back to it. */
   #focusDay = false;
   /** Whether the grid is folded to the chosen day's week; the month is then that day's. */
@@ -95,13 +96,13 @@ export class CalendarTab implements PageTab<CalendarState> {
   /** Set by opening the picker from the title: the next drawing focuses it, and only that one. */
   #focusPicker = false;
   /** The year the picker shows. */
-  #pickerYear = Number(today().slice(0, 4));
+  #pickerYear = 0;
 
   parse(state: unknown): CalendarState {
     const s = savedObject(state);
     return {
-      month: savedText(s, "month", monthOf(today()), /^\d{4}-\d{2}$/),
-      day: savedText(s, "day", today(), /^\d{4}-\d{2}-\d{2}$/),
+      month: savedText(s, "month", "", /^\d{4}-\d{2}$/),
+      day: savedText(s, "day", "", /^\d{4}-\d{2}-\d{2}$/),
       order: orderFrom(s.order, "asc"),
       week: s.week === true,
     };
@@ -112,8 +113,8 @@ export class CalendarTab implements PageTab<CalendarState> {
   }
 
   /** A new transaction is on the day chosen. */
-  newTransaction(): { readonly day: string } {
-    return { day: this.#day };
+  newTransaction(): { readonly day?: string } {
+    return this.#day === "" ? {} : { day: this.#day };
   }
 
   restore(state: CalendarState): void {
@@ -130,6 +131,12 @@ export class CalendarTab implements PageTab<CalendarState> {
     else this.#month = shiftMonth(this.#month, by);
   }
 
+  /** Starts on the ledger's today, where nothing else was chosen. */
+  #start(ledger: Hueke): void {
+    if (this.#day === "") this.#day = todayIn(ledger);
+    if (this.#month === "") this.#month = monthOf(this.#day);
+  }
+
   /** Chooses a day, and shows its month. */
   #choose(day: string): void {
     this.#day = day;
@@ -138,6 +145,7 @@ export class CalendarTab implements PageTab<CalendarState> {
 
   /** The month as the pinned title, ‹ › beside it; the title opens a month picker. */
   header(c: PageContext, slots: HeaderSlots): void {
+    this.#start(c.ledger);
     const button = (el: HTMLElement, name: string, label: string, go: () => void): void => {
       iconButton(el, name, label, () => {
         go();
@@ -177,13 +185,14 @@ export class CalendarTab implements PageTab<CalendarState> {
       "calendar-check",
       t("date.today"),
       () => {
-        this.#choose(today());
+        this.#choose(todayIn(c.ledger));
         this.#picking = false;
         c.redraw();
       },
       "hueke-today-button",
     );
-    if (this.#day === today() && this.#month === monthOf(today())) {
+    const current = todayIn(c.ledger);
+    if (this.#day === current && this.#month === monthOf(current)) {
       now.classList.add("is-hidden");
       now.disabled = true;
       now.setAttribute("aria-hidden", "true");
@@ -231,6 +240,7 @@ export class CalendarTab implements PageTab<CalendarState> {
 
   render(c: PageContext, el: HTMLElement): void {
     const { ledger } = c;
+    this.#start(ledger);
     // The ledger's own first day of the week, as Core numbers its weeks.
     const { weekStart } = c.ledger.settings;
     const weeks = monthGrid(this.#month, weekStart).filter(
@@ -247,7 +257,7 @@ export class CalendarTab implements PageTab<CalendarState> {
       ledger.balances.map((b) => b.effective.localDate).filter((d) => d >= first && d <= last),
     );
     const rank = percentileRank(dailyCounts(ledger).values(), (a, b) => a - b);
-    const now = today();
+    const now = todayIn(ledger);
     const marks = statementMarks(ledger, first, last, now);
     const body = createEl(grid, "tbody");
     // One day takes the Tab key: the chosen one, or the month's first; the arrow keys move on.
@@ -433,7 +443,7 @@ function statementEntry(c: PageContext, el: HTMLElement, m: StatementMark): void
   activatable(line, () => {
     // Core lists a statement only once the one before has closed, so one that has not closed yet
     // is opened as of its closing date, from its due date too.
-    const future = m.closes > today();
+    const future = m.closes > todayIn(c.ledger);
     c.open(statementLink(m.account.id, m.label, ...(future ? [m.closes] : [])));
   });
 }

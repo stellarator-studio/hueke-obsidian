@@ -6,7 +6,7 @@
 
 import { compareValues, negateValue, type Amount, type PriceRow } from "@hueke/hueke";
 import { t } from "../../i18n";
-import { today } from "../../ledger/calendar";
+import { todayIn } from "../../ledger/calendar";
 import { transactionIndex } from "../../ledger/memo";
 import { placeOf } from "../../ledger/place";
 import { dateOf } from "../../ledger/timeline";
@@ -40,7 +40,7 @@ export class CommodityTrades {
   #history(c: PageContext, quote: string | undefined): TradeHistory | undefined {
     const report = reportCommodity(c.ledger, c.host.settings().reportCommodity);
     if (quote === undefined || this.id === report) return undefined;
-    const history = tradeHistory(c.ledger, this.id, quote, today());
+    const history = tradeHistory(c.ledger, this.id, quote, todayIn(c.ledger));
     return history.trades.length === 0 ? undefined : history;
   }
 

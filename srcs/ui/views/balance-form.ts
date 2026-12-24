@@ -5,6 +5,7 @@
 
 import { addBalance, serialize, type BalanceData, type Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
+import { todayIn } from "../../ledger/calendar";
 import { halfWidth, turnedNumber } from "../../ledger/input";
 import { targetFile } from "../../ledger/write";
 import { clear, createDiv } from "../dom";
@@ -64,6 +65,7 @@ export class BalanceForm implements PopupContent {
       value: this.#time,
       placeholder: "2026-10-31",
       weekStart: ledger.settings.weekStart,
+      today: () => todayIn(ledger),
       label: t("transaction.effective"),
       onInput: (value) => {
         this.#time = halfWidth(value);

@@ -5,7 +5,7 @@
 
 import type { Amount, Hueke } from "@hueke/hueke";
 import { t } from "../../../i18n";
-import { today } from "../../../ledger/calendar";
+import { todayIn } from "../../../ledger/calendar";
 import { accountBalances } from "../../../ledger/dashboard";
 import { NO_FILTERS } from "../../../ledger/filters";
 import { standings, type Standing, type StandingState } from "../../../ledger/reconciliation";
@@ -29,7 +29,7 @@ export class ReconcileList {
   ): void {
     const { ledger } = c;
     asOfFields(c, el, o);
-    const at = o.at === "" ? today() : o.at;
+    const at = o.at === "" ? todayIn(ledger) : o.at;
     // Core reads the date first, so one it cannot read is told instead of matching nothing.
     const books = balancesAt(ledger, at);
     const all = standings(ledger, at);

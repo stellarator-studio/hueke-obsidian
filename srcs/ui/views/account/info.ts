@@ -6,7 +6,7 @@
 import type { AccountType, BillingCycle, Due } from "@hueke/hueke";
 import { t, type MessageKey } from "../../../i18n";
 import { accountDetails } from "../../../ledger/account";
-import { today } from "../../../ledger/calendar";
+import { todayIn } from "../../../ledger/calendar";
 import { placeOf } from "../../../ledger/place";
 import { statementsOf, viewsAt } from "../../../ledger/statements";
 import { activatable, createDiv, createEl, createSpan } from "../../dom";
@@ -147,7 +147,7 @@ function cycleLines(c: PageContext, el: HTMLElement, billing: BillingCycle): voi
  * opens the statement in the account tab's reconcile mode.
  */
 function statementTable(c: PageContext, el: HTMLElement, account: string): void {
-  const statements = statementsOf(viewsAt(c.ledger, `${account}\n${today()}`));
+  const statements = statementsOf(viewsAt(c.ledger, `${account}\n${todayIn(c.ledger)}`));
   if (statements.length === 0) return;
   createEl(el, "h5", { text: t("accountInfo.statements") });
   const body = table(

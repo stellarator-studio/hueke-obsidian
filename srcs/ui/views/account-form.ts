@@ -13,7 +13,7 @@ import {
   type ItemData,
 } from "@hueke/hueke";
 import { t, type MessageKey } from "../../i18n";
-import { today } from "../../ledger/calendar";
+import { todayIn } from "../../ledger/calendar";
 import { halfWidth, turnedNumber } from "../../ledger/input";
 import { isBelow, shownAccount } from "../../ledger/navigation";
 import { accountMarker } from "../../ledger/tree";
@@ -92,7 +92,7 @@ export class AccountForm implements PopupContent {
         name === undefined || this.#parent === ""
           ? (name ?? "")
           : name.slice(this.#parent.length + 1);
-      this.#date = today();
+      this.#date = todayIn(ledger);
       this.#commodity = reportCommodity(ledger, "") ?? "";
       this.#ready = true;
     }
@@ -247,6 +247,7 @@ export class AccountForm implements PopupContent {
       value: this.#date,
       placeholder: "2026-12-15",
       weekStart: c.ledger.settings.weekStart,
+      today: () => todayIn(c.ledger),
       label: t("transaction.effective"),
       onInput: (value) => {
         this.#date = halfWidth(value);

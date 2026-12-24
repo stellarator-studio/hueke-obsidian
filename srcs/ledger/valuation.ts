@@ -11,7 +11,7 @@ import {
   type PriceQuote,
   type PriceRow,
 } from "@hueke/hueke";
-import { today } from "./calendar";
+import { todayIn } from "./calendar";
 import { perLedger, perLedgerKey } from "./memo";
 import { mostFrequent } from "./order";
 
@@ -78,7 +78,7 @@ export function valueNow(
   return priceAt(ledger, {
     commodity,
     quote,
-    at: today(),
+    at: todayIn(ledger),
     fallback,
     ...(trial !== undefined && { override: [{ commodity, quote, unitPrice: trial }] }),
   });

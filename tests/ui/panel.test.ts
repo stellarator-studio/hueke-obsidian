@@ -24,6 +24,7 @@ import type { PageContext } from "../../srcs/ui/views/page";
 import type { Place } from "../../srcs/ledger/place";
 import {
   DECLARATIONS,
+  ledger,
   focused,
   hostOf,
   memory,
@@ -586,6 +587,7 @@ describe("LedgerPage menus", () => {
     const calendar = new CalendarTab();
     let redraws = 0;
     const c = {
+      ledger: ledger(DECLARATIONS),
       redraw: () => {
         redraws++;
       },

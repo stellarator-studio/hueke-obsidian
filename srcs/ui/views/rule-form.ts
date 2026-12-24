@@ -558,6 +558,7 @@ export class RuleForm implements PopupContent {
       value,
       placeholder: "2027-01-05",
       weekStart: c.ledger.settings.weekStart,
+      today: () => todayIn(c.ledger),
       label,
       onInput: (v) => {
         set(halfWidth(v));

@@ -1,5 +1,5 @@
 import type { Hueke } from "@hueke/hueke";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../srcs/i18n";
 import { addDays, today } from "../../srcs/ledger/calendar";
 import { statementLink } from "../../srcs/ui/host";
@@ -273,6 +273,10 @@ describe("CalendarTab", () => {
 });
 
 describe("CalendarTab grid", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const cellOf = (el: FakeElement, day: string): FakeElement => {
     const cell = el
       .tags("td")
@@ -280,6 +284,15 @@ describe("CalendarTab grid", () => {
     if (!cell) throw new Error(`no day ${day}`);
     return cell;
   };
+
+  it("starts on today where the ledger is, not on the device's", () => {
+    // Already the 21st in Taipei, where the device is, and still the 20th in New York.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-21T08:00:00+08:00") });
+    const calendar = new CalendarTab();
+    const { el } = drawn(calendar, ledger("option timezone America/New_York\n"));
+    expect(calendar.save()).toMatchObject({ month: "2026-10", day: "2026-10-20" });
+    expect(cellOf(el, "20").getAttribute("aria-current")).toBe("date");
+  });
 
   it("moves between the days with the arrow keys, and chooses one with Enter", () => {
     const calendar = new CalendarTab();

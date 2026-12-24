@@ -4,7 +4,7 @@
 // is one row, its obligations not listed. An account opens it on the tab.
 
 import { t } from "../../../i18n";
-import { today } from "../../../ledger/calendar";
+import { todayIn } from "../../../ledger/calendar";
 import { accountBalances } from "../../../ledger/dashboard";
 import { list, type Filters } from "../../../ledger/filters";
 import { createDiv, errorBox } from "../../dom";
@@ -23,7 +23,7 @@ export function accountBalancesTree(c: PageContext, el: HTMLElement, o: Balances
   const { ledger } = c;
   const { filters } = o;
   // Core reads a period as a date as of which by its end.
-  const at = filters.at.trim() || filters.period.trim() || today();
+  const at = filters.at.trim() || filters.period.trim() || todayIn(ledger);
   createDiv(el, { cls: "hueke-section-desc", text: t("account.balances.at", { date: at }) });
   let rows;
   try {
