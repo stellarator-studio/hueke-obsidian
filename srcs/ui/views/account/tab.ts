@@ -157,6 +157,8 @@ export class AccountTab implements PageTab<AccountState> {
         focus: this.#focus,
         onFocused: () => {
           this.#focus = undefined;
+          // Saved, so the page opened again does not scroll to it once more.
+          c.save();
         },
       }),
       filters: this.#timeline.filters,

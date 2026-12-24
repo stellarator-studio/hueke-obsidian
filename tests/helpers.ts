@@ -549,6 +549,7 @@ export function contextOf(
       counts.redraws++;
       redraw();
     },
+    save: () => undefined,
     navigate: (change) => {
       change();
     },

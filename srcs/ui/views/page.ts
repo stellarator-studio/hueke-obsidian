@@ -113,6 +113,8 @@ export interface PageContext {
   popup(link: PopupLink): void;
   /** Draws the tab again after its state changed. */
   redraw(): void;
+  /** Saves the tab's state after it changed with nothing to draw. */
+  save(): void;
   /** Changes the tab's state as one step of navigation, which going back undoes. */
   navigate(change: () => void): void;
   /** In a dialog, closes it; nothing on the page itself. */
@@ -732,6 +734,9 @@ export class LedgerPage extends LedgerPanel {
         this.refresh();
         this.onStateChange();
       },
+      save: () => {
+        this.onStateChange();
+      },
       navigate: (change) => {
         // A step, such as to another account or mode, may offer other conditions.
         this.#filtering = false;
@@ -799,7 +804,7 @@ export class LedgerPage extends LedgerPanel {
    */
   #context(
     entry: LedgerEntry,
-    moves: Pick<PageContext, "open" | "redraw" | "navigate" | "close">,
+    moves: Pick<PageContext, "open" | "redraw" | "save" | "navigate" | "close">,
   ): PageContext {
     return {
       host: this.host,
@@ -852,6 +857,7 @@ export class LedgerPage extends LedgerPanel {
           this.#open(to);
         },
         redraw: draw,
+        save: () => {},
         navigate: (change) => {
           change();
           draw();
