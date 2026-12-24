@@ -327,6 +327,20 @@
   box-shadow: var(--shadow-l);
 }
 
+/* It rises and sinks with the keyboard rather than jumping. */
+@media (prefers-reduced-motion: no-preference) {
+  .hueke-sheet {
+    transition:
+      bottom 0.25s ease-out,
+      max-height 0.25s ease-out;
+  }
+}
+
+.hueke-sheet.is-closing,
+.hueke-sheet-cover.is-closing {
+  pointer-events: none;
+}
+
 /* Raised by the keyboard, it is clear of the screen's bottom edge. */
 .hueke-sheet.is-raised {
   padding-bottom: var(--size-4-4);
