@@ -31,7 +31,7 @@ import { renamedPaths } from "../ui/settings";
 import { CATALOG_VIEW, CatalogView } from "../ui/views/catalog";
 import { ModuleReader } from "../ui/views/module";
 import { openNewLedger } from "../ui/views/new-ledger";
-import { LEDGER_VIEW, LedgerPage, pageState, savedLedger } from "../ui/views/page";
+import { ICONS, LEDGER_VIEW, LedgerPage, pageState, savedLedger } from "../ui/views/page";
 import { writeAgentFiles } from "./agents";
 import { openDialog } from "./dialog";
 import { hideTooltip, showTooltip } from "./tooltip";
@@ -124,30 +124,33 @@ export default class HuekePlugin extends Plugin {
         },
       ),
     );
+    // Each command has an icon, for a phone's toolbar and navigation bar, where it is a button.
     // The id is from when the page was called the dashboard; it stays so hotkeys still work.
     this.addCommand({
       id: "open-dashboard",
       name: t("command.page"),
+      icon: ICON,
       callback: () => void this.openView(LEDGER_VIEW),
     });
     // A command for each tab of the page, in the menu's order, so each can have a hotkey. The
     // ids of the tabs that were views of their own once stay as they were; the custom reports are
     // now a view of the overview, and the obligations one of the reconcile tab.
-    const tabs: readonly (readonly [string, PageLink, MessageKey])[] = [
+    const tabs: readonly (readonly [string, PageLink, MessageKey, icon?: string])[] = [
       ["calendar", { tab: "calendar" }, "command.calendar"],
       ["reconcile", { tab: "reconcile" }, "command.reconcile"],
       ["flow", { tab: "flow" }, "command.flow"],
-      ["reports", { tab: "flow", view: "reports" }, "command.reports"],
+      ["reports", { tab: "flow", view: "reports" }, "command.reports", "table"],
       ["planning", { tab: "planning" }, "command.planning"],
       ["account", { tab: "account" }, "command.account"],
-      ["obligations", { tab: "reconcile", view: "obligations" }, "command.obligations"],
+      ["obligations", { tab: "reconcile", view: "obligations" }, "command.obligations", "receipt"],
       ["query", { tab: "query" }, "command.query"],
       ["diagnostics", { tab: "diagnostics" }, "command.diagnostics"],
     ];
-    for (const [id, link, name] of tabs)
+    for (const [id, link, name, icon] of tabs)
       this.addCommand({
         id: `open-${id}`,
         name: t(name),
+        icon: icon ?? ICONS[link.tab],
         callback: () => {
           this.#openTab(link);
         },
@@ -161,11 +164,13 @@ export default class HuekePlugin extends Plugin {
     this.addCommand({
       id: "open-catalog",
       name: t("command.catalog"),
+      icon: "library",
       callback: () => void this.openCatalog(),
     });
     this.addCommand({
       id: "search-text",
       name: t("command.searchText"),
+      icon: "text-search",
       callback: () => void this.searchText(),
     });
     // The page keeps the ledger chosen in it; a new one has none chosen.
@@ -177,6 +182,8 @@ export default class HuekePlugin extends Plugin {
     this.addCommand({
       id: "new-transaction",
       name: t("command.newTransaction"),
+      // Not a plus: a phone's navigation bar has Obsidian's own beside it.
+      icon: "circle-dollar-sign",
       callback: () => {
         this.#newTransaction();
       },
@@ -184,6 +191,7 @@ export default class HuekePlugin extends Plugin {
     this.addCommand({
       id: "reload",
       name: t("command.reload"),
+      icon: "refresh-cw",
       callback: () => void this.store.reload(true),
     });
 

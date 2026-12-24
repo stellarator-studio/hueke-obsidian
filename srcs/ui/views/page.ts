@@ -72,7 +72,8 @@ const TABS: readonly Tab[] = [
   "query",
   "diagnostics",
 ];
-const ICONS: Readonly<Record<Tab, string>> = {
+/** The icon of each tab, in the menus and on the command that opens it. */
+export const ICONS: Readonly<Record<Tab, string>> = {
   calendar: "calendar-days",
   reconcile: "list-checks",
   flow: "layout-dashboard",
