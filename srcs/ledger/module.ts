@@ -114,14 +114,16 @@ export function moduleView(
   });
 
   const counts = new Map<DirectiveKind, number>();
-  let first: string | undefined;
-  let last: string | undefined;
-  for (const { item } of directives) {
+  // By the local date each starts on: a week or a month as written does not compare with a date.
+  let first: { readonly date: string; readonly start: string } | undefined;
+  let last: typeof first;
+  for (const { item, transaction } of directives) {
     counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
     if (item.kind !== "transaction") continue;
     const date = dateOf(item.effective);
-    if (first === undefined || date < first) first = date;
-    if (last === undefined || date > last) last = date;
+    const start = transaction?.effective.localDate ?? date;
+    if (first === undefined || start < first.start) first = { date, start };
+    if (last === undefined || start > last.start) last = { date, start };
   }
 
   const includes = directives.flatMap(({ item, line }): Included[] => {
@@ -139,7 +141,10 @@ export function moduleView(
       const n = counts.get(k);
       return n === undefined ? [] : [[k, n] as const];
     }),
-    ...(first !== undefined && last !== undefined && { dates: { first, last } }),
+    ...(first !== undefined &&
+      last !== undefined && {
+        dates: { first: first.date, last: last.date },
+      }),
     includes,
     includedBy: ledger ? includedBy(ledger, path) : [],
   };

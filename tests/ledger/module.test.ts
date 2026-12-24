@@ -1,7 +1,7 @@
 import { check, Hueke, parse } from "@hueke/hueke";
 import { describe, expect, it } from "vitest";
 import { moduleView } from "../../srcs/ledger/module";
-import { DECLARATIONS, ledgerOf } from "../helpers";
+import { DECLARATIONS, ledger, ledgerOf } from "../helpers";
 
 const MAIN = `${DECLARATIONS}
 include part.hueke
@@ -76,6 +76,23 @@ describe("moduleView", () => {
     expect(root.includes).toEqual([
       { written: "part.hueke", path: "part.hueke", line: includeLine },
     ]);
+  });
+
+  it("takes its first and last dates by when each starts, a week among them", () => {
+    const text = `${DECLARATIONS}
+2026-W40 "Fair week"
+
+2026-11-20 * "Lunch"
+    Expenses:Food  100 NTD
+    Assets:Cash
+`;
+    const hueke = ledger(text);
+    const module = hueke.data.get(hueke.root);
+    if (!module) throw new Error("no module");
+    expect(moduleView(hueke.root, module, hueke).dates).toEqual({
+      first: "2026-W40",
+      last: "2026-11-20",
+    });
   });
 
   it("has no dates without transactions", () => {

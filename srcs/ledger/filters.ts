@@ -8,12 +8,13 @@ import {
   type Hueke,
   type Query,
   type Transaction,
+  timeOnAxis,
 } from "@hueke/hueke";
 import { messageOf } from "./format";
 import { savedObject, savedText } from "./saved";
 import { isEvent } from "./events";
 import { keyOfPrimary, keyOfTag, primaryOfKey, tagKey, taggedOrPrimary } from "./tags";
-import { dateOf, feed, transactionTime, type FeedItem } from "./timeline";
+import { feed, transactionTime, type FeedItem } from "./timeline";
 
 export interface Filters {
   readonly accounts: string; // account arguments, comma-separated
@@ -256,12 +257,14 @@ export function queryFeed(ledger: Hueke, f: Filters): FeedItem[] {
   );
   if (accounts.length > 0 || list(f.commodity).length > 0 || lines(f.breakdown).length > 0)
     return items;
+  // By the local date each starts on: a week or a month as written does not compare with a date.
+  const startOf = (x: FeedItem): string =>
+    (x.kind === "transaction" ? x.time : timeOnAxis(x.row.transaction, x.row.posting, axis))
+      .localDate;
   for (const tx of matchedEvents(ledger, f, tags)) {
     const time = transactionTime(tx, axis);
-    const literal = time.literal;
-    const date = dateOf(literal);
-    const at = items.findIndex((x) => compareText(dateOf(x.date), date) >= 0);
-    const entry: FeedItem = { kind: "transaction", date: literal, time, transaction: tx };
+    const at = items.findIndex((x) => compareText(startOf(x), time.localDate) >= 0);
+    const entry: FeedItem = { kind: "transaction", date: time.literal, time, transaction: tx };
     if (at < 0) items.push(entry);
     else items.splice(at, 0, entry);
   }
