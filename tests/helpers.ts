@@ -2,7 +2,14 @@
 // ledgers start with; ledger files kept in memory; a stand-in document for the views to draw in;
 // the context a view is drawn with, on a ledger.
 
-import { check, Hueke, parse, type Commodity, type TransactionData } from "@hueke/hueke";
+import {
+  check,
+  Hueke,
+  parse,
+  type Commodity,
+  type Transaction,
+  type TransactionData,
+} from "@hueke/hueke";
 import { presenter } from "../srcs/ledger/display";
 import { applyPatches } from "../srcs/ledger/patch";
 import { LedgerStore, type LedgerFiles } from "../srcs/ledger/store";
@@ -26,6 +33,13 @@ export function commodityOf(hueke: Hueke, id: string): Commodity {
   const commodity = hueke.commodities.find((c) => c.id === id);
   if (!commodity) throw new Error(`no commodity ${id}`);
   return commodity;
+}
+
+/** The transaction with this description. */
+export function transactionOf(hueke: Hueke, description: string): Transaction {
+  const found = hueke.transactions.find((t) => t.description === description);
+  if (!found) throw new Error(`no transaction ${description}`);
+  return found;
 }
 
 /** The first transaction of a text, as written. */

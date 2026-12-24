@@ -6,10 +6,7 @@ import {
   roundedValue,
   shownName,
 } from "../../srcs/ledger/format";
-import { diagnosticPlace } from "../../srcs/ledger/place";
-import { postingRows } from "../../srcs/ledger/rows";
-import { statusOf } from "../../srcs/ledger/status";
-import { check, formatText, query, valueText } from "@hueke/hueke";
+import { formatText, valueText } from "@hueke/hueke";
 import { commodityOf, DECLARATIONS, ledger } from "../helpers";
 
 describe("valueText", () => {
@@ -93,48 +90,6 @@ describe("roundedUnitPrice", () => {
   });
 });
 
-describe("postingRows", () => {
-  const hueke = ledger(`${DECLARATIONS}
-2026-10-11 * "Lunch" @NAT
-    Expenses:Food                   600 NTD
-    Assets:Receivable:lunch-1011    400 NTD
-    Assets:Cash                   -1000 NTD
-
-2026-10-12 ! "Planned"
-    Expenses:Food     100 NTD
-    Assets:Cash      -100 NTD
-`);
-
-  it("gives each posting its date on the axis and its transaction", () => {
-    const rows = postingRows(hueke, query(hueke).accounts("Assets:Cash").postings(), "effective");
-    expect(rows.map((r) => [r.date, r.transaction.description])).toEqual([["2026-10-11", "Lunch"]]);
-  });
-});
-
-describe("statusOf", () => {
-  const hueke = ledger(`${DECLARATIONS}
-2026-10-11 * "Cleared"
-    Expenses:Food     100 NTD
-    Assets:Cash      -100 NTD
-
-2026-10-12 "Pending"
-    Expenses:Food     100 NTD
-    Assets:Cash      -100 NTD
-
-2026-10-13 ! "Planned"
-    Expenses:Food     100 NTD
-    Assets:Cash      -100 NTD
-`);
-
-  it("tells cleared, pending and planned transactions apart", () => {
-    expect(hueke.transactions.map((tx) => [tx.description, statusOf(tx)])).toEqual([
-      ["Cleared", "cleared"],
-      ["Pending", "pending"],
-      ["Planned", "planned"],
-    ]);
-  });
-});
-
 describe("shownName", () => {
   it("uses display names only when asked", () => {
     const hueke = ledger(`${DECLARATIONS}
@@ -147,18 +102,6 @@ entity NAT
     expect(shownName(hueke, true).account("Bank:Checking")).toBe("Main bank");
     expect(shownName(hueke, true).entity("NAT")).toBe("Natalie");
     expect(shownName(hueke, true).account("Assets:Cash")).toBe("Assets:Cash");
-  });
-});
-
-describe("diagnosticPlace", () => {
-  it("gives the line and column of a diagnostic", () => {
-    const hueke = ledger(`${DECLARATIONS}
-2026-10-12 * "Unbalanced"
-    Expenses:Food     100 NTD
-    Assets:Cash       -90 NTD
-`);
-    const [d] = check(hueke).filter((x) => x.code === "txn.unbalanced");
-    expect(d && diagnosticPlace(hueke, d)).toEqual({ source: "main.hueke", line: 15, column: 1 });
   });
 });
 

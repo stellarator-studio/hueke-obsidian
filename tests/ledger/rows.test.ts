@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { postingRows } from "../../srcs/ledger/rows";
-import { DECLARATIONS, ledger } from "../helpers";
+import { DECLARATIONS, ledger, transactionOf } from "../helpers";
 
 const hueke = ledger(`${DECLARATIONS}
 2026-10-01 * "Card lunch"
@@ -11,11 +11,7 @@ const hueke = ledger(`${DECLARATIONS}
     Expenses:Food    300 NTD
     Assets:Cash
 `);
-const tx = (description: string) => {
-  const found = hueke.transactions.find((t) => t.description === description);
-  if (!found) throw new Error(description);
-  return found;
-};
+const tx = (description: string) => transactionOf(hueke, description);
 
 describe("postingRows", () => {
   it("dates each posting on the axis, with its transaction", () => {
