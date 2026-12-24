@@ -12,6 +12,7 @@ import {
   Notice,
   Platform,
   Plugin,
+  requireApiVersion,
   setIcon,
   TFile,
   type TAbstractFile,
@@ -84,6 +85,7 @@ export default class HuekePlugin extends Plugin {
     this.host = {
       store: this.store,
       phone: Platform.isPhone,
+      sidebarMenu: Platform.isMobile && requireApiVersion("1.16.0"),
       settings: () => this.settings,
       update: (change, reload) => this.update(change, reload),
       activeRoot: () => this.activeRoot(),

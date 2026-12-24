@@ -170,7 +170,7 @@ A transaction converted from a group ledger has a "Shared" chip on its shared ac
 
 ### Hueke catalog
 
-What the ledger has, by kind: accounts, entities, tags, commodities, metadata keys, breakdown names, files, and a search of the files' text. In the right sidebar.
+What the ledger has, by kind: accounts, entities, tags, commodities, metadata keys, breakdown names, files, and a search of the files' text. In the right sidebar. On phones and tablets, from Obsidian 1.16 on, the kinds and the search are in the ⋯ menu at the bottom of the sidebar.
 
 - A click on an account, entity, tag or breakdown name opens the query on it, and on a commodity its dialog, with its settings, how much is held and what it cost, its trades with what each sale gained, and its prices; on a phone the drawer then closes.
 - The files are the ledger's root and the files it includes, as a tree of includes, each with how many transactions it writes; a click opens the file. A file included but not found is marked so, and opens the `include` line that names it.

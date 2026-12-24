@@ -3,17 +3,19 @@
 // header fixed above the list, like that of Obsidian's own sidebar views, has icons as tabs, one
 // kind listed at a time and accounts at first, and a search button that shows a search box; a
 // search keeps the entries that match, with everything under them and the entries above them, all
-// open, and offers to search the text instead. Meant for a sidebar. A click on an account opens it
-// in the ledger page's account tab; a click on a file, or on a line the text search found, opens
-// it in the editor; a click on a commodity opens its dialog over the ledger page; a click on
-// another entry opens the query tab with it as the one condition: the catalog is where the
-// ledger's things are found, and the condition panel narrows them.
+// open, and offers to search the text instead. Where the platform has a sidebar's menu in a bar of
+// its own, as Obsidian's mobile app does, the kinds and the search are in that menu instead of the
+// header, and the kind listed is named above the list. Meant for a sidebar. A click on an account
+// opens it in the ledger page's account tab; a click on a file, or on a line the text search found,
+// opens it in the editor; a click on a commodity opens its dialog over the ledger page; a click on
+// another entry opens the query tab with it as the one condition: the catalog is where the ledger's
+// things are found, and the condition panel narrows them.
 // The catalog has no choice of ledger: it shows the ledger the ledger page shows, so the two stay
 // on the same ledger, and the active file's when no page is open.
 
 import { compareText } from "@hueke/hueke";
 import { t } from "../../i18n";
-import { accountLink, breakdownLink, entityLink, tagLink } from "../host";
+import { accountLink, breakdownLink, entityLink, tagLink, type MenuItem } from "../host";
 import { breakdownNames } from "../../ledger/breakdowns";
 import {
   accountsWithoutObligations,
@@ -98,6 +100,10 @@ export class CatalogView extends LedgerPanel {
    * set with the header.
    */
   #openSearch = (_select: boolean): void => {};
+  /** Shows the search box, or hides it and drops the search; set with the header. */
+  #toggleSearch = (): void => {};
+  /** Whether the search box is shown. */
+  #searching = false;
 
   readonly type = CATALOG_VIEW;
   readonly icon = "library";
@@ -126,6 +132,31 @@ export class CatalogView extends LedgerPanel {
     return t("view.catalog");
   }
 
+  /** The kinds and the search, where the header has no buttons for them. */
+  override menu(): readonly MenuItem[] {
+    if (!this.host.sidebarMenu) return [];
+    return [
+      ...KINDS.map((k) => ({
+        title: t(`catalog.${k.kind}`),
+        icon: k.icon,
+        checked: k.kind === this.#kind,
+        onClick: () => {
+          this.#choose(k.kind);
+        },
+        group: "kind",
+      })),
+      {
+        title: t("catalog.search.show"),
+        icon: "search",
+        checked: this.#searching,
+        onClick: () => {
+          this.#toggleSearch();
+        },
+        group: "search",
+      },
+    ];
+  }
+
   protected override viewState(): Record<string, unknown> {
     return { toggled: [...this.#toggled], kind: this.#kind };
   }
@@ -141,10 +172,14 @@ export class CatalogView extends LedgerPanel {
    * The header stays while the body is drawn again, so the focus does too. Like the buttons of
    * Obsidian's own sidebar headers, the tabs are plain buttons, the chosen one pressed; the
    * platform shows the label as the tooltip, so there is no title. Another kind's list starts
-   * at the top.
+   * at the top. Where the menu has them, the header is the search box alone.
    */
   protected buildControls(el: HTMLElement): void {
     const header = createDiv(el, { cls: "nav-header" });
+    if (this.host.sidebarMenu) {
+      this.#searchBox(header);
+      return;
+    }
     const bar = createDiv(header, { cls: "nav-buttons-container" });
     const tabs = KINDS.map((k) => {
       const tab = createEl(bar, "button", {
@@ -196,7 +231,11 @@ export class CatalogView extends LedgerPanel {
     const { root, ledger } = entry;
     this.#drawn = root;
     const c = catalog(ledger);
-    createDiv(el, { cls: "hueke-catalog-ledger", text: root }).setAttribute(
+    // Without the tabs, the kind listed is named before the ledger.
+    createDiv(el, {
+      cls: "hueke-catalog-ledger",
+      text: this.host.sidebarMenu ? `${t(`catalog.${this.#kind}`)} · ${root}` : root,
+    }).setAttribute(
       "title",
       t(this.host.pageRoot() === root ? "catalog.ledger.page" : "catalog.ledger.active"),
     );
@@ -412,14 +451,22 @@ export class CatalogView extends LedgerPanel {
 
   /**
    * The search button, and the search box it shows under the buttons, as Obsidian's own sidebar
-   * views have. Hiding the box drops the search; Escape in the box hides it.
+   * views have. Hiding the box drops the search; Escape in the box hides it. Without a bar for the
+   * button, the menu shows and hides the box.
    */
-  #searchBox(header: HTMLElement, bar: HTMLElement): void {
-    const button = createEl(bar, "button", {
-      cls: "clickable-icon nav-action-button",
-      attr: { "aria-label": t("catalog.search.show") },
-    });
-    icon(button, "search");
+  #searchBox(header: HTMLElement, bar?: HTMLElement): void {
+    const button =
+      bar &&
+      createEl(bar, "button", {
+        cls: "clickable-icon nav-action-button",
+        attr: { "aria-label": t("catalog.search.show") },
+      });
+    if (button) icon(button, "search");
+    const mark = (on: boolean): void => {
+      this.#searching = on;
+      button?.classList.toggle("is-active", on);
+      button?.setAttribute("aria-pressed", String(on));
+    };
     let box: HTMLElement | undefined;
     /** Drops a search waiting for typing to pause; set with the search box. */
     let stopTyping = (): void => {};
@@ -438,10 +485,9 @@ export class CatalogView extends LedgerPanel {
       box?.remove();
       box = undefined;
       input = undefined;
-      button.classList.remove("is-active");
-      button.setAttribute("aria-pressed", "false");
+      mark(false);
       search("");
-      button.focus();
+      button?.focus();
     };
     const show = (focus: boolean): void => {
       box = createDiv(header, { cls: "search-input-container hueke-catalog-search" });
@@ -475,15 +521,15 @@ export class CatalogView extends LedgerPanel {
         e.preventDefault();
         hide();
       });
-      button.classList.add("is-active");
-      button.setAttribute("aria-pressed", "true");
+      mark(true);
       if (focus) field.focus();
     };
-    button.setAttribute("aria-pressed", "false");
-    button.addEventListener("click", () => {
+    mark(false);
+    this.#toggleSearch = (): void => {
       if (box) hide();
       else show(true);
-    });
+    };
+    button?.addEventListener("click", this.#toggleSearch);
     this.#openSearch = (select) => {
       if (!input) show(true);
       input?.focus();

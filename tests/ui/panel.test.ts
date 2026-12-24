@@ -1020,6 +1020,115 @@ describe("CatalogView text search", () => {
   });
 });
 
+describe("CatalogView menu", () => {
+  const FILES = {
+    "main.hueke": `${DECLARATIONS}
+2026-10-11 * "Taxi" #travel
+    Expenses:Transport    300 NTD
+    Assets:Cash
+`,
+  };
+  const KINDS = [
+    "Accounts",
+    "Entities",
+    "Tags",
+    "Commodities",
+    "Metadata",
+    "Breakdown",
+    "Files",
+    "Text",
+  ];
+
+  /** The catalog mounted, on a platform with a sidebar's menu in a bar of its own or without. */
+  async function mounted(sidebarMenu: boolean): Promise<{ view: CatalogView; el: FakeElement }> {
+    const store = new LedgerStore(memory(FILES), () => DEFAULT_LEDGER_SETTINGS);
+    await store.reload();
+    const view = new CatalogView(hostOf({ store, sidebarMenu, activeRoot: () => "main.hueke" }));
+    const { el, html } = surface();
+    view.mount(html);
+    // The ledger is read once a view asks for it.
+    await vi.waitFor(() => {
+      expect(el.one("hueke-catalog-ledger").textContent).toContain("main.hueke");
+    });
+    return { view, el };
+  }
+  const press = (view: CatalogView, title: string): void => {
+    const item = view.menu().find((m) => m.title === title);
+    if (!item) throw new Error(`no ${title} in the menu`);
+    item.onClick();
+  };
+  const checked = (view: CatalogView): string[] =>
+    view
+      .menu()
+      .filter((m) => m.checked)
+      .map((m) => m.title);
+  const names = (el: FakeElement): string[] =>
+    el.all("hueke-tree-name").map((name) => name.textContent);
+
+  it("has the kinds, then the search in a group of its own, in place of the buttons", async () => {
+    const { view, el } = await mounted(true);
+    expect(view.menu().map((m) => [m.title, m.group])).toEqual([
+      ...KINDS.map((title) => [title, "kind"]),
+      ["Show search", "search"],
+    ]);
+    expect(checked(view)).toEqual(["Accounts"]);
+    expect(el.all("nav-action-button")).toEqual([]);
+    expect(el.all("hueke-catalog-search")).toEqual([]);
+  });
+
+  it("is empty where the header has the buttons, and the ledger stands alone", async () => {
+    const { view, el } = await mounted(false);
+    expect(view.menu()).toEqual([]);
+    expect(el.all("nav-action-button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      ...KINDS,
+      "Show search",
+    ]);
+    expect(el.one("hueke-catalog-ledger").textContent).toBe("main.hueke");
+  });
+
+  it("lists the kind chosen, checks it and names it before the ledger", async () => {
+    const { view, el } = await mounted(true);
+    expect(el.one("hueke-catalog-ledger").textContent).toBe("Accounts · main.hueke");
+    const saved = vi.fn();
+    view.onStateChange = saved;
+    press(view, "Tags");
+    expect(checked(view)).toEqual(["Tags"]);
+    expect(el.one("hueke-catalog-ledger").textContent).toBe("Tags · main.hueke");
+    expect(names(el)).toEqual(["#travel"]);
+    expect(view.getState()).toMatchObject({ kind: "tags" });
+    expect(saved).toHaveBeenCalledOnce();
+  });
+
+  it("shows the search box with the cursor in it, and hides it with its search", async () => {
+    const { view, el } = await mounted(true);
+    const all = names(el);
+    press(view, "Show search");
+    const input = el.one("hueke-catalog-search").tags("input")[0];
+    if (!input) throw new Error("no search box");
+    expect(focused(el)).toBe(input);
+    expect(checked(view)).toEqual(["Accounts", "Show search"]);
+
+    input.type("no such account");
+    await typed();
+    expect(names(el)).toEqual([]);
+
+    press(view, "Show search");
+    expect(el.all("hueke-catalog-search")).toEqual([]);
+    expect(checked(view)).toEqual(["Accounts"]);
+    expect(names(el)).toEqual(all);
+  });
+
+  it("shows the search box for the text search, and keeps it for another kind", async () => {
+    const { view, el } = await mounted(true);
+    press(view, "Text");
+    expect(focused(el)).toBe(el.one("hueke-catalog-search").tags("input")[0]);
+    expect(checked(view)).toEqual(["Text", "Show search"]);
+    press(view, "Accounts");
+    expect(el.all("hueke-catalog-search")).toHaveLength(1);
+    expect(checked(view)).toEqual(["Accounts", "Show search"]);
+  });
+});
+
 describe("searchEntries", () => {
   const leaf = (key: string, label: string, title?: string): Entry => ({
     key,

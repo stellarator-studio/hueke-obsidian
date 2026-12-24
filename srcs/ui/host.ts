@@ -181,6 +181,11 @@ export interface Host {
   readonly store: LedgerStore;
   /** Whether it runs on a phone, whose header has room for few buttons. */
   readonly phone: boolean;
+  /**
+   * Whether a sidebar's view has its menu in a bar of the platform's, where the platform's own views
+   * keep their buttons, as in Obsidian's mobile app.
+   */
+  readonly sidebarMenu: boolean;
   settings(): LedgerSettings;
   /** Saves a settings change; `reload` when it changes which ledgers there are or how they load. */
   update(change: Partial<LedgerSettings>, reload: boolean): Promise<void>;
