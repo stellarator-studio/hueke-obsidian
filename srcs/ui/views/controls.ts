@@ -272,10 +272,7 @@ export function entityChip(parent: HTMLElement, e: ChipEntity): HTMLElement {
   if (!open) return chip;
   chip.classList.add("hueke-link");
   // A chip on a card or a row opens the entity, not what it is on.
-  chip.addEventListener("click", (ev) => {
-    ev.stopPropagation();
-    open();
-  });
+  activatable(chip, open, "link", { inside: true });
   return chip;
 }
 
@@ -284,7 +281,7 @@ export function linkTo(e: HTMLElement, host: Host, place: Place | undefined): vo
   if (!place) return;
   e.classList.add("hueke-link");
   e.setAttribute("title", placeText(place));
-  e.addEventListener("click", () => {
+  activatable(e, () => {
     host.reveal(place);
   });
 }

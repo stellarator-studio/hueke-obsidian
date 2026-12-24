@@ -64,6 +64,14 @@ const LINES = 4;
 /** The most lanes of bars a week draws; the bars beyond them are counted with the day's "+N". */
 const LANES = 3;
 
+/** How many days an arrow key moves on in the grid. */
+const DAY_KEYS: Readonly<Record<string, number>> = {
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  ArrowUp: -7,
+  ArrowDown: 7,
+};
+
 interface CalendarState {
   readonly month: string; // "2026-11"
   readonly day: string; // "2026-11-03"
@@ -76,6 +84,8 @@ interface CalendarState {
 export class CalendarTab implements PageTab<CalendarState> {
   #month = monthOf(today());
   #day = today();
+  /** Set by choosing a day in the grid: the next drawing gives the focus back to it. */
+  #focusDay = false;
   /** Whether the grid is folded to the chosen day's week; the month is then that day's. */
   #week = false;
   readonly #todo = new TodoList();
@@ -141,10 +151,14 @@ export class CalendarTab implements PageTab<CalendarState> {
     const [year = "", month = ""] = this.#month.split("-");
     clear(slots.title);
     slots.title.classList.add("hueke-popover-anchor");
+    const name = t("calendar.month", { year, month: String(Number(month)) });
     const title = createEl(slots.title, "button", {
       cls: "hueke-menu-button",
-      text: t("calendar.month", { year, month: String(Number(month)) }),
-      attr: { "aria-label": t("calendar.pick"), "aria-expanded": String(this.#picking) },
+      text: name,
+      attr: {
+        "aria-label": `${name}, ${t("calendar.pick")}`,
+        "aria-expanded": String(this.#picking),
+      },
     });
     icon(
       createSpan(title, { cls: "hueke-menu-chevron" }),
@@ -226,7 +240,7 @@ export class CalendarTab implements PageTab<CalendarState> {
     const last = weeks.at(-1)?.at(-1) ?? `${this.#month}-28`;
     const days = transactionsBetween(ledger, first, last);
     this.#todo.render(c, el);
-    const grid = createEl(el, "table", { cls: "hueke-calendar" });
+    const grid = createEl(el, "table", { cls: "hueke-calendar", attr: { role: "grid" } });
     const head = createEl(createEl(grid, "thead"), "tr");
     for (const w of weekdays(weekStart)) createEl(head, "th", { text: t(`weekday.${w}`) });
     const asserted = new Set(
@@ -236,6 +250,10 @@ export class CalendarTab implements PageTab<CalendarState> {
     const now = today();
     const marks = statementMarks(ledger, first, last, now);
     const body = createEl(grid, "tbody");
+    // One day takes the Tab key: the chosen one, or the month's first; the arrow keys move on.
+    const all = weeks.flat();
+    const entry = all.includes(this.#day) ? this.#day : `${this.#month}-01`;
+    const cells: HTMLElement[] = [];
     for (const week of weeks) {
       const row = createEl(body, "tr");
       const [weekFirst = first] = week;
@@ -245,10 +263,16 @@ export class CalendarTab implements PageTab<CalendarState> {
       const weekBars = barsBetween(ledger, weekFirst, weekLast);
       const lanes = Math.min(LANES, Math.max(0, ...weekBars.map((b) => b.lane + 1)));
       for (const day of week) {
-        const cell = createEl(row, "td");
+        const cell = createEl(row, "td", {
+          attr: { role: "gridcell", "aria-selected": String(day === this.#day) },
+        });
+        cells.push(cell);
         // A day of the month before or after: shown dimmed, and choosing it moves to its month.
         if (monthOf(day) !== this.#month) cell.classList.add("hueke-outside");
-        if (day === now) cell.classList.add("hueke-today");
+        if (day === now) {
+          cell.classList.add("hueke-today");
+          cell.setAttribute("aria-current", "date");
+        }
         if (day === this.#day) cell.classList.add("hueke-selected");
         createDiv(cell, { cls: "hueke-day", text: String(Number(day.slice(8))) });
         const covering = weekBars.filter((b) => b.first <= day && b.last >= day);
@@ -293,12 +317,29 @@ export class CalendarTab implements PageTab<CalendarState> {
         }
         const hidden = entries - fitting + hiddenBars;
         if (hidden > 0) createDiv(cell, { cls: "hueke-more", text: `+${String(hidden)}` });
-        cell.addEventListener("click", () => {
-          this.#choose(day);
-          c.redraw();
+        activatable(
+          cell,
+          () => {
+            this.#choose(day);
+            this.#focusDay = true;
+            c.redraw();
+          },
+          "button",
+        );
+        cell.setAttribute("tabindex", day === entry ? "0" : "-1");
+        cell.addEventListener("keydown", (e) => {
+          const by = DAY_KEYS[e.key];
+          const to = by === undefined ? undefined : cells[all.indexOf(day) + by];
+          if (!to || e.target !== cell) return;
+          e.preventDefault();
+          cell.setAttribute("tabindex", "-1");
+          to.setAttribute("tabindex", "0");
+          to.focus();
         });
       }
     }
+    if (this.#focusDay) cells[all.indexOf(this.#day)]?.focus({ preventScroll: true });
+    this.#focusDay = false;
     iconButton(
       createDiv(el, { cls: "hueke-calendar-fold" }),
       this.#week ? "chevron-down" : "chevron-up",

@@ -605,6 +605,26 @@ export function heatmap(el: HTMLElement, o: HeatmapOptions): void {
     tip.hidden = true;
     svg.classList.remove("is-choosable");
   };
+  /** Outlines a day and writes its tooltip; returns the week and weekday it is at. */
+  const mark = (date: string): readonly [number, number] => {
+    const w = Math.floor(dayCount(start, date) / 7);
+    const r = dayCount(start, date) % 7;
+    outline.setAttribute("x", String(CELL_GAP + w * step));
+    outline.setAttribute("y", String(TOP + CELL_GAP + r * step));
+    outline.setAttribute("visibility", "visible");
+    tip.textContent = o.days.get(date)?.title ?? date;
+    tip.hidden = false;
+    return [w, r];
+  };
+  /** Puts the tooltip beside a point of the chart, on its left when it would run past the edge. */
+  const tipAt = (clientX: number, clientY: number): void => {
+    const box = wrap.getBoundingClientRect();
+    const right = clientX - box.left + TIP_OFFSET;
+    const left =
+      right + tip.offsetWidth > box.width ? right - 2 * TIP_OFFSET - tip.offsetWidth : right;
+    tip.style.left = `${String(Math.max(0, left))}px`;
+    tip.style.top = `${String(clientY - box.top + TIP_OFFSET)}px`;
+  };
   let pending: PointerEvent | undefined;
   const hover = (): void => {
     const e = pending;
@@ -615,22 +635,9 @@ export function heatmap(el: HTMLElement, o: HeatmapOptions): void {
       hide();
       return;
     }
-    const w = Math.floor(dayCount(start, date) / 7);
-    const r = dayCount(start, date) % 7;
-    outline.setAttribute("x", String(CELL_GAP + w * step));
-    outline.setAttribute("y", String(TOP + CELL_GAP + r * step));
-    outline.setAttribute("visibility", "visible");
-    const day = o.days.get(date);
-    svg.classList.toggle("is-choosable", day !== undefined && o.onChoose !== undefined);
-    tip.textContent = day?.title ?? date;
-    tip.hidden = false;
-    // Beside the pointer, on its left when it would run past the chart's right edge.
-    const box = wrap.getBoundingClientRect();
-    const right = e.clientX - box.left + TIP_OFFSET;
-    const left =
-      right + tip.offsetWidth > box.width ? right - 2 * TIP_OFFSET - tip.offsetWidth : right;
-    tip.style.left = `${String(Math.max(0, left))}px`;
-    tip.style.top = `${String(e.clientY - box.top + TIP_OFFSET)}px`;
+    mark(date);
+    svg.classList.toggle("is-choosable", o.days.has(date) && o.onChoose !== undefined);
+    tipAt(e.clientX, e.clientY);
   };
   svg.addEventListener("pointermove", (e) => {
     // Only a mouse hovers; while a button is down, the press may be a drag.
@@ -649,11 +656,45 @@ export function heatmap(el: HTMLElement, o: HeatmapOptions): void {
     hide();
   });
   const choose = o.onChoose;
-  if (choose)
+  if (choose) {
     svg.addEventListener("click", (e) => {
       const date = dayAt(e);
       if (date !== undefined && o.days.has(date) && !dragged()) choose(date);
     });
+    // From the keyboard, the arrows go through the days with something on them, from the latest.
+    const days = [...o.days.keys()].filter((d) => d >= o.first && d <= o.last).sort();
+    let at = days.length - 1;
+    const show = (): void => {
+      const date = days[at];
+      if (date === undefined) return;
+      const [w, r] = mark(date);
+      svg.setAttribute("aria-label", `${o.name}, ${o.days.get(date)?.title ?? date}`);
+      const x = CELL_GAP + w * step;
+      if (x < scroll.scrollLeft) scroll.scrollLeft = x;
+      else if (x + step > scroll.scrollLeft + scroll.clientWidth)
+        scroll.scrollLeft = x + step - scroll.clientWidth;
+      const box = svg.getBoundingClientRect();
+      tipAt(box.left + x, box.top + TOP + CELL_GAP + r * step);
+    };
+    svg.setAttribute("role", "button");
+    svg.setAttribute("tabindex", "0");
+    svg.addEventListener("focus", () => {
+      // Not for a press, which has its own day.
+      if (svg.matches(":focus-visible")) show();
+    });
+    svg.addEventListener("blur", hide);
+    svg.addEventListener("keydown", (e) => {
+      const date = days[at];
+      if (e.key === "Enter" || e.key === " ") {
+        if (date !== undefined) choose(date);
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") at = Math.max(0, at - 1);
+      else if (e.key === "ArrowRight" || e.key === "ArrowDown")
+        at = Math.min(days.length - 1, at + 1);
+      else return;
+      e.preventDefault();
+      show();
+    });
+  }
   scroll.appendChild(svg);
   // The latest week at the right edge.
   scroll.scrollLeft = width;

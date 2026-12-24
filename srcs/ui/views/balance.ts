@@ -8,7 +8,7 @@ import { assertionDifference, assertions } from "../../ledger/assertions";
 import { NO_FILTERS } from "../../ledger/filters";
 import { shownAccount } from "../../ledger/navigation";
 import { placeOf } from "../../ledger/place";
-import { createDiv, createEl, createSpan } from "../dom";
+import { createDiv, createEl, createSpan, activatable } from "../dom";
 import { balanceLink } from "../host";
 import { accountMarker } from "../../ledger/tree";
 import { amountText } from "./controls";
@@ -89,7 +89,7 @@ export class BalanceDetails implements PopupContent {
       cls: `hueke-tree-marker hueke-type-${accountMarker(ledger, b.account)}`,
     });
     name.append(account);
-    name.addEventListener("click", () => {
+    activatable(name, () => {
       c.open(balanceLink(account, NO_FILTERS, this.index));
     });
     amountText(head, show, b.amount, b.account, { tag: "div", cls: "hueke-amount" });

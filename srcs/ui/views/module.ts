@@ -24,7 +24,7 @@ import { optionStates, OPTION_NAMES, type OptionName } from "../../ledger/option
 import { findRule } from "../../ledger/period-list";
 import { placeOf, placeText, type Place } from "../../ledger/place";
 import { tokens } from "../../ledger/tokens";
-import { activatable, clear, createDiv, createEl, createSpan } from "../dom";
+import { activatable, clear, createDiv, createEl, createSpan, pressable } from "../dom";
 import { entityLink, type Host } from "../host";
 import { diagnosticLine, factList, iconButton, linkTo } from "./controls";
 import { OPTION_LABELS } from "./options";
@@ -59,6 +59,8 @@ export class ModuleReader {
   #limit = BATCH;
   /** The directives whose text is shown, by their place in the file. */
   readonly #open = new Set<number>();
+  /** The directive opened or closed from the keyboard: the next drawing gives it the focus back. */
+  #refocus: number | undefined;
   /** The last parse of a text no ledger read, kept while the text stays. */
   #parsed: { readonly text: string; readonly module: ModuleData } | undefined;
   /**
@@ -330,12 +332,27 @@ export class ModuleReader {
     const aside = createSpan(line, { cls: "hueke-reader-aside" });
     this.#summary(main, aside, s, d);
     // Clicking the line, not a link in it, shows or hides the text.
-    line.addEventListener("click", (e) => {
-      if ((e.target as Element).closest(".hueke-link, [role=link]")) return;
+    const toggle = (): void => {
       if (this.#open.has(index)) this.#open.delete(index);
       else this.#open.add(index);
       this.refresh();
+    };
+    line.addEventListener("click", (e) => {
+      if (!(e.target as Element).closest(".hueke-link, [role=link]")) toggle();
     });
+    pressable(
+      line,
+      () => {
+        this.#refocus = index;
+        toggle();
+      },
+      "button",
+    );
+    line.setAttribute("aria-expanded", String(open));
+    if (this.#refocus === index) {
+      this.#refocus = undefined;
+      line.focus({ preventScroll: true });
+    }
     if (!open) return;
     this.#written(row, s, d);
   }

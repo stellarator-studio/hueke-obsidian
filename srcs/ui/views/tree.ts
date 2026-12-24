@@ -9,7 +9,7 @@ import type { AccountTreeRow, AccountType, Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
 import type { Presenter } from "../../ledger/display";
 import { accountType, buildTree, onlyCommodity, type TreeNode } from "../../ledger/tree";
-import { createDiv, createSpan } from "../dom";
+import { activatable, createDiv, createSpan } from "../dom";
 import { amountText } from "./controls";
 import { icon } from "../icons";
 
@@ -41,6 +41,15 @@ export function twisty(el: HTMLElement, owner?: HTMLElement): (open: boolean) =>
     el.classList.toggle("hueke-collapsed", !open);
     owner?.setAttribute("aria-expanded", String(open));
   };
+}
+
+/** On a row that opens and closes, right opens it and left closes it, as in the pickers' trees. */
+export function foldKeys(row: HTMLElement, isOpen: () => boolean, toggle: () => void): void {
+  row.addEventListener("keydown", (e) => {
+    if (e.target !== row || e.key !== (isOpen() ? "ArrowLeft" : "ArrowRight")) return;
+    e.preventDefault();
+    toggle();
+  });
 }
 
 /**
@@ -89,7 +98,7 @@ function node(el: HTMLElement, n: TreeNode, d: Drawing): void {
   createSpan(label, { cls: `hueke-tree-marker hueke-type-${d.type ?? "none"}` });
   const name = createSpan(label, { cls: "hueke-tree-name hueke-link", text: n.name });
   name.setAttribute("title", n.account);
-  name.addEventListener("click", () => {
+  activatable(name, () => {
     d.onOpen(n.account);
   });
   const figures = createDiv(row, { cls: "hueke-tree-amounts" });
@@ -97,9 +106,10 @@ function node(el: HTMLElement, n: TreeNode, d: Drawing): void {
   if (n.children.length === 0) return;
 
   let children: HTMLElement | undefined;
-  const drawTwisty = twisty(arrow);
+  const drawTwisty = twisty(arrow, name);
+  const isOpen = (): boolean => n.depth <= d.openDepth !== d.toggled.has(n.account);
   const show = (): void => {
-    const open = n.depth <= d.openDepth !== d.toggled.has(n.account);
+    const open = isOpen();
     drawTwisty(open);
     if (open && !children) {
       children = createDiv(wrap, { cls: "hueke-tree-children" });
@@ -109,12 +119,16 @@ function node(el: HTMLElement, n: TreeNode, d: Drawing): void {
       children = undefined;
     }
   };
-  arrow.classList.add("hueke-tree-toggle");
-  arrow.addEventListener("click", (e) => {
-    e.stopPropagation();
+  const toggle = (): void => {
     if (d.toggled.has(n.account)) d.toggled.delete(n.account);
     else d.toggled.add(n.account);
     show();
+  };
+  arrow.classList.add("hueke-tree-toggle");
+  arrow.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggle();
   });
+  foldKeys(name, isOpen, toggle);
   show();
 }

@@ -6,7 +6,7 @@ import type { Diagnostic } from "@hueke/hueke";
 import { t } from "../../i18n";
 import { diagnosticPlace, placeText } from "../../ledger/place";
 import { savedObject } from "../../ledger/saved";
-import { createDiv, createEl } from "../dom";
+import { createDiv, createEl, createSpan } from "../dom";
 import { linkTo, table, toggleField } from "./controls";
 import type { PageContext, PageTab } from "./page";
 
@@ -56,7 +56,7 @@ export class DiagnosticsTab implements PageTab<DiagnosticsState> {
     for (const d of shown) {
       const place = diagnosticPlace(c.ledger, d);
       const tr = createEl(body, "tr", { cls: `hueke-${d.severity}` });
-      linkTo(createEl(tr, "td", { text: placeText(place) }), c.host, place);
+      linkTo(createSpan(createEl(tr, "td"), { text: placeText(place) }), c.host, place);
       createEl(tr, "td", { text: t(`severity.${d.severity}`) });
       createEl(tr, "td", { text: d.code });
       createEl(tr, "td", { text: d.message });

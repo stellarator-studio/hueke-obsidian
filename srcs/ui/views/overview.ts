@@ -287,10 +287,11 @@ export class OverviewTab implements PageTab<OverviewState> {
       });
     };
     step(slots.left, "chevron-left", t("overview.previous"), -1);
+    const period = periodName(this.#bucket, periodOf(c.ledger, this.#bucket, this.#date).label);
     const title = createEl(slots.title, "button", {
       cls: "hueke-menu-button",
-      text: periodName(this.#bucket, periodOf(c.ledger, this.#bucket, this.#date).label),
-      attr: { "aria-label": t("overview.bucket"), "aria-haspopup": "menu" },
+      text: period,
+      attr: { "aria-label": `${period}, ${t("overview.bucket")}`, "aria-haspopup": "menu" },
     });
     icon(createSpan(title, { cls: "hueke-menu-chevron" }), "chevron-down");
     title.addEventListener("click", () => {
@@ -918,7 +919,7 @@ export class OverviewTab implements PageTab<OverviewState> {
       const s = createSpan(crumbs, { cls: "hueke-treemap-crumb", text });
       if (last) return;
       s.classList.add("hueke-link");
-      s.addEventListener("click", () => {
+      activatable(s, () => {
         links.drill(account);
       });
     };

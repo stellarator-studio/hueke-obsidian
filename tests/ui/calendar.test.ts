@@ -271,3 +271,31 @@ describe("CalendarTab", () => {
     expect(card("Lunch").textContent).toContain("#trip");
   });
 });
+
+describe("CalendarTab grid", () => {
+  const cellOf = (el: FakeElement, day: string): FakeElement => {
+    const cell = el
+      .tags("td")
+      .find((td) => td.one("hueke-day").textContent === day && !td.matches(".hueke-outside"));
+    if (!cell) throw new Error(`no day ${day}`);
+    return cell;
+  };
+
+  it("moves between the days with the arrow keys, and chooses one with Enter", () => {
+    const calendar = new CalendarTab();
+    calendar.restore({ month: "2026-10", day: "2026-10-14", order: "asc", week: false });
+    const view = drawn(calendar, ledger(DECLARATIONS));
+    const focused = (): FakeElement | null => view.el.ownerDocument.activeElement;
+    expect(view.el.tags("td").filter((td) => td.getAttribute("tabindex") === "0")).toEqual([
+      cellOf(view.el, "14"),
+    ]);
+    cellOf(view.el, "14").fire("keydown", { key: "ArrowDown" });
+    expect(focused()).toBe(cellOf(view.el, "21"));
+    focused()?.fire("keydown", { key: "ArrowLeft" });
+    expect(focused()).toBe(cellOf(view.el, "20"));
+    focused()?.fire("keydown", { key: "Enter" });
+    expect(calendar.save().day).toBe("2026-10-20");
+    // Drawn again, the focus is on the day chosen.
+    expect(focused()).toBe(cellOf(view.el, "20"));
+  });
+});

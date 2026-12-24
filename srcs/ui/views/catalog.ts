@@ -28,7 +28,7 @@ import { primaryOfKey, tagList } from "../../ledger/tags";
 import { searchText, type FileHits } from "../../ledger/text-search";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { icon } from "../icons";
-import { keepFound, twisty } from "./tree";
+import { keepFound, twisty, foldKeys } from "./tree";
 import { LedgerPanel } from "../panel";
 import { drawInSteps } from "./steps";
 import { onTyping } from "./pickers/items";
@@ -532,14 +532,14 @@ export class CatalogView extends LedgerPanel {
     if (children.length === 0) return;
 
     let list: HTMLElement | undefined;
-    // A group without a page of its own opens and closes from its row.
-    const drawTwisty = twisty(arrow, e.onOpen ? undefined : row);
+    const drawTwisty = twisty(arrow, row);
+    // A search shows every entry open, but for those closed during it.
+    const isOpen = (): boolean =>
+      this.#query === ""
+        ? depth <= TOP !== this.#toggled.has(e.key)
+        : !this.#closedInSearch.has(e.key);
     const show = (): void => {
-      // A search shows every entry open, but for those closed during it.
-      const open =
-        this.#query === ""
-          ? depth <= TOP !== this.#toggled.has(e.key)
-          : !this.#closedInSearch.has(e.key);
+      const open = isOpen();
       drawTwisty(open);
       if (open && !list) {
         list = createDiv(wrap, { cls: "hueke-tree-children" });
@@ -562,6 +562,8 @@ export class CatalogView extends LedgerPanel {
       ev.stopPropagation();
       toggle();
     });
+    foldKeys(row, isOpen, toggle);
+    // A group without a page of its own opens and closes from its row.
     if (!e.onOpen) {
       row.classList.add("is-clickable", "hueke-catalog-toggle");
       activatable(row, toggle);

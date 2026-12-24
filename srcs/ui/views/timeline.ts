@@ -235,10 +235,7 @@ export function linkMark(el: HTMLElement, m: LinkMark, inline = false): void {
   if (!open) return;
   mark.classList.add("hueke-link");
   mark.setAttribute("title", t("popup.linked"));
-  mark.addEventListener("click", (ev) => {
-    ev.stopPropagation();
-    open();
-  });
+  activatable(mark, open, "link", { inside: true });
 }
 
 export type CardEntity = ChipEntity;
@@ -467,10 +464,7 @@ function accountName(el: HTMLElement, text: string, onOpen: (() => void) | undef
   const name = createSpan(el, { cls: "hueke-card-account-name", text });
   if (!onOpen) return;
   name.classList.add("hueke-link", "hueke-card-account-link");
-  name.addEventListener("click", (ev) => {
-    ev.stopPropagation();
-    onOpen();
-  });
+  activatable(name, onOpen, "link", { inside: true });
 }
 
 /** A chip of the class `kind`; with `onOpen` it opens that, not the card. */
@@ -484,10 +478,7 @@ function linkChip(el: HTMLElement, a: CardEntity, kind: string): void {
   const open = a.onOpen;
   if (!open) return;
   chip.classList.add("hueke-link");
-  chip.addEventListener("click", (ev) => {
-    ev.stopPropagation();
-    open();
-  });
+  activatable(chip, open, "link", { inside: true });
 }
 
 /**

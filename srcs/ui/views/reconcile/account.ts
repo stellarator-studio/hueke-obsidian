@@ -43,7 +43,7 @@ import {
 import { statusOf } from "../../../ledger/status";
 import { dateOf, timeOf } from "../../../ledger/timeline";
 import { accountType } from "../../../ledger/tree";
-import { activatable, clear, createDiv, createEl, createSpan } from "../../dom";
+import { activatable, clear, createDiv, createEl, createSpan, pressable } from "../../dom";
 import type { MenuItem } from "../../host";
 import { icon } from "../../icons";
 import { labelName } from "../chart";
@@ -216,10 +216,13 @@ export class Reconciliation {
     const index = postingIndex(ledger);
     const pick = (ids: readonly Id[]): Posting[] => ids.flatMap((id) => index.get(id) ?? []);
     const amount = (a: Amount): string => show.amount(a, account);
+    const open = (p: PostingRow): void => {
+      c.popup({ kind: "transaction", id: p.transaction.id });
+    };
     const opens = (row: HTMLElement, p: PostingRow): void => {
       row.classList.add("hueke-link");
       row.addEventListener("click", () => {
-        c.popup({ kind: "transaction", id: p.transaction.id });
+        open(p);
       });
     };
     // What the posting is, and under it what its account's `view_meta` names, such as the bank's
@@ -228,9 +231,13 @@ export class Reconciliation {
     const what = (row: HTMLElement, p: PostingRow): void => {
       const cell = createEl(row, "td");
       const title = transactionTitle(ledger, p.transaction);
-      createDiv(cell, {
+      const name = createDiv(cell, {
         cls: title === "" ? "hueke-sub" : "",
         text: title === "" ? t("transaction.untitled") : title,
+      });
+      // The whole row takes a click; from the keyboard it is opened from its title.
+      pressable(name, () => {
+        open(p);
       });
       const fields = metaFields(p.transaction, p.posting, keys);
       if (fields.length === 0) return;
@@ -246,7 +253,8 @@ export class Reconciliation {
       createSpan(cell, { cls: "hueke-reconcile-time", text: time });
     };
     const inOrder = <T>(rows: readonly T[]): readonly T[] => (desc ? [...rows].reverse() : rows);
-    const headers = [t("col.date"), "", t("col.description"), t("col.amount")];
+    const status = { text: "", title: t("transaction.status") };
+    const headers = [t("col.date"), status, t("col.description"), t("col.amount")];
 
     const body = table(section, [...headers, t("col.running")], "hueke-reconcile-table", [3, 4]);
     const figure = (label: string, value: string, cls = ""): void => {
@@ -583,10 +591,11 @@ function periodSteps<T>(
   };
   step("chevron-left", previous, periods[at - 1]);
   const shown = periods[at];
+  const name = shown === undefined ? "" : o.item(shown).title;
   const title = createEl(steps, "button", {
     cls: "hueke-menu-button",
-    text: shown === undefined ? "" : o.item(shown).title,
-    attr: { "aria-label": pick, "aria-haspopup": "menu" },
+    text: name,
+    attr: { "aria-label": name === "" ? pick : `${name}, ${pick}`, "aria-haspopup": "menu" },
   });
   icon(createSpan(title, { cls: "hueke-menu-chevron" }), "chevron-down");
   title.addEventListener("click", () => {

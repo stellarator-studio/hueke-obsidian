@@ -14,6 +14,7 @@ import {
   type ViewStateResult,
   type WorkspaceLeaf,
 } from "obsidian";
+import { activatable, pressable } from "../ui/dom";
 import type { MenuEntry } from "../ui/host";
 import type { LedgerPanel } from "../ui/panel";
 
@@ -163,12 +164,16 @@ export abstract class PanelView extends ItemView {
         if (entries) {
           // A part with a menu opens it under itself.
           crumb.addClass("hueke-title-link");
-          crumb.addEventListener("click", () => {
-            showMenuUnder(crumb, entries());
-          });
+          activatable(
+            crumb,
+            () => {
+              showMenuUnder(crumb, entries());
+            },
+            "button",
+          );
         } else if (onClick) {
           crumb.addClass("hueke-title-link");
-          crumb.addEventListener("click", onClick);
+          activatable(crumb, onClick, "button");
         }
         if (part.title !== undefined) crumb.setAttribute("aria-label", part.title);
         parentEl.createSpan({ cls: "view-header-breadcrumb-separator", text: "/" });
@@ -177,7 +182,12 @@ export abstract class PanelView extends ItemView {
     const titleEl = this.containerEl.querySelector(".view-header-title");
     if (titleEl?.instanceOf(HTMLElement)) {
       titleEl.setText(this.getDisplayText());
-      titleEl.toggleClass("hueke-title-menu", this.panel.titleMenu().length > 0);
+      const opens = this.panel.titleMenu().length > 0;
+      titleEl.toggleClass("hueke-title-menu", opens);
+      // Reached with the Tab key only while it opens something.
+      titleEl.setAttribute("tabindex", opens ? "0" : "-1");
+      if (opens) titleEl.setAttribute("role", "button");
+      else titleEl.removeAttribute("role");
     }
     (this.leaf as WorkspaceLeaf & { updateHeader?: () => void }).updateHeader?.();
 
@@ -204,10 +214,10 @@ export abstract class PanelView extends ItemView {
   }
 
   /** Opens the panel's title menu under the title, if it has one. */
-  #openTitleMenu(e: MouseEvent): void {
+  #openTitleMenu(titleEl: HTMLElement): void {
     const entries = this.panel.titleMenu();
     if (entries.length === 0) return;
-    showMenuUnder(e.currentTarget as HTMLElement, entries, MENU_SECTIONS);
+    showMenuUnder(titleEl, entries, MENU_SECTIONS);
   }
 
   override getIcon(): string {
@@ -246,12 +256,16 @@ export abstract class PanelView extends ItemView {
       ? this.containerEl.insertBefore(createDiv({ cls: "hueke-header" }), this.contentEl)
       : undefined;
     this.register(this.panel.mount(this.contentEl, header));
-    this.#drawHeader();
     const titleEl = this.containerEl.querySelector(".view-header-title");
-    if (titleEl?.instanceOf(HTMLElement))
-      this.registerDomEvent(titleEl, "click", (e) => {
-        this.#openTitleMenu(e);
-      });
+    if (titleEl?.instanceOf(HTMLElement)) {
+      const open = (): void => {
+        this.#openTitleMenu(titleEl);
+      };
+      this.registerDomEvent(titleEl, "click", open);
+      pressable(titleEl, open, "button");
+    }
+    // After the title takes its keys, as drawing says whether it is one to press.
+    this.#drawHeader();
     if (header)
       this.register(() => {
         header.remove();

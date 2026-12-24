@@ -322,7 +322,7 @@ export function primaryChip(c: PageContext, el: HTMLElement, tag: string): void 
     text: `^${tag}`,
     attr: { title: t("transaction.primaryTag") },
   });
-  chip.addEventListener("click", () => {
+  activatable(chip, () => {
     c.open(tagLink(keyOfPrimary(tag)));
   });
 }
@@ -496,7 +496,7 @@ function postingHead(c: PageContext, box: HTMLElement, tx: Transaction, p: Posti
   const group = groupOf(c.ledger, tx);
   if (group?.account === p.account) kindChip(account, groupChip(group.name), true);
   // On an obligation, the account and its state are one link to its linked records.
-  account.addEventListener("click", openerOf(c, tx, p));
+  activatable(account, openerOf(c, tx, p));
   if (obligationOf(c.ledger, p.account) !== undefined) {
     const { link } = subjectMark(c, linkedSubject(c.ledger, tx, [p]));
     // The account opens them already: the state is part of that link.
@@ -603,7 +603,7 @@ export function tagChips(c: PageContext, el: HTMLElement, tags: readonly Tag[]):
     const key = tagKey(x);
     // A payment for a statement, `#statement:card/2026-10`, leads to that statement.
     const paid = x.scope === "statement" ? statementOf(c.ledger, anchorOfKey(key)) : undefined;
-    chip.addEventListener("click", () => {
+    activatable(chip, () => {
       if (paid) c.open(statementLink(paid.account, paid.statement));
       // A group ledger's `#shared:<name>` groups records as a plain tag does.
       else if (primaryOfKey(key) !== undefined) c.open(tagLink(key));
