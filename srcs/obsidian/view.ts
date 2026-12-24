@@ -8,6 +8,7 @@
 import {
   ItemView,
   Menu,
+  Platform,
   setIcon,
   type ViewCreator,
   type ViewStateResult,
@@ -18,6 +19,9 @@ import type { LedgerPanel } from "../ui/panel";
 
 /** The sections a panel's groups of menu entries go into, in order; more groups share the last. */
 const MENU_SECTIONS = ["view", "system"] as const;
+
+/** The same on a phone, where what the page does comes before its tabs. */
+const PHONE_MENU_SECTIONS = ["action", ...MENU_SECTIONS] as const;
 
 /**
  * The sections of a menu of the panel's own, such as a button's, which has no entries of
@@ -57,6 +61,9 @@ export function showMenuUnder(
   sections: readonly string[] = OWN_MENU_SECTIONS,
 ): void {
   const menu = new Menu();
+  // On a phone, drawn by Obsidian rather than the system, whose menu has plain text alone: a note
+  // would run on from its title, at its size.
+  if (Platform.isPhone) menu.setUseNativeMenu(false);
   addEntries(menu, entries, sections);
   const rect = el.getBoundingClientRect();
   menu.showAtPosition({ x: rect.left, y: rect.bottom });
@@ -253,7 +260,9 @@ export abstract class PanelView extends ItemView {
   }
 
   override onPaneMenu(menu: Menu, source: string): void {
-    addEntries(menu, this.panel.menu());
+    // Left to the system on a phone: its ⋯ button asks for the entries ahead of a press, and a menu
+    // Obsidian draws itself would open each time.
+    addEntries(menu, this.panel.menu(), Platform.isPhone ? PHONE_MENU_SECTIONS : MENU_SECTIONS);
     super.onPaneMenu(menu, source);
   }
 }

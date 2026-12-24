@@ -83,6 +83,7 @@ export default class HuekePlugin extends Plugin {
     );
     this.host = {
       store: this.store,
+      phone: Platform.isPhone,
       settings: () => this.settings,
       update: (change, reload) => this.update(change, reload),
       activeRoot: () => this.activeRoot(),

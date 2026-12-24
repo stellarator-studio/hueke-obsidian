@@ -380,10 +380,13 @@ export class LedgerPage extends LedgerPanel {
 
   /**
    * The tabs as the title lists them, then the catalog and what adds to the ledger. The ledgers,
-   * the settings and the diagnostics are in the settings button's menu.
+   * the settings and the diagnostics are in the settings button's menu. On a phone, what adds to
+   * the ledger is first, with hiding amounts, which has no button in the header there.
    */
   override menu(): readonly MenuItem[] {
+    const { phone } = this.host;
     return [
+      ...(phone ? [...this.#newItems("action"), this.#hideAmounts("action")] : []),
       ...this.titleMenu(),
       {
         title: t("page.catalog"),
@@ -394,7 +397,7 @@ export class LedgerPage extends LedgerPanel {
         },
         group: "lookup",
       },
-      ...this.#newItems(),
+      ...(phone ? [] : this.#newItems("lookup")),
     ];
   }
 
@@ -402,7 +405,7 @@ export class LedgerPage extends LedgerPanel {
    * What the menu adds to the ledger, on what the tab shows, such as the day or the account; their
    * click does nothing until the ledger is loaded.
    */
-  #newItems(): readonly MenuItem[] {
+  #newItems(group: string): readonly MenuItem[] {
     return [
       {
         title: t("form.new"),
@@ -411,7 +414,7 @@ export class LedgerPage extends LedgerPanel {
         onClick: () => {
           this.newTransaction();
         },
-        group: "lookup",
+        group,
       },
       {
         title: t("accountForm.new"),
@@ -420,9 +423,23 @@ export class LedgerPage extends LedgerPanel {
         onClick: () => {
           this.newAccount();
         },
-        group: "lookup",
+        group,
       },
     ];
+  }
+
+  /** Hiding amounts, checked while on. */
+  #hideAmounts(group?: string): MenuItem {
+    const { hideAmounts } = this.host.settings();
+    return {
+      title: t("page.hideAmounts"),
+      icon: hideAmounts ? "eye-off" : "eye",
+      checked: hideAmounts,
+      onClick: () => {
+        void this.host.update({ hideAmounts: !hideAmounts }, false);
+      },
+      ...(group !== undefined && { group }),
+    };
   }
 
   #tabItem(tab: Tab, group: string): MenuItem {
@@ -441,17 +458,17 @@ export class LedgerPage extends LedgerPanel {
    * The header's buttons, left to right: a new transaction, on the calendar alone, the other tabs
    * having it in the menu; hiding amounts, marked while on; and on a tab with conditions, the
    * filter button: it opens or closes the panel of conditions, and is marked while a condition is
-   * set.
+   * set. A phone has the filter alone, the others being in the menu.
    */
   override actions(): readonly MenuItem[] {
     // The list of the ledgers has none of a tab's.
     if (this.#listing()) return [];
     const tab = this.#tabs[this.#tab];
     const { conditions } = tab;
-    const settings = this.host.settings();
+    const { phone } = this.host;
     const actions: MenuItem[] = [
       // On the day chosen; its click does nothing until the ledger is loaded.
-      ...(this.#tab === "calendar"
+      ...(!phone && this.#tab === "calendar"
         ? [
             {
               title: t("form.new"),
@@ -463,14 +480,7 @@ export class LedgerPage extends LedgerPanel {
             },
           ]
         : []),
-      {
-        title: t("page.hideAmounts"),
-        icon: settings.hideAmounts ? "eye-off" : "eye",
-        checked: settings.hideAmounts,
-        onClick: () => {
-          void this.host.update({ hideAmounts: !settings.hideAmounts }, false);
-        },
-      },
+      ...(phone ? [] : [this.#hideAmounts()]),
     ];
     if (!conditions) return actions;
     const filters = conditions.get();

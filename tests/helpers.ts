@@ -66,6 +66,7 @@ export function hostOf(own: Partial<Host> = {}): Host {
   let settings = DEFAULT_LEDGER_SETTINGS;
   return {
     store: new LedgerStore(memory({}), () => settings),
+    phone: false,
     settings: () => settings,
     update: (change) => {
       settings = { ...settings, ...change };

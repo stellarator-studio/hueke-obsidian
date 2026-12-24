@@ -179,6 +179,8 @@ export function breakdownLink(name: string): PageLink {
 
 export interface Host {
   readonly store: LedgerStore;
+  /** Whether it runs on a phone, whose header has room for few buttons. */
+  readonly phone: boolean;
   settings(): LedgerSettings;
   /** Saves a settings change; `reload` when it changes which ledgers there are or how they load. */
   update(change: Partial<LedgerSettings>, reload: boolean): Promise<void>;

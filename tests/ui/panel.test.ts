@@ -339,6 +339,29 @@ describe("LedgerPage menus", () => {
     expect(page.actions().map((a) => a.icon)).not.toContain("library");
   });
 
+  it("puts what the page does first in its menu on a phone, with hiding amounts", () => {
+    const host = hostOf({ phone: true });
+    const page = new Page(host);
+    page.setState(pageState("a.hueke"));
+    expect(page.menu().map((m) => `${m.group ?? "-"} / ${m.title}`)).toEqual([
+      "action / New transaction",
+      "action / New account",
+      "action / Hide amounts",
+      "ledger / Calendar",
+      "ledger / Reconcile",
+      "ledger / Overview",
+      "ledger / Planning",
+      "lookup / Account",
+      "lookup / Query",
+      "lookup / Catalog",
+    ]);
+    const hide = (): MenuItem | undefined => page.menu().find((m) => m.title === "Hide amounts");
+    expect(hide()).toMatchObject({ icon: "eye", checked: false });
+    hide()?.onClick();
+    expect(host.settings().hideAmounts).toBe(true);
+    expect(hide()).toMatchObject({ icon: "eye-off", checked: true });
+  });
+
   it("opens the platform's catalog from its menu", () => {
     const opened: string[] = [];
     const page = new Page({
@@ -608,6 +631,14 @@ describe("LedgerPage menus", () => {
     const now = draw().today;
     expect(now.classList.contains("is-hidden")).toBe(true);
     expect(now.disabled).toBe(true);
+  });
+
+  it("has the filter alone in the header on a phone", () => {
+    const page = new Page(hostOf({ phone: true }));
+    page.setState(pageState("a.hueke", calendarLink("2025-03-30")));
+    expect(page.actions()).toEqual([]);
+    page.setState(pageState("a.hueke", { tab: "query" }));
+    expect(page.actions().map((a) => a.icon)).toEqual(["filter"]);
   });
 
   it("hides amounts from its header button, the eye shut and checked while hidden", () => {
