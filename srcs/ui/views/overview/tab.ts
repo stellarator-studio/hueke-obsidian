@@ -42,13 +42,13 @@ import {
   cashFlow,
   categoryShares,
   primaryShares,
-  sheetShares,
   flowRoots,
   incomeExpense,
   mainCommodity,
   rootTotals,
   type Share,
 } from "../../../ledger/dashboard";
+import { sheetShares } from "../../../ledger/sheet";
 import { filtersFrom, list, NO_FILTERS, type Filters } from "../../../ledger/filters";
 import {
   chartCommodities,

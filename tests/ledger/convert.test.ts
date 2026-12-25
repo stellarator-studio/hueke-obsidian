@@ -9,12 +9,8 @@ import {
   measureOf,
 } from "../../srcs/ledger/convert";
 import { periodOf, periodsBetween } from "../../srcs/ledger/buckets";
-import {
-  categoryShares,
-  incomeExpense,
-  primaryShares,
-  sheetShares,
-} from "../../srcs/ledger/dashboard";
+import { categoryShares, incomeExpense, primaryShares } from "../../srcs/ledger/dashboard";
+import { sheetShares } from "../../srcs/ledger/sheet";
 import { heldCommodities, netWorthIn, worthByCommodity } from "../../srcs/ledger/trend";
 import { DECLARATIONS, ledger } from "../helpers";
 

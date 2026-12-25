@@ -3,7 +3,7 @@
 
 import { compareValues, negateValue, sumValues, type Amount } from "@hueke/hueke";
 import { t } from "../../../i18n";
-import type { BalancePart, SheetShare } from "../../../ledger/dashboard";
+import type { BalancePart, SheetShare } from "../../../ledger/sheet";
 import { HIDDEN, negate } from "../../../ledger/display";
 import type { CommodityWorth } from "../../../ledger/trend";
 import { activatable, createDiv, createSpan } from "../../dom";
