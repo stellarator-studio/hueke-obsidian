@@ -7,15 +7,16 @@
 // the tags.
 
 import { t } from "../../i18n";
+import { todayIn } from "../../ledger/calendar";
 import { linkedRecords, subjectRecords, type LinkedSubject } from "../../ledger/linked";
-import { obligationRows } from "../../ledger/obligations";
+import { obligationRows, writeOffOf } from "../../ledger/obligations";
 import { isRefundKey, refundProgress, type RefundState } from "../../ledger/refunds";
 import { shownAccount } from "../../ledger/navigation";
 import { createDiv, createEl, createSpan } from "../dom";
-import { amountInto, amountText, entityChip, factList, timeFact } from "./controls";
+import { amountInto, amountText, button, entityChip, factList, timeFact } from "./controls";
 import { accountLink } from "../host";
 import { entityChips, feedCounts, feedTimeline } from "./feed";
-import type { PageContext, PopupContent } from "./page";
+import type { PageContext, PopupContent } from "./context";
 
 export class LinkedRecords implements PopupContent {
   /** Days of the timeline drawn, kept so a redraw shows as much again. */
@@ -61,7 +62,8 @@ export class LinkedRecords implements PopupContent {
 
 /**
  * The repayment of the obligation `obligation`, settled or not, as Core works it out
- * (hueke docs/core/obligations.md): one row per commodity, with what remains the most visible.
+ * (hueke docs/core/obligations.md): one row per commodity, with what remains the most visible, and
+ * while something does, the button that writes it off.
  */
 function obligationSection(c: PageContext, el: HTMLElement, obligation: string): void {
   const { show } = c;
@@ -96,6 +98,14 @@ function obligationSection(c: PageContext, el: HTMLElement, obligation: string):
       fact(t("obligation.lastRepaid"), undefined, (dd) => {
         timeFact(dd, repaid, c.ledger);
       });
+    if (!r.settled) {
+      const actions = createDiv(box, { cls: "hueke-obligation-actions" });
+      button(actions, t("obligation.writeOff"), () => {
+        const { account, amount, day } = writeOffOf(c.ledger, r, todayIn(c.ledger));
+        const none = { value: "0", commodity: amount.commodity };
+        c.popup({ kind: "balanceForm", seed: { account, day, amount: none, writeOff: amount } });
+      });
+    }
     if (r.entities.length > 0)
       fact(t("transaction.entities"), undefined, (dd) => {
         // With their display names, as a card's entity chips.

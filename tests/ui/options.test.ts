@@ -1,7 +1,7 @@
-import { applyPatches } from "../../srcs/ledger/patch";
 import { describe, expect, it } from "vitest";
+import { t } from "../../srcs/i18n";
 import { LedgerOptions } from "../../srcs/ui/views/options";
-import { chipsOf, contextOf, ledger, settle, surface } from "../helpers";
+import { after, chipsOf, contextOf, ledger, settle, surface } from "../helpers";
 
 const TEXT = `option timezone Asia/Taipei
 account Assets:Cash
@@ -11,18 +11,24 @@ account Equity:Opening
 `;
 
 /** The settings dialog on a ledger, and the root file's text after each change. */
-function options(text: string, touch = false) {
+function options(text: string, touch = false, result: "applied" | "changed" = "applied") {
   const { el, html } = surface({ touch });
-  const { c, menus } = contextOf(ledger(text));
+  const hueke = ledger(text);
   const written: (string | undefined)[] = [];
-  const host = {
-    ...c.host,
-    applyPatches: (_: string, base: string, patches: Parameters<typeof applyPatches>[2]) => {
-      written.push(applyPatches(base, base, patches));
-      return Promise.resolve("applied" as const);
+  const context = contextOf(hueke, {
+    applyEdits: (edits) => {
+      written.push(after(edits, hueke.root));
+      return Promise.resolve(result);
     },
+  });
+  const { c, menus } = context;
+  const settings = new LedgerOptions();
+  const draw = (): void => {
+    html.textContent = "";
+    settings.render(c, html);
   };
-  new LedgerOptions().render({ ...c, host }, html);
+  context.redrawWith(draw);
+  draw();
   return { el, written, menus, chips: (): string[] => chipsOf(el) };
 }
 
@@ -62,6 +68,24 @@ describe("LedgerOptions", () => {
     await settle();
     expect(pad.written).toHaveLength(1);
     expect(pad.written[0]).not.toContain("pad-account");
+  });
+
+  it("says at the top that the file had changed, and takes the next change", async () => {
+    const { el, written, menus } = options(TEXT, false, "changed");
+    const sunday = async (): Promise<void> => {
+      el.all("hueke-chip-edit")
+        .find((x) => x.textContent === "Monday")
+        ?.fire("click");
+      menus
+        .at(-1)
+        ?.find((x) => x.title === "Sunday")
+        ?.onClick();
+      await settle();
+    };
+    await sunday();
+    expect(el.textContent).toContain(t("options.changed"));
+    await sunday();
+    expect(written).toHaveLength(2);
   });
 
   it("chooses the pad account a level at a time", async () => {

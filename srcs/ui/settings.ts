@@ -15,6 +15,7 @@ import {
 import { compareText, compareValues, type PriceEntry } from "@hueke/hueke";
 import { DEFAULT_DISPLAY, type BigNumbers, type NegativeStyle } from "../ledger/display";
 import { reportsFrom, type ReportDefinition } from "../ledger/reports";
+import { renamedScope } from "../ledger/roots";
 import { savedObject, savedText } from "../ledger/saved";
 import type { LoadSettings } from "../ledger/store";
 
@@ -45,11 +46,20 @@ export interface LedgerSettings extends LoadSettings {
   readonly readerText: boolean;
   /** The roots of the ledgers left out where one is chosen; they load and open as any other. */
   readonly hiddenLedgers: readonly string[];
-  /** The roots of the ledgers shown, the last one first. */
+  /** The roots of the ledgers shown, the last one first; kept on the device (`DeviceSettings`). */
   readonly recentLedgers: readonly string[];
-  /** The root of the ledger opened last, which a new page opens on; empty until one is. */
+  /**
+   * The root of the ledger opened last, which a new page opens on; empty until one is; kept on the
+   * device (`DeviceSettings`).
+   */
   readonly lastLedger: string;
 }
+
+/**
+ * The settings each device keeps for itself: what was shown on it. The others go with the
+ * ledgers, also to the user's other devices.
+ */
+export type DeviceSettings = Pick<LedgerSettings, "recentLedgers" | "lastLedger">;
 
 export const DEFAULT_LEDGER_SETTINGS: LedgerSettings = {
   scope: "",
@@ -137,6 +147,26 @@ export function ledgerSettingsFrom(data: unknown): LedgerSettings {
   };
 }
 
+/** The settings a device keeps for itself, read back from what it saved. */
+export function deviceSettingsFrom(data: unknown): DeviceSettings {
+  const d = savedObject(data);
+  return { recentLedgers: pathsFrom(d.recentLedgers), lastLedger: savedText(d, "lastLedger", "") };
+}
+
+/** Settings, or a change of them, as the two that are saved apart: the device's, and the rest. */
+export function savedApart<S extends Partial<LedgerSettings>>(
+  settings: S,
+): { readonly device: Partial<DeviceSettings>; readonly shared: Omit<S, keyof DeviceSettings> } {
+  const { recentLedgers, lastLedger, ...shared } = settings;
+  return {
+    device: {
+      ...(recentLedgers !== undefined && { recentLedgers }),
+      ...(lastLedger !== undefined && { lastLedger }),
+    },
+    shared,
+  };
+}
+
 /** The hidden ledgers with one hidden, or shown again. */
 export function hiddenWith(
   settings: LedgerSettings,
@@ -153,6 +183,31 @@ const RECENT_KEPT = 20;
 /** The ledgers shown last, with one shown now. */
 export function recentWith(settings: LedgerSettings, root: string): readonly string[] {
   return [root, ...settings.recentLedgers.filter((x) => x !== root)].slice(0, RECENT_KEPT);
+}
+
+/**
+ * What changes in the settings when a file or folder of the vault is renamed or moved: each path
+ * that named it names it where it is now. Undefined when none did.
+ */
+export function renamedPaths(
+  settings: LedgerSettings,
+  old: string,
+  path: string,
+): Partial<LedgerSettings> | undefined {
+  const renamed = (x: string): string => (x.trim() === old ? path : x);
+  const change = {
+    scope: renamedScope(settings.scope, old, path),
+    priceFile: renamed(settings.priceFile),
+    transactionFile: renamed(settings.transactionFile),
+    hiddenLedgers: settings.hiddenLedgers.map(renamed),
+    recentLedgers: settings.recentLedgers.map(renamed),
+    lastLedger: renamed(settings.lastLedger),
+  };
+  const same = Object.entries(change).every(
+    ([key, value]) =>
+      JSON.stringify(value) === JSON.stringify(settings[key as keyof typeof change]),
+  );
+  return same ? undefined : change;
 }
 
 interface FieldBase {

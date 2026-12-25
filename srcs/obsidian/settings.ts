@@ -8,7 +8,7 @@ import {
   type LedgerSettings,
   type SettingField,
 } from "../ui/settings";
-import { openNewLedger } from "../ui/views/new-ledger";
+import { openNewLedger } from "../ui/views/forms/new-ledger";
 import type HuekePlugin from "./main";
 
 /**
@@ -16,7 +16,7 @@ import type HuekePlugin from "./main";
  * Except with Obsidian's way, editing one is in source mode, so Live Preview does not render
  * `#tag` or `- ` lines.
  */
-export type OpenMode = "reading" | "source" | "default";
+type OpenMode = "reading" | "source" | "default";
 
 const OPEN_MODES: readonly OpenMode[] = ["reading", "source", "default"];
 

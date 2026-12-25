@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Hueke, parse } from "@hueke/hueke";
-import { commodityPlace, entityPlace } from "../../srcs/ledger/place";
+import { check, Hueke, parse } from "@hueke/hueke";
+import { commodityPlace, diagnosticPlace, entityPlace } from "../../srcs/ledger/place";
+import { DECLARATIONS, ledger } from "../helpers";
 
 describe("entityPlace", () => {
   it("finds the module and line of an entity's declaration, and none for one only used", () => {
@@ -119,5 +120,17 @@ include shared.hueke
     const hueke = loadedAfterOthers();
     const nat = hueke.entities.find((e) => e.id === "NAT");
     expect(nat && entityPlace(hueke, nat)).toEqual({ source: "main.hueke", line: 2, column: 1 });
+  });
+});
+
+describe("diagnosticPlace", () => {
+  it("gives the line and column of a diagnostic", () => {
+    const hueke = ledger(`${DECLARATIONS}
+2026-10-12 * "Unbalanced"
+    Expenses:Food     100 NTD
+    Assets:Cash       -90 NTD
+`);
+    const [d] = check(hueke).filter((x) => x.code === "txn.unbalanced");
+    expect(d && diagnosticPlace(hueke, d)).toEqual({ source: "main.hueke", line: 15, column: 1 });
   });
 });

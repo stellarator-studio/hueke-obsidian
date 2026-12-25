@@ -479,6 +479,29 @@
   background: color-mix(in srgb, var(--hueke-event) 10%, transparent);
 }
 
+/* The color of a rule's kind, for what is in it. */
+.is-schedule {
+  --hueke-period: var(--hueke-schedule);
+}
+
+.is-installment {
+  --hueke-period: var(--hueke-installment);
+}
+
+.hueke-kind-period {
+  /* Words, not a keyword as `balance`. */
+  font-family: inherit;
+  color: var(--hueke-period);
+  border-color: color-mix(in srgb, var(--hueke-period) 50%, transparent);
+  background: color-mix(in srgb, var(--hueke-period) 10%, transparent);
+}
+
+/* Posted by Core: nothing is written for the period. */
+.hueke-kind-period.is-posted {
+  border-style: dashed;
+  background: none;
+}
+
 /* On the shared account of a converted transaction, as an obligation's state: its color alone. */
 .hueke-kind-group {
   /* Words, as an obligation's state, not a keyword as `balance`. */
@@ -511,6 +534,13 @@
 
 .hueke-all-day .hueke-timeline-item::before {
   display: none;
+}
+
+/* What can be done with a card's record, under it, in line with the amounts. */
+.hueke-card-action {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 var(--size-4-2);
 }
 
 @supports (color: hsl(from red h s l)) {

@@ -15,6 +15,8 @@
 @import "./styles/commodity.css";
 @import "./styles/calendar.css";
 @import "./styles/charts.css";
+@import "./styles/holdings.css";
+@import "./styles/periods.css";
 @import "./styles/catalog.css";
 @import "./styles/editor.css";
 @import "./styles/reader.css";

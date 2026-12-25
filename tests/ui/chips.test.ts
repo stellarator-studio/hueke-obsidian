@@ -289,6 +289,22 @@ describe("chipField", () => {
     },
   );
 
+  it("writes the ID on the chip of a value of a tree, whose list shows another name", () => {
+    const { el, html } = surface();
+    chipField(html, {
+      items: [{ id: "Assets", label: "What I own", note: "Assets" }],
+      levels: "All accounts",
+      selected: ["Assets"],
+      add: "+ Account",
+      sheet: "Account",
+      onChange: () => undefined,
+    });
+    expect(chipsOf(el)[0]).toBe("Assets×");
+    // The list open, it is the same in its field.
+    el.one("hueke-chip-add").fire("click");
+    expect(el.one("hueke-picker-field").one("hueke-chip-text").textContent).toBe("Assets");
+  });
+
   it("takes no new value when asked not to", async () => {
     const f = field({ single: true, create: false });
     const input = f.open();

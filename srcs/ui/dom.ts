@@ -1,6 +1,8 @@
 // Building elements without a platform's DOM extensions, so the views run in Obsidian and in a
 // plain browser page alike.
 
+import { messageOf } from "../ledger/format";
+
 interface ElementInfo {
   readonly cls?: string;
   readonly text?: string;
@@ -40,7 +42,7 @@ export function createSpan(parent: HTMLElement, info: ElementInfo = {}): HTMLSpa
 export function errorBox(parent: HTMLElement, e: unknown): HTMLDivElement {
   return createDiv(parent, {
     cls: "hueke-error",
-    text: e instanceof Error ? e.message : String(e),
+    text: messageOf(e),
   });
 }
 
@@ -50,23 +52,35 @@ export function clear(e: HTMLElement): void {
 }
 
 /**
- * Makes an element act on a click, and from the keyboard as a link (Enter) or a button (Enter or
- * Space) does.
+ * Makes an element act from the keyboard as a link (Enter) or a button (Enter or Space) does, for
+ * one that has a click of its own. Only while the focus is on it, not on something inside it, such
+ * as a chip on a card.
+ */
+export function pressable(e: HTMLElement, run: () => void, role: "link" | "button" = "link"): void {
+  // A role already given, such as an option of a list, stays.
+  if (!e.hasAttribute("role")) e.setAttribute("role", role);
+  e.setAttribute("tabindex", "0");
+  e.addEventListener("keydown", (ev) => {
+    if (ev.target !== e) return;
+    if (ev.key !== "Enter" && !(role === "button" && ev.key === " ")) return;
+    ev.preventDefault();
+    run();
+  });
+}
+
+/**
+ * Makes an element act on a click and from the keyboard (`pressable`). One `inside` something that
+ * acts on a click too, such as a chip on a card, keeps its click from it.
  */
 export function activatable(
   e: HTMLElement,
   run: () => void,
   role: "link" | "button" = "link",
+  o: { readonly inside?: boolean } = {},
 ): void {
-  // A role already given, such as an option of a list, stays.
-  if (!e.hasAttribute("role")) e.setAttribute("role", role);
-  e.setAttribute("tabindex", "0");
-  e.addEventListener("click", () => {
-    run();
-  });
-  e.addEventListener("keydown", (ev) => {
-    if (ev.key !== "Enter" && !(role === "button" && ev.key === " ")) return;
-    ev.preventDefault();
+  pressable(e, run, role);
+  e.addEventListener("click", (ev) => {
+    if (o.inside === true) ev.stopPropagation();
     run();
   });
 }

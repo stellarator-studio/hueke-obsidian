@@ -12,6 +12,13 @@
   margin-bottom: var(--size-4-3);
 }
 
+/* What is reached with the Tab key shows that it has the focus; a press shows nothing. */
+.hueke-view :is([role="link"], [role="button"], [role="gridcell"]):focus-visible,
+:is(.hueke-title-link, .hueke-title-menu):focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: -2px;
+}
+
 .hueke-empty {
   color: var(--text-muted);
   margin: var(--size-4-2) 0;

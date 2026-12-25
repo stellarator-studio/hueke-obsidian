@@ -87,8 +87,8 @@ function added(postings: readonly Posting[]): Amount[] {
  *   went out, positive when it came in. A price in another commodity does not matter: a purchase
  *   in JPY paid by a card in TWD is the TWD that left the card.
  * - With funds only, or funds beside postings that add up to nothing, such as paying a card's
- *   bill, what left where it came from (the negative postings), unsigned. When what came in is in another commodity, an exchange, what came in,
- *   with what was given for it.
+ *   bill, what left where it came from (the negative postings), unsigned. When what came in is in
+ *   another commodity, an exchange, what came in, with what was given for it.
  * - With no funds, such as spending that a group ledger's other member paid, what the negative
  *   postings hold, with the signs of the first one's account.
  */

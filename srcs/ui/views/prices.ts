@@ -1,18 +1,12 @@
 // The commodity dialog's prices (hueke docs/core/valuation.md): its value now in the report
 // commodity, with where that comes from; a price to write to the ledger or to try out; the
-// fallback prices kept in the settings; and its history of exchange in the ledger.
+// fallback prices kept in the settings. Its past prices are in the list of its trades (`trades.ts`).
 
-import {
-  addPrice,
-  type Amount,
-  type PriceQuote,
-  type PriceRow,
-  type PriceStep,
-} from "@hueke/hueke";
+import { addPrice, type Amount, type PriceQuote, type PriceStep } from "@hueke/hueke";
 import { t } from "../../i18n";
-import { today } from "../../ledger/calendar";
+import { todayIn } from "../../ledger/calendar";
 import { placeOf } from "../../ledger/place";
-import { isReference, REFERENCE_DATE, referenceRows, withReference } from "../../ledger/rates";
+import { isReference, withReference } from "../../ledger/rates";
 import {
   fallbackRows,
   historyQuotes,
@@ -24,20 +18,21 @@ import {
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { isPositive } from "../settings";
 import { targetFile } from "../../ledger/write";
-import { amountInto, amountText, button, commodityMenu, factList, linkTo, table } from "./controls";
-import type { PageContext } from "./page";
+import { amountInto, amountText, button, commodityMenu, factList, linkTo } from "./controls";
+import type { PageContext } from "./context";
+import { WriteFlow } from "./write";
 
 /**
  * A unit price: as it is when written, such as a price record or one typed in; otherwise rounded
  * as every amount is, with its exact value on hover.
  */
-function unitPrice(c: PageContext, parent: HTMLElement, a: Amount, written: boolean): void {
+export function unitPrice(c: PageContext, parent: HTMLElement, a: Amount, written: boolean): void {
   if (written) amountInto(createSpan(parent, { cls: "hueke-amount" }), c.show.asWritten(a));
   else amountText(parent, c.show, a);
 }
 
 /** A unit price as typed: digits with `.` as the decimal mark; Core's values read it as written. */
-const typedPrice = (text: string): string | undefined => {
+export const typedPrice = (text: string): string | undefined => {
   const v = text.trim();
   return /^\d+(\.\d+)?$/.test(v) && isPositive(v) ? v : undefined;
 };
@@ -48,26 +43,44 @@ export class CommodityPrices {
   /** A price tried out, shown until cleared; never saved. */
   #trial: string | undefined;
   #typed = "";
+  /** What is wrong with the price typed. */
   #message: string | undefined;
-  #busy = false;
+  readonly #flow = new WriteFlow();
 
   constructor(readonly id: string) {}
 
-  render(c: PageContext, el: HTMLElement): void {
+  /**
+   * The commodities it can be shown in: the report commodity, then those its prices are in; and
+   * the one it is shown in, none without any.
+   */
+  quotes(c: PageContext): {
+    readonly choices: readonly string[];
+    readonly quote: string | undefined;
+  } {
     const settings = c.host.settings();
-    const rows = priceHistory(c.ledger, this.id);
-    const table = settings.fallbackPrices;
     const report = reportCommodity(c.ledger, settings.reportCommodity);
-    // The commodities it can be shown in: the report commodity, then those its prices are in.
     const choices = [
       ...new Set([
         ...(report === undefined ? [] : [report]),
-        ...historyQuotes(rows),
-        ...fallbackRows(table, this.id).map((e) => e.quote),
+        ...historyQuotes(priceHistory(c.ledger, this.id)),
+        ...fallbackRows(settings.fallbackPrices, this.id).map((e) => e.quote),
       ]),
     ].filter((x) => x !== this.id);
-    const quote =
-      this.#quote !== undefined && choices.includes(this.#quote) ? this.#quote : choices[0];
+    const chosen = this.#quote !== undefined && choices.includes(this.#quote);
+    return { choices, quote: chosen ? this.#quote : choices[0] };
+  }
+
+  /** Shows it in another commodity; a price tried out was in the one before. */
+  switchTo(c: PageContext, quote: string): void {
+    this.#quote = quote;
+    this.#trial = undefined;
+    c.redraw();
+  }
+
+  render(c: PageContext, el: HTMLElement): void {
+    const settings = c.host.settings();
+    const table = settings.fallbackPrices;
+    const { choices, quote } = this.quotes(c);
 
     const fact = factList(createEl(el, "dl", { cls: "hueke-facts" }));
     if (quote !== undefined) {
@@ -75,9 +88,7 @@ export class CommodityPrices {
         const q = valueNow(c.ledger, this.id, quote, withReference(table), this.#trial);
         this.#value(c, dd, quote, q);
         commodityMenu(c.host, c.ledger, dd, choices, quote, (x) => {
-          this.#quote = x;
-          this.#trial = undefined;
-          c.redraw();
+          this.switchTo(c, x);
         });
       });
       fact(t("commodity.adjust"), undefined, (dd) => {
@@ -87,7 +98,6 @@ export class CommodityPrices {
     fact(t("commodity.fallback"), undefined, (dd) => {
       this.#fallback(c, dd);
     });
-    this.#history(c, el, rows);
   }
 
   /** The value now, where it comes from, and each step of its path. */
@@ -161,7 +171,7 @@ export class CommodityPrices {
       placeholder: t("commodity.adjust.placeholder", { quote }),
       attr: { inputmode: "decimal" },
     });
-    input.disabled = this.#busy;
+    input.disabled = this.#flow.busy;
     input.addEventListener("input", () => {
       this.#typed = input.value;
     });
@@ -182,49 +192,35 @@ export class CommodityPrices {
       if (value === undefined) return;
       this.#trial = value;
       this.#message = undefined;
+      this.#flow.reset();
       c.redraw();
     });
-    write.disabled = trial.disabled = this.#busy;
+    write.disabled = trial.disabled = this.#flow.busy;
     if (this.#trial !== undefined)
       button(row, t("commodity.adjust.clear"), () => {
         this.#trial = undefined;
         c.redraw();
       });
-    if (this.#message !== undefined)
-      createDiv(dd, { cls: "hueke-commodity-note", text: this.#message });
+    const message = this.#message ?? this.#flow.message;
+    if (message !== undefined) createDiv(dd, { cls: "hueke-commodity-note", text: message });
   }
 
   /** Writes today's price record with Core's text patch, then the ledgers reload. */
   async #write(c: PageContext, quote: string, unitPrice: string): Promise<void> {
-    if (this.#busy) return;
     const source = targetFile(c.ledger, c.host.settings().priceFile);
-    let patch;
-    try {
-      patch = addPrice(c.ledger, { source, at: today(), commodity: this.id, quote, unitPrice });
-    } catch (e) {
-      this.#message = e instanceof Error ? e.message : String(e);
-      c.redraw();
-      return;
-    }
-    const base = c.ledger.data.get(source)?.text ?? "";
-    this.#busy = true;
-    c.redraw();
-    try {
-      const result = await c.host.applyPatches(source, base, [patch]);
-      this.#message =
-        result === "changed"
-          ? t("options.changed")
-          : t("commodity.adjust.written", { file: source });
-      if (result === "applied") {
-        this.#typed = "";
-        this.#trial = undefined;
-      }
-    } catch (e) {
-      this.#message = e instanceof Error ? e.message : String(e);
-    } finally {
-      this.#busy = false;
-    }
-    c.redraw();
+    this.#message = undefined;
+    await this.#flow.run(
+      c,
+      () =>
+        addPrice(c.ledger, { source, at: todayIn(c.ledger), commodity: this.id, quote, unitPrice }),
+      {
+        check: false,
+        onWritten: () => {
+          this.#typed = "";
+          this.#trial = undefined;
+        },
+      },
+    );
   }
 
   /** The fallback prices of this commodity, each removable, and a row to add one. */
@@ -245,19 +241,6 @@ export class CommodityPrices {
         save(e.quote);
       });
     }
-    // The built-in reference rates of this commodity, read only, under the fallback prices.
-    const reference = referenceRows(this.id);
-    if (reference.length > 0) {
-      createDiv(dd, {
-        cls: "hueke-commodity-note",
-        text: t("commodity.reference", { date: REFERENCE_DATE }),
-      });
-      for (const e of reference) {
-        const line = createDiv(dd, { cls: "hueke-price-fallback hueke-commodity-note" });
-        line.append(`1 ${e.commodity} = `);
-        unitPrice(c, line, { value: e.unitPrice, commodity: e.quote }, true);
-      }
-    }
     const add = createDiv(dd, { cls: "hueke-price-adjust" });
     const quote = createEl(add, "input", { type: "text", placeholder: t("commodity.title") });
     const price = createEl(add, "input", {
@@ -275,43 +258,5 @@ export class CommodityPrices {
       }
       save(other, value);
     });
-  }
-
-  /** The ledger's prices of this commodity, oldest first; each opens its transaction or line. */
-  #history(c: PageContext, el: HTMLElement, rows: readonly PriceRow[]): void {
-    createEl(el, "h4", { text: t("commodity.history") });
-    if (rows.length === 0) {
-      createDiv(el, { cls: "hueke-empty", text: t("commodity.history.none") });
-      return;
-    }
-    const body = table(
-      el,
-      [t("col.date"), t("commodity.history.price"), t("commodity.history.source")],
-      "hueke-price-history",
-      [1],
-    );
-    for (const r of rows) {
-      const tr = createEl(body, "tr");
-      createEl(tr, "td", { text: r.effective.literal });
-      unitPrice(
-        c,
-        createEl(tr, "td", { cls: "hueke-amount" }),
-        { value: r.unitPrice, commodity: r.quote },
-        r.written,
-      );
-      const source = createSpan(createEl(tr, "td"));
-      if (r.basis === "posting") {
-        source.textContent = t("commodity.history.posting");
-        const id = r.transaction;
-        if (id === undefined) continue;
-        source.classList.add("hueke-link");
-        activatable(source, () => {
-          c.popup({ kind: "transaction", id });
-        });
-      } else {
-        source.textContent = t("commodity.history.record");
-        linkTo(source, c.host, placeOf(c.ledger, r.source, r.span));
-      }
-    }
   }
 }

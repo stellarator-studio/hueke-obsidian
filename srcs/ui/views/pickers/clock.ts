@@ -12,7 +12,7 @@ const NOTCH = 40;
 
 const two = (n: number): string => String(n).padStart(2, "0");
 
-export interface ClockWheel {
+interface ClockWheel {
   /** Turns the wheel to a time, as typed beside it; one that is no time leaves it where it is. */
   set(clock: string): void;
 }

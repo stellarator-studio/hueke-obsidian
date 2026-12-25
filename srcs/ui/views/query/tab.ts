@@ -27,13 +27,8 @@ import { feedCounts, feedTimeline, type Period } from "../feed";
 import { tabStrip } from "../controls";
 import { groupTable } from "./members";
 import { groupOfTag } from "../../../ledger/groups";
-import {
-  TimelineState,
-  type HeaderSlots,
-  type PageContext,
-  type PageTab,
-  type TimelineSaved,
-} from "../page";
+import type { HeaderSlots, PageContext, PageTab } from "../context";
+import { TimelineState, type TimelineSaved } from "../timeline-state";
 import { tagAnchor, tagDonuts, tagPeriod, type Side } from "./tag";
 import { commoditiesText } from "../conditions";
 
@@ -45,6 +40,7 @@ const CONDITIONS: readonly Condition[] = [
   "axis",
   "who",
   "tag",
+  "status",
   "breakdown",
   "all",
   "names",

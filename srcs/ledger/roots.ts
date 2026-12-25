@@ -19,6 +19,14 @@ export function inScope(path: SourcePath, entries: readonly string[]): boolean {
   return entries.length === 0 || entries.some((e) => path === e || path.startsWith(`${e}/`));
 }
 
+/** The setting text with the entries for a file or folder naming its new path. */
+export function renamedScope(text: string, old: string, path: string): string {
+  return text
+    .split("\n")
+    .map((line) => (scopeEntries(line)[0] === old ? path : line))
+    .join("\n");
+}
+
 /**
  * The roots among the modules of the scope, sorted. A scope entry naming a module is a root even
  * when another module includes it or refers to it.

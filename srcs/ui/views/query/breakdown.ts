@@ -4,37 +4,29 @@
 // other conditions too; the commodity condition reads the commodity the line is written in. Above
 // the timeline, how many lines there are and their totals by commodity, never converted.
 
-import { timeOnAxis, timeText, type BreakdownLineRow, type Hueke } from "@hueke/hueke";
+import { timeOnAxis, timeText, type BreakdownLineRow } from "@hueke/hueke";
 import { t } from "../../../i18n";
 import {
-  breakdownsByUse,
   figureText,
   lineInCommodities,
   lineTotal,
   quantityText,
   totalsByCommodity,
-  type BreakdownName,
 } from "../../../ledger/breakdowns";
-import { filtered, list, type Filters } from "../../../ledger/filters";
+import { countsInStatus, filtered, list, type Filters } from "../../../ledger/filters";
 import { postingReferences } from "../../../ledger/notes";
 import { byDate, newestFirst, timeOf, zonesOf } from "../../../ledger/timeline";
 import { shownAccount } from "../../../ledger/navigation";
 import { createDiv, createEl } from "../../dom";
 import { accountLink, calendarLink } from "../../host";
-import { countedItems, type PickerItem } from "../pickers/items";
 import { accountOpener, entityChips, transactionTitle } from "../feed";
 import { card, dayMarker, lazyDays, timeline, type LazyDays } from "../timeline";
-import type { Order, PageContext } from "../page";
+import type { Order, PageContext } from "../context";
 
 /** A line with the date it is listed on: its posting's time on the axis, as written. */
 interface Dated {
   readonly date: string;
   readonly row: BreakdownLineRow;
-}
-
-/** The ledger's breakdown names for a picker, those with the most lines first, with the count. */
-export function breakdownItems(ledger: Hueke): PickerItem[] {
-  return countedItems(breakdownsByUse(ledger), nameItem, (x) => x.count);
 }
 
 /**
@@ -53,7 +45,9 @@ export function breakdownLines(
   const chosen = list(filters.commodity);
   const lines: Dated[] = filtered(c.ledger, filters)
     .breakdownLines()
-    .filter((r) => lineInCommodities(r.line, chosen))
+    .filter(
+      (r) => lineInCommodities(r.line, chosen) && countsInStatus(c.ledger, filters, r.transaction),
+    )
     .map((row) => ({
       date: timeText(timeOnAxis(row.transaction, row.posting, axis), c.ledger.settings.timezone),
       row,
@@ -93,10 +87,6 @@ export function breakdownLines(
     },
     lazy,
   );
-}
-
-function nameItem(x: BreakdownName): PickerItem {
-  return { id: x.name, label: x.name };
 }
 
 /**

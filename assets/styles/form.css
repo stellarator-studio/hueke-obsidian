@@ -206,8 +206,11 @@ body:not(.is-phone) .modal.hueke-dialog:has(.hueke-form) {
   gap: var(--size-4-2);
 }
 
-.hueke-form .hueke-form-title > input[type="text"] {
+.hueke-form-title > .hueke-suggest {
   flex: 1 1 auto;
+}
+
+.hueke-form .hueke-form-title input[type="text"] {
   min-width: 0;
   height: auto;
   padding: var(--size-4-1) 0;
@@ -220,7 +223,7 @@ body:not(.is-phone) .modal.hueke-dialog:has(.hueke-form) {
   font-weight: var(--font-semibold);
 }
 
-.hueke-form .hueke-form-title > input[type="text"]:focus {
+.hueke-form .hueke-form-title input[type="text"]:focus {
   border-bottom-color: var(--interactive-accent);
 }
 
@@ -912,6 +915,78 @@ textarea.hueke-form-note-text {
 
 .hueke-form-told:not(:has(.hueke-form-problem:not(:empty))) {
   display: none;
+}
+
+/* What the rule of a period says, over its form, in the color of its kind chip. */
+.hueke-form-rule {
+  padding: var(--size-4-2) var(--size-4-3);
+  border: 1px solid color-mix(in srgb, var(--hueke-period) 35%, transparent);
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--hueke-period) 6%, transparent);
+  font-size: var(--font-ui-small);
+}
+
+.hueke-form-rule-head {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.hueke-form-rule-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: var(--font-semibold);
+}
+
+.hueke-form-rule-about {
+  margin: var(--size-2-2) 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.hueke-form-rule-says {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 0 var(--size-4-3);
+}
+
+.hueke-form-rule-field {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.hueke-form-rule-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  margin-top: var(--size-2-3);
+  padding-top: var(--size-2-3);
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-smaller);
+}
+
+/* Under a field that says otherwise than the rule: the rule's value and the way back to it. */
+.hueke-form-was {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-1) var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.hueke-form-was:empty {
+  display: none;
+}
+
+.hueke-form-was > .hueke-link {
+  text-decoration: underline;
+}
+
+.hueke-form-group > .hueke-form-was {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
 }
 
 /* The file written to: a line of text, which opens the ledger's files. */

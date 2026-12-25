@@ -7,7 +7,9 @@
 // and most are never shown in a session.
 
 import { check, parse, type Diagnostic, type Hueke, type ModuleData } from "@hueke/hueke";
+import { dayIn } from "./calendar";
 import { countTransactions } from "./files";
+import { messageOf } from "./format";
 import { collect, initLedger, type Parsed } from "./load";
 import { findRoots, inScope, scopeEntries } from "./roots";
 
@@ -76,12 +78,22 @@ export class LedgerStore {
   #running = false;
   #timer: number | undefined;
   #generation = 0;
+  /** The reload started last, which takes over from any before it. */
+  #latest: Promise<void> = Promise.resolve();
   readonly #listeners = new Set<() => void>();
 
   constructor(
     private readonly files: LedgerFiles,
     private readonly settings: () => LoadSettings,
+    private readonly now: () => Date = () => new Date(),
   ) {}
+
+  /** Reloads when a ledger shown was loaded on another day, and its schedules post their periods. */
+  checkDay(): void {
+    if (this.#running) return;
+    const now = this.now();
+    if ([...this.ledgers.values()].some((e) => !isCurrent(e.ledger, now))) void this.reload();
+  }
 
   /**
    * Calls `listener` after every reload that changed something; returns a function that stops
@@ -128,12 +140,24 @@ export class LedgerStore {
    * Reads the ledger files again: parses what changed, finds the roots, and loads the ledgers
    * asked for whose files changed. A ledger none of whose files changed is kept, unless `fresh`,
    * as when the user asks to reload.
+   *
+   * A reload started while one runs takes over from it: the promise of either ends with the last
+   * one, so whoever waits for it finds the files as they were when asking, or newer.
    */
-  async reload(fresh = false): Promise<void> {
+  reload(fresh = false): Promise<void> {
+    const run: Promise<void> = this.#reload(fresh).then(() =>
+      this.#latest === run ? undefined : this.#latest,
+    );
+    this.#latest = run;
+    return run;
+  }
+
+  async #reload(fresh: boolean): Promise<void> {
     window.clearTimeout(this.#timer);
     const generation = ++this.#generation;
     this.#running = true;
     const { scope, strict } = this.settings();
+    const now = this.now();
     try {
       const texts = new Map<string, string | undefined>();
       const read = async (path: string): Promise<string | undefined> => {
@@ -192,7 +216,12 @@ export class LedgerStore {
         if (!roots.has(root)) continue;
         const before = this.#loads.get(root);
         const asked = reads.get(root) ?? new Map<string, string | undefined>();
-        if (!fresh && before?.strict === strict && sameReads(before.reads, asked)) {
+        if (
+          !fresh &&
+          before?.strict === strict &&
+          sameReads(before.reads, asked) &&
+          (!before.entry || isCurrent(before.entry.ledger, now))
+        ) {
           if (before.entry) ledgers.set(root, before.entry);
           if (before.failure !== undefined) failures.set(root, before.failure);
           loads.set(root, before);
@@ -230,7 +259,7 @@ export class LedgerStore {
         const next = new Map(this.ledgers);
         const failed = new Map(this.failures);
         try {
-          const ledger = initLedger(root, files, { strict });
+          const ledger = initLedger(root, files, { strict, now: now.toISOString() });
           const entry: LedgerEntry = {
             root,
             ledger,
@@ -325,6 +354,12 @@ interface LedgerLoad {
   readonly reads: ReadonlyMap<string, string | undefined>;
 }
 
+/** Whether the day a ledger was loaded on is still the day, or makes no difference to it. */
+function isCurrent(ledger: Hueke, now: Date): boolean {
+  const posts = [...ledger.schedules, ...ledger.installments].some((r) => r.automatic);
+  return !posts || ledger.today === dayIn(ledger.settings.timezone, now);
+}
+
 /** Whether a ledger asked for the same files and read the same text in each. */
 function sameReads(
   a: ReadonlyMap<string, string | undefined>,
@@ -385,8 +420,4 @@ function sameRoots(
       return false;
   }
   return true;
-}
-
-function messageOf(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
 }

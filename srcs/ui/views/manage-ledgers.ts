@@ -9,7 +9,7 @@ import { icon } from "../icons";
 import { ledgerOption, type LedgerOption } from "../panel";
 import { hiddenWith } from "../settings";
 import { button } from "./controls";
-import { openNewLedger } from "./new-ledger";
+import { openNewLedger } from "./forms/new-ledger";
 
 /** What the manager asks of the page. */
 interface LedgerMoves {

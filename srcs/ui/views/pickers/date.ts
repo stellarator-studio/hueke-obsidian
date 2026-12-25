@@ -46,6 +46,8 @@ interface DateFieldOptions {
   readonly label?: string;
   /** The time the picker opens at while the text is empty; today by default. */
   near?(): string;
+  /** Today, marked and opened at; the device's by default. */
+  today?(): string;
   /** A period: the first pick is its start, the second its end. */
   readonly range?: boolean;
   /** Times offered in one press above the cells, such as this month: `[text, value]` each. */
@@ -124,10 +126,11 @@ export function dateField(parent: HTMLElement, o: DateFieldOptions): HTMLInputEl
   showNote();
   o.noteRefresher?.(showNote);
 
+  const now = (): string => o.today?.() ?? today();
   let precision: Precision = "day";
   /** The month shown on the day calendar, the year on the month grid, the first on the years. */
-  let month = monthOf(today());
-  let year = Number(today().slice(0, 4));
+  let month = monthOf(now());
+  let year = Number(now().slice(0, 4));
   /** Whether the day calendar's title has opened its month grid. */
   let pickingMonth = false;
   /** For a period, the first pick while the second is awaited. */
@@ -139,7 +142,7 @@ export function dateField(parent: HTMLElement, o: DateFieldOptions): HTMLInputEl
   const follow = (fallback: boolean): void => {
     const ends = pickedEnds(input.value);
     const near = fallback ? pickedEnds(o.near?.() ?? "")?.[0] : undefined;
-    const start = ends?.[0] ?? (fallback ? (near ?? today()) : undefined);
+    const start = ends?.[0] ?? (fallback ? (near ?? now()) : undefined);
     if (start === undefined) return;
     precision = ends === undefined ? "day" : precisionOfInput(start);
     year = Number(start.slice(0, 4));
@@ -461,13 +464,12 @@ export function dateField(parent: HTMLElement, o: DateFieldOptions): HTMLInputEl
         const grid = createDiv(body, { cls: "hueke-date-days" });
         for (const w of weekdays(o.weekStart))
           createSpan(grid, { cls: "hueke-date-weekday", text: t(`weekday.${w}`) });
-        const now = today();
         for (const week of monthGrid(month, o.weekStart))
           for (const day of week) {
             const b = createEl(grid, "button", {
               cls: [
                 monthOf(day) === month ? "" : "hueke-outside",
-                day === now ? "hueke-today" : "",
+                day === now() ? "hueke-today" : "",
               ].join(" "),
               text: String(Number(day.slice(8))),
             });

@@ -19,6 +19,7 @@ import {
 import { filtered, NO_FILTERS, type Filters } from "./filters";
 import { perLedger } from "./memo";
 import { postingRows } from "./rows";
+import { diagnosticsAt } from "./place";
 
 /** Whether Core generated a transaction for a `pad` Balance: it carries `system:balance`. */
 export function isPadTransaction(tx: Transaction): boolean {
@@ -74,15 +75,11 @@ export function assertions(
   const padded = paddings(ledger);
   return ledger.balances.filter(keep).map((balance) => {
     const padding = padded.get(balance);
-    const own = diagnostics.filter(
-      (d) =>
-        d.source === balance.source && d.span !== undefined && d.span.start === balance.span?.start,
-    );
     return {
       balance,
       date: balance.effective.localDate,
       ...(padding && { padding }),
-      diagnostics: own,
+      diagnostics: diagnosticsAt(diagnostics, balance.source, balance.span),
     };
   });
 }
@@ -123,6 +120,15 @@ const checks = perLedger((ledger: Hueke): ReadonlyMap<Balance, BalanceCheck> => 
 /** Core's check of a Balance of the ledger. */
 export function balanceCheck(ledger: Hueke, balance: Balance): BalanceCheck | undefined {
   return checks(ledger).get(balance);
+}
+
+/**
+ * Whether it does not hold, or its pad could not be checked, by Core's check of it: a warning on
+ * something else written there, such as its metadata, is no failure.
+ */
+export function assertionFailed(ledger: Hueke, a: Assertion): boolean {
+  const status = checks(ledger).get(a.balance)?.status;
+  return status === "mismatch" || status === "unchecked";
 }
 
 /**

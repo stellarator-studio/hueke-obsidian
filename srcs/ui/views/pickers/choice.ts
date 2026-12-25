@@ -4,15 +4,16 @@
 // the text typed right after the chips, which can also be offered as a new value.
 
 import { t } from "../../../i18n";
+import type { PickerItem } from "../../items";
 import { activatable, clear, createDiv, createEl, createSpan } from "../../dom";
 import { icon } from "../../icons";
-import { twisty } from "../tree";
-import { itemsUnder, matches, matchesName, type PickerItem, rowText, onTyping } from "./items";
+import { keepFound, twisty } from "../tree";
+import { itemsUnder, matches, matchesName, rowText, onTyping } from "./items";
 import { closeOnOutside, openBelow } from "./floating";
 import { drawInSteps } from "../steps";
 
 /** The row under the list that adds an item there is none for, such as a new account. */
-export interface NewItem {
+interface NewItem {
   /** What the row says while nothing is typed. */
   readonly text: string;
   /**
@@ -30,7 +31,7 @@ export interface ChoiceOptions {
   /** Choosing an item covers the items under it, as an account covers its sub-accounts. */
   readonly nested?: boolean;
   /**
-   * A tree is gone through one level at a time, its IDs the labels on the way joined by ":", as
+   * A tree is gone through one level at a time, its IDs the names on the way joined by ":", as
    * accounts' are: pressing an item with others under it opens its level, where it comes first, to
    * be chosen itself, and a search looks only under it. This is the name of the top, in the path
    * above the list that leads back.
@@ -187,7 +188,9 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
         cls: "hueke-chip hueke-filter-chip",
         attr: { title: item?.title ?? o.label?.(id) ?? id },
       });
-      createSpan(chip, { cls: "hueke-chip-text", text: item?.label ?? o.label?.(id) ?? id });
+      // An item gone through by levels is labelled as one step of its ID: its chip has it whole.
+      const text = (o.levels === undefined ? item?.label : undefined) ?? o.label?.(id) ?? id;
+      createSpan(chip, { cls: "hueke-chip-text", text });
       const remove = createSpan(chip, {
         cls: "hueke-chip-remove",
         text: "×",
@@ -224,15 +227,6 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
       return matchesName(item, query) || (value !== "" && matchesName(item, value));
     return matches(item, query) || (value !== "" && matches(item, value));
   };
-  /** The items a search keeps: matches with all under them, and what leads to them. */
-  const kept = (items: readonly PickerItem[]): PickerItem[] => {
-    const keep = (i: PickerItem): PickerItem | undefined => {
-      if (found(i)) return i;
-      const children = (i.children ?? []).flatMap((c) => keep(c) ?? []);
-      return children.length === 0 ? undefined : { ...i, children };
-    };
-    return items.flatMap((i) => keep(i) ?? []);
-  };
   /** Opens or closes an item of a tree; the list stays where it was scrolled to. */
   const toggle = (id: string): void => {
     const items = o.opened ?? toggled;
@@ -263,6 +257,7 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
     if (level === undefined) return;
     const crumb = (name: string, id: string | undefined): void => {
       const el = createSpan(pathEl, { cls: "hueke-crumb hueke-crumb-parent", text: name });
+      if (id !== undefined) el.setAttribute("title", id);
       // The focus stays in the text, so typing goes on.
       el.addEventListener("mousedown", (e) => {
         e.preventDefault();
@@ -278,7 +273,11 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
     };
     crumb(top, undefined);
     for (const id of ancestors(level).reverse()) crumb(byId.get(id)?.label ?? id, id);
-    createSpan(pathEl, { cls: "hueke-crumb-name", text: byId.get(level)?.label ?? level });
+    createSpan(pathEl, {
+      cls: "hueke-crumb-name",
+      text: byId.get(level)?.label ?? level,
+      attr: { title: level },
+    });
   };
   /** What is typed as a new item's name, under the level open. */
   const newName = (): string => {
@@ -350,7 +349,7 @@ export function choicePicker(parent: HTMLElement, o: ChoiceOptions): HTMLElement
     const items = byLevel
       ? levelItems(searching)
       : searching
-        ? kept(o.items)
+        ? keepFound(o.items, found)
         : (o.suggested ?? o.items);
     adds = o.newItem !== undefined && drawNew(o.newItem) && items.length === 0;
     // A new value: what is typed, when no item is it, first in the list.

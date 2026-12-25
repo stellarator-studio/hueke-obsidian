@@ -60,6 +60,36 @@ async function loaded(texts: Record<string, string>, wanted: readonly string[] =
 }
 
 describe("LedgerStore", () => {
+  it("posts the periods of schedules by the day in the ledger's zone, and loads again on the next", async () => {
+    const text = `${DECLARATIONS}
+schedule %rent "Rent"
+    from 2026-11-05
+    every 1 month
+    Expenses:Housing  15000 NTD
+    Bank:Checking
+`;
+    // 23:59 on the 4th in Taipei.
+    let now = new Date("2026-11-04T15:59:00Z");
+    const store = new LedgerStore(memory({ "main.hueke": text }), settings(), () => now);
+    let changes = 0;
+    store.on(() => changes++);
+    store.want("main.hueke");
+    await store.reload();
+    expect(store.ledgers.get("main.hueke")?.ledger.transactions).toEqual([]);
+    const before = changes;
+    store.checkDay();
+    await store.reload();
+    expect(changes).toBe(before);
+    now = new Date("2026-11-04T16:00:00Z");
+    store.checkDay();
+    await vi.waitFor(() => {
+      expect(store.ledgers.get("main.hueke")?.ledger.today).toBe("2026-11-05");
+    });
+    expect(store.ledgers.get("main.hueke")?.ledger.transactions.map((t) => t.id)).toEqual([
+      "rent/2026-11",
+    ]);
+  });
+
   it("finds every file no other file includes as a ledger, with its files, without loading it", async () => {
     const files = memory({
       "main.hueke": DECLARATIONS,
@@ -235,6 +265,22 @@ describe("LedgerStore loads a ledger asked for", () => {
     expect(store.ledgers.get("main.hueke")).toBe(main);
     expect(store.ledgers.get("trip.hueke")?.ledger.transactions).toHaveLength(2);
     expect(store.roots.get("trip.hueke")?.transactions).toBe(2);
+  });
+
+  it("ends a reload that a newer one took over from only with the newer one", async () => {
+    const texts = { "main.hueke": `${DECLARATIONS}${DAYS}` };
+    const { store } = await loaded(texts, ["main.hueke"]);
+    texts["main.hueke"] += DINNER;
+    const count = (): number | undefined =>
+      store.ledgers.get("main.hueke")?.ledger.transactions.length;
+    const counts: (number | undefined)[] = [];
+    // The first waits for what it wrote; another change starts the others meanwhile.
+    const first = store.reload().then(() => counts.push(count()));
+    const others = [store.reload(), store.reload()];
+    await first;
+    expect(counts).toEqual([2]);
+    await Promise.all(others);
+    expect(count()).toBe(2);
   });
 
   it("puts a ledger that fails to load in the failures, and tries it again once its files change", async () => {

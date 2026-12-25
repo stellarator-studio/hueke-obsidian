@@ -1,10 +1,10 @@
 // The Hueke ledger page: one ledger in tabs, in the order the bookkeeping goes. The calendar, shown
 // first: a month, what is due, and the chosen day. The reconciliation: the accounts left to
-// check against their bank, and one account's. The overview: charts, each account's changes by
-// accounting time, cash flow by effective time, and custom reports. Then what looks things up: one
-// account's postings, and with none, the balances of every account; the obligations; the query,
-// where accounts, entities, tags and breakdown names are conditions. The diagnostics are a tab too,
-// opened from the settings menu. One transaction's details, and the records linked to one, open in
+// check against their bank, one account's, and the obligations. The overview: charts, each
+// account's changes by accounting time, cash flow by effective time, and custom reports. Then what
+// looks things up: one account's postings, and with none, the balances of every account; the
+// query, where accounts, entities, tags and breakdown names are conditions. The diagnostics are a
+// tab too, opened from the settings menu. One transaction's details, and the records linked to one, open in
 // dialogs over the page, which are not steps of navigation; one opened from another shows above it.
 // The view's title names the tab, after the page, whose name opens a menu of the ledgers and the
 // settings; the title opens the list of tabs, which the view's menu also has, with the catalog and
@@ -13,10 +13,8 @@
 // tabs that have conditions set them in a panel at the top of that header, opened from the view's
 // filter button. While no ledger is chosen, or when asked, the page lists the ledgers instead.
 
-import type { Diagnostic, Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
-import { monthOf } from "../../ledger/calendar";
-import type { Presenter } from "../../ledger/display";
+import { lastDayOf, monthOf } from "../../ledger/calendar";
 import { clear, createDiv, errorBox } from "../dom";
 import type { Host, MenuItem, PageLink, PageTabName, PopupLink, TitlePart } from "../host";
 import { ICON } from "../icon";
@@ -29,29 +27,25 @@ import { BalanceDetails } from "./balance";
 import { CalendarTab } from "./calendar";
 import { CommodityInfo } from "./commodity";
 import { conditionChips, conditionPanel } from "./conditions";
+import type { HeaderSlots, PageContext, PageTab, PopupContent } from "./context";
 import { DiagnosticsTab } from "./diagnostics";
+import { MetadataInfo } from "./metadata-info";
 import { LinkedRecords } from "./linked";
 import { LedgerOptions } from "./options";
-import { ObligationsTab } from "./obligations";
-import {
-  filtersFrom,
-  isSet,
-  NO_FILTERS,
-  onlyConditions,
-  type Condition,
-  type Filters,
-} from "../../ledger/filters";
-import { savedCount, savedObject } from "../../ledger/saved";
-import type { Steps } from "./steps";
-import { OverviewTab } from "./overview";
+import { isSet, NO_FILTERS } from "../../ledger/filters";
+import { savedObject } from "../../ledger/saved";
+import { OverviewTab } from "./overview/tab";
+import { PlanningTab } from "./planning";
 import { QueryTab } from "./query/tab";
 import { ReconcileTab } from "./reconcile/tab";
 import { TransactionDetails } from "./transaction";
-import { TransactionForm } from "./form";
-import { BalanceForm } from "./balance-form";
-import { AccountForm } from "./account-form";
+import { TransactionForm } from "./forms/transaction";
+import { RuleForm } from "./forms/rule";
+import { BalanceForm } from "./forms/balance";
+import { AccountForm } from "./forms/account";
+import { DeclareForm } from "./forms/declare";
 import { LedgerManager } from "./manage-ledgers";
-import { openNewLedger } from "./new-ledger";
+import { openNewLedger } from "./forms/new-ledger";
 
 // The page was once called the dashboard; the type stays so saved layouts still open it.
 export const LEDGER_VIEW = "hueke-dashboard";
@@ -66,20 +60,23 @@ const TABS: readonly Tab[] = [
   "calendar",
   "reconcile",
   "flow",
+  "planning",
   "account",
-  "obligations",
   "query",
   "diagnostics",
 ];
-const ICONS: Readonly<Record<Tab, string>> = {
+
+/** The icon of each tab, in the menus and on the command that opens it. */
+export const ICONS: Readonly<Record<Tab, string>> = {
   calendar: "calendar-days",
   reconcile: "list-checks",
   flow: "layout-dashboard",
-  obligations: "handshake",
+  planning: "trending-up",
   account: "wallet",
   query: "search",
   diagnostics: "alert-triangle",
 };
+
 /**
  * The group of each tab in the menu: the steps of the bookkeeping, and what looks things up. The
  * diagnostics are in neither: the settings menu, the status bar and a command open them.
@@ -88,44 +85,11 @@ const GROUPS: Readonly<Record<Tab, "ledger" | "lookup" | undefined>> = {
   calendar: "ledger",
   reconcile: "ledger",
   flow: "ledger",
+  planning: "ledger",
   account: "lookup",
-  obligations: "lookup",
   query: "lookup",
   diagnostics: undefined,
 };
-
-/** What a tab gets from the page: the ledger, how to show amounts, and ways to move. */
-export interface PageContext {
-  readonly host: Host;
-  readonly root: string;
-  readonly ledger: Hueke;
-  /** The ledger's diagnostics, as loaded. */
-  readonly diagnostics: readonly Diagnostic[];
-  readonly show: Presenter;
-  /**
-   * Moves to a place on the page, as a step of navigation; a tab alone that is shown stays. From
-   * a dialog, the dialogs close first.
-   */
-  open(link: PageLink): void;
-  /** Opens a dialog over the page, above any open one. */
-  popup(link: PopupLink): void;
-  /** Draws the tab again after its state changed. */
-  redraw(): void;
-  /** Changes the tab's state as one step of navigation, which going back undoes. */
-  navigate(change: () => void): void;
-  /** In a dialog, closes it; nothing on the page itself. */
-  close(): void;
-}
-
-/** What a dialog draws: its title, and its body, drawn again when it redraws. */
-export interface PopupContent {
-  title(): string;
-  /** Draws more of the title after `title()`, such as what the dialog is about; nothing without. */
-  heading?(context: PageContext, el: HTMLElement): void;
-  /** Draws its buttons, beside what closes the dialog; nothing without. */
-  tools?(context: PageContext, el: HTMLElement): void;
-  render(context: PageContext, el: HTMLElement): void;
-}
 
 /** A dialog open over the page: what closes it, and what draws it again on a ledger. */
 interface OpenDialog {
@@ -133,167 +97,12 @@ interface OpenDialog {
   readonly redraw: (entry: LedgerEntry) => void;
 }
 
-/**
- * The pinned header's parts: a title, empty unless the tab gives one, such as the month; a slot
- * each side of it; a row below for more; and the conditions set, as removable chips, on the
- * first row, left of the ledger. Parts left empty are not drawn.
- */
-export interface HeaderSlots {
-  readonly left: HTMLElement;
-  readonly title: HTMLElement;
-  readonly right: HTMLElement;
-  readonly below: HTMLElement;
-  readonly filters: HTMLElement;
-}
-
-/**
- * The query conditions of a tab, kept with its state: those it offers, in the order the panel
- * and the chips show them, and the filters set.
- */
-export interface TabConditions {
-  readonly offered: readonly Condition[];
-  get(): Filters;
-  set(filters: Filters): void;
-}
-
-/** The order of a timeline's dates: newest first, or oldest first. */
-export type Order = "desc" | "asc";
-
-/** A tab's order of dates, kept with its state, which the view's sort button switches. */
-export interface TabOrder {
-  get(): Order;
-  set(order: Order): void;
-}
-
-/** An order of dates held on its own, starting at `initial`; `changed` runs after each change. */
-export function orderCell(initial: Order, changed?: () => void): TabOrder {
-  let order = initial;
-  return {
-    get: () => order,
-    set: (value) => {
-      order = value;
-      changed?.();
-    },
-  };
-}
-
-/** An order read back from saved state; anything else is the default. */
-export function orderFrom(value: unknown, fallback: Order): Order {
-  return value === "asc" || value === "desc" ? value : fallback;
-}
-
-/** What a tab with a timeline saves of it: its conditions, order of dates, and days drawn. */
-export interface TimelineSaved {
-  readonly filters: Filters;
-  readonly order: Order;
-  /** Days of the timeline drawn, kept so a redraw or a step back shows as much again. */
-  readonly shown: number;
-}
-
-/**
- * The conditions, the order of dates and the days drawn of a tab's timeline. Setting other
- * conditions or another order starts the timeline again from its first step.
- */
-export class TimelineState {
-  #filters: Filters = NO_FILTERS;
-  readonly #defaultOrder: Order;
-  #shown = 0;
-
-  readonly conditions: TabConditions;
-  readonly order: TabOrder;
-
-  constructor(offered: readonly Condition[], defaultOrder: Order = "desc") {
-    this.#defaultOrder = defaultOrder;
-    this.conditions = {
-      offered,
-      get: () => this.#filters,
-      set: (filters) => {
-        this.#filters = filters;
-        this.#shown = 0;
-      },
-    };
-    this.order = orderCell(defaultOrder, () => {
-      this.#shown = 0;
-    });
-  }
-
-  get filters(): Filters {
-    return this.#filters;
-  }
-
-  /** The days to draw, and keeping how many are drawn, for `lazyDays`. */
-  get lazy(): Steps {
-    return {
-      shown: this.#shown,
-      onShown: (count) => {
-        this.#shown = count;
-      },
-    };
-  }
-
-  /** Starts the timeline again from its first step, such as for another account. */
-  restart(): void {
-    this.#shown = 0;
-  }
-
-  /** Reads the saved fields back from a tab's saved state; the conditions offered only. */
-  parse(s: Readonly<Record<string, unknown>>): TimelineSaved {
-    return {
-      filters: onlyConditions(filtersFrom(s.filters), this.conditions.offered),
-      order: orderFrom(s.order, this.#defaultOrder),
-      shown: savedCount(s, "shown"),
-    };
-  }
-
-  save(): TimelineSaved {
-    return { filters: this.#filters, order: this.order.get(), shown: this.#shown };
-  }
-
-  restore(state: TimelineSaved): void {
-    this.#filters = state.filters;
-    this.order.set(state.order);
-    this.#shown = state.shown;
-  }
-}
-
-/**
- * A tab keeps its own state, saved with the page. `S` is plain data that can be written as JSON;
- * `parse` reads it back from saved data, anything missing or unknown taking its default.
- */
-export interface PageTab<S> {
-  parse(state: unknown): S;
-  save(): S;
-  restore(state: S): void;
-  /** Fills the pinned header: a title, such as a breadcrumb, buttons beside it, more below. */
-  header?(context: PageContext, slots: HeaderSlots): void;
-  /**
-   * The tab's query conditions; a tab without them has no filter button. A getter gives undefined
-   * while what the tab shows has none, such as the overview beside the custom reports.
-   */
-  readonly conditions?: TabConditions | undefined;
-  /**
-   * What a new transaction starts from on this tab, such as the day or the account it shows;
-   * nothing without.
-   */
-  newTransaction?(): { readonly day?: string; readonly account?: string };
-  /**
-   * On a tab of accounts, what a new account starts from, such as the account it shows.
-   */
-  newAccount?(): { readonly parent?: string };
-  /**
-   * The order of the tab's dates; a tab without one has no sort button. A getter gives undefined
-   * while the tab shows nothing with dates, such as the account tab's top.
-   */
-  readonly order?: TabOrder | undefined;
-  render(context: PageContext, el: HTMLElement): void;
-}
-
 export class LedgerPage extends LedgerPanel {
   readonly type = LEDGER_VIEW;
   override readonly navigable = true;
   readonly icon = ICON;
   #tab: Tab = "calendar";
-  /** Whether the panel of conditions is open; it closes when the tab changes. */
+  /** Whether the panel of conditions is open; it closes when what is shown has others. */
   #filtering = false;
   /** The dialogs open over the page, the newest last. */
   readonly #dialogs: OpenDialog[] = [];
@@ -319,7 +128,7 @@ export class LedgerPage extends LedgerPanel {
     calendar: new CalendarTab(),
     reconcile: new ReconcileTab(),
     flow: new OverviewTab(this.host),
-    obligations: new ObligationsTab(),
+    planning: new PlanningTab(),
     account: new AccountTab(),
     query: new QueryTab(),
     diagnostics: new DiagnosticsTab(),
@@ -376,10 +185,13 @@ export class LedgerPage extends LedgerPanel {
 
   /**
    * The tabs as the title lists them, then the catalog and what adds to the ledger. The ledgers,
-   * the settings and the diagnostics are in the settings button's menu.
+   * the settings and the diagnostics are in the settings button's menu. On a phone, what adds to
+   * the ledger is first, with hiding amounts, which has no button in the header there.
    */
   override menu(): readonly MenuItem[] {
+    const { phone } = this.host;
     return [
+      ...(phone ? [...this.#newItems("action"), this.#hideAmounts("action")] : []),
       ...this.titleMenu(),
       {
         title: t("page.catalog"),
@@ -390,7 +202,7 @@ export class LedgerPage extends LedgerPanel {
         },
         group: "lookup",
       },
-      ...this.#newItems(),
+      ...(phone ? [] : this.#newItems("lookup")),
     ];
   }
 
@@ -398,7 +210,7 @@ export class LedgerPage extends LedgerPanel {
    * What the menu adds to the ledger, on what the tab shows, such as the day or the account; their
    * click does nothing until the ledger is loaded.
    */
-  #newItems(): readonly MenuItem[] {
+  #newItems(group: string): readonly MenuItem[] {
     return [
       {
         title: t("form.new"),
@@ -407,7 +219,7 @@ export class LedgerPage extends LedgerPanel {
         onClick: () => {
           this.newTransaction();
         },
-        group: "lookup",
+        group,
       },
       {
         title: t("accountForm.new"),
@@ -416,9 +228,23 @@ export class LedgerPage extends LedgerPanel {
         onClick: () => {
           this.newAccount();
         },
-        group: "lookup",
+        group,
       },
     ];
+  }
+
+  /** Hiding amounts, checked while on. */
+  #hideAmounts(group?: string): MenuItem {
+    const { hideAmounts } = this.host.settings();
+    return {
+      title: t("page.hideAmounts"),
+      icon: hideAmounts ? "eye-off" : "eye",
+      checked: hideAmounts,
+      onClick: () => {
+        void this.host.update({ hideAmounts: !hideAmounts }, false);
+      },
+      ...(group !== undefined && { group }),
+    };
   }
 
   #tabItem(tab: Tab, group: string): MenuItem {
@@ -437,17 +263,17 @@ export class LedgerPage extends LedgerPanel {
    * The header's buttons, left to right: a new transaction, on the calendar alone, the other tabs
    * having it in the menu; hiding amounts, marked while on; and on a tab with conditions, the
    * filter button: it opens or closes the panel of conditions, and is marked while a condition is
-   * set.
+   * set. A phone has the filter alone, the others being in the menu.
    */
   override actions(): readonly MenuItem[] {
     // The list of the ledgers has none of a tab's.
     if (this.#listing()) return [];
     const tab = this.#tabs[this.#tab];
     const { conditions } = tab;
-    const settings = this.host.settings();
+    const { phone } = this.host;
     const actions: MenuItem[] = [
       // On the day chosen; its click does nothing until the ledger is loaded.
-      ...(this.#tab === "calendar"
+      ...(!phone && this.#tab === "calendar"
         ? [
             {
               title: t("form.new"),
@@ -459,14 +285,7 @@ export class LedgerPage extends LedgerPanel {
             },
           ]
         : []),
-      {
-        title: t("page.hideAmounts"),
-        icon: settings.hideAmounts ? "eye-off" : "eye",
-        checked: settings.hideAmounts,
-        onClick: () => {
-          void this.host.update({ hideAmounts: !settings.hideAmounts }, false);
-        },
-      },
+      ...(phone ? [] : [this.#hideAmounts()]),
     ];
     if (!conditions) return actions;
     const filters = conditions.get();
@@ -490,10 +309,10 @@ export class LedgerPage extends LedgerPanel {
    * checked, with its size under it; choosing another clears every tab's conditions and keeps the
    * tab shown; then creating one, and managing them all. How the page shows: the tab's order of
    * dates if it has one, decimals or fractions, hiding amounts, checked while on, and the
-   * platform's settings for the rest. The ledger's own settings, once it is loaded: its time zone
-   * and first day of the week, each opening the dialog of the settings its root file writes, and
-   * that dialog. Last, the diagnostics, with how many there are, and reloading. Outside the
-   * ledgers, a value is written on the entry's own line.
+   * platform's settings for the rest. The ledger's own settings, once it is loaded: the dialog of
+   * those its root file writes, with its time zone and first day of the week under it. Last, the
+   * diagnostics, with how many there are, and reloading. Elsewhere than on the ledgers and their
+   * settings, a value is written on the entry's own line.
    */
   protected settingsMenu(entry: LedgerEntry | undefined): readonly MenuItem[] {
     const choice = this.ledgerChoice();
@@ -511,7 +330,10 @@ export class LedgerPage extends LedgerPanel {
       checked: more.checked ?? false,
       onClick,
       group,
-      ...(more.note !== undefined && { note: more.note, inline: group !== "ledgers" }),
+      ...(more.note !== undefined && {
+        note: more.note,
+        inline: group !== "ledgers" && group !== "ledger",
+      }),
     });
 
     // The one shown, then those shown last, then the others by path.
@@ -611,17 +433,20 @@ export class LedgerPage extends LedgerPanel {
     if (!entry) return [...ledgers, ...display, ...checks];
 
     const { timezone, weekStart } = entry.ledger.settings;
-    const options = (): void => {
-      this.#popup(entry, { kind: "options" });
-    };
     return [
       ...ledgers,
       ...display,
-      item("ledger", t("options.timezone"), "globe", options, { note: timezone }),
-      item("ledger", t("options.weekStart"), "calendar", options, {
-        note: t(`options.weekStart.${weekStart}`),
-      }),
-      item("ledger", t("page.settings.ledger"), "sliders-horizontal", options),
+      item(
+        "ledger",
+        t("page.settings.ledger"),
+        "sliders-horizontal",
+        () => {
+          this.#popup(entry, { kind: "options" });
+        },
+        {
+          note: `${timezone} · ${t("options.weekStart")}: ${t(`options.weekStart.${weekStart}`)}`,
+        },
+      ),
       ...checks,
     ];
   }
@@ -643,15 +468,16 @@ export class LedgerPage extends LedgerPanel {
   protected override applyState(state: Record<string, unknown>): void {
     state = movedState(state);
     this.#managing = state.managing === true;
-    const tab = TABS.find((x) => x === state.tab) ?? this.#tab;
-    if (tab !== this.#tab) this.#filtering = false;
-    this.#tab = tab;
+    const { conditions } = this.#tabs[this.#tab];
+    this.#tab = TABS.find((x) => x === state.tab) ?? this.#tab;
     for (const tab of TABS) {
       const own = state[tab];
       if (typeof own !== "object" || own === null) continue;
       const kept = this.#tabs[tab].save();
       this.#tabs[tab].restore(this.#tabs[tab].parse({ ...savedObject(kept), ...own }));
     }
+    // Another tab, or another view of the tab.
+    if (this.#tabs[this.#tab].conditions !== conditions) this.#filtering = false;
   }
 
   protected buildControls(): void {
@@ -693,7 +519,11 @@ export class LedgerPage extends LedgerPanel {
   /** Shows another ledger, or none; the tab stays, with every tab's conditions cleared. */
   chooseLedger(root: string): void {
     if (root !== this.shownRoot()) {
-      for (const tab of TABS) this.#tabs[tab].conditions?.set(NO_FILTERS);
+      for (const name of TABS) {
+        const tab = this.#tabs[name];
+        tab.conditions?.set(NO_FILTERS);
+        tab.clearConditions?.();
+      }
       this.#filtering = false;
     }
     this.#managing = false;
@@ -711,6 +541,9 @@ export class LedgerPage extends LedgerPanel {
       },
       redraw: () => {
         this.refresh();
+        this.onStateChange();
+      },
+      save: () => {
         this.onStateChange();
       },
       navigate: (change) => {
@@ -780,7 +613,7 @@ export class LedgerPage extends LedgerPanel {
    */
   #context(
     entry: LedgerEntry,
-    moves: Pick<PageContext, "open" | "redraw" | "navigate" | "close">,
+    moves: Pick<PageContext, "open" | "redraw" | "save" | "navigate" | "close">,
   ): PageContext {
     return {
       host: this.host,
@@ -790,6 +623,10 @@ export class LedgerPage extends LedgerPanel {
       show: this.presenter(entry),
       popup: (link) => {
         this.#popup(entry, link);
+      },
+      openFile: (path) => {
+        this.#closeDialogs();
+        this.host.openFile(path);
       },
       ...moves,
     };
@@ -802,24 +639,7 @@ export class LedgerPage extends LedgerPanel {
    * ledger than the page's closes.
    */
   #popup(entry: LedgerEntry, link: PopupLink): void {
-    const content: PopupContent =
-      link.kind === "transaction"
-        ? new TransactionDetails(link.id)
-        : link.kind === "balance"
-          ? new BalanceDetails(link.index)
-          : link.kind === "linked"
-            ? new LinkedRecords(link.subject)
-            : link.kind === "commodity"
-              ? new CommodityInfo(link.id)
-              : link.kind === "account"
-                ? new AccountInfo(link.id)
-                : link.kind === "form"
-                  ? new TransactionForm(link.seed)
-                  : link.kind === "balanceForm"
-                    ? new BalanceForm(link.seed)
-                    : link.kind === "accountForm"
-                      ? new AccountForm(link.seed)
-                      : new LedgerOptions();
+    const content = popupContent(link);
     let body: HTMLElement | undefined;
     let heading: HTMLElement | undefined;
     let tools: HTMLElement | undefined;
@@ -831,6 +651,7 @@ export class LedgerPage extends LedgerPanel {
           this.#open(to);
         },
         redraw: draw,
+        save: () => {},
         navigate: (change) => {
           change();
           draw();
@@ -944,8 +765,8 @@ export class LedgerPage extends LedgerPanel {
 
 /**
  * A state saved before tabs moved, as they are now: the balances of every account are at the
- * account tab's top, the custom reports a view of the overview, and an account's reconciliation
- * a tab of its own.
+ * account tab's top, the custom reports a view of the overview, an account's reconciliation a tab
+ * of its own, and the obligations a view of that tab, whose date they follow.
  */
 function movedState(state: Record<string, unknown>): Record<string, unknown> {
   if (state.tab === "balances") return { ...state, tab: "account", account: { account: "" } };
@@ -955,6 +776,22 @@ function movedState(state: Record<string, unknown>): Record<string, unknown> {
       tab: "flow",
       flow: { ...savedObject(state.flow), view: "reports", reports: savedObject(state.reports) },
     };
+  if (state.tab === "obligations") {
+    const { filters } = savedObject(state.obligations);
+    const { at } = savedObject(filters);
+    return {
+      ...state,
+      tab: "reconcile",
+      reconcile: {
+        ...savedObject(state.reconcile),
+        account: "",
+        view: "obligations",
+        obligations: { filters },
+        // A month or a year was as of its last day.
+        at: typeof at === "string" ? (lastDayOf(at.trim()) ?? "") : "",
+      },
+    };
+  }
   const account = savedObject(state.account);
   if (state.tab === "account" && account.mode === "reconcile") {
     const { filters, ...old } = savedObject(account.reconcile);
@@ -979,9 +816,17 @@ function movedState(state: Record<string, unknown>): Record<string, unknown> {
  */
 function linkState(link: PageLink): Record<string, unknown> {
   const state: Record<string, unknown> = { tab: link.tab };
-  // An account is reconciled as of the link's date or today; a statement, on the one named.
-  if (link.tab === "reconcile" && "account" in link)
+  if ("balance" in link)
     state.reconcile = {
+      view: link.view,
+      account: link.account,
+      at: link.at ?? "",
+      focus: link.balance,
+    };
+  // An account is reconciled as of the link's date or today; a statement, on the one named.
+  else if (link.tab === "reconcile" && "account" in link)
+    state.reconcile = {
+      view: "accounts",
       account: link.account,
       at: link.at ?? "",
       ...(link.statement !== undefined && {
@@ -996,12 +841,45 @@ function linkState(link: PageLink): Record<string, unknown> {
       shown: 0,
       focus: link.focus ?? null,
     };
+  else if (link.tab === "reconcile" && "view" in link)
+    state.reconcile = { view: link.view, account: "" };
+  else if ("rule" in link) state.planning = { rule: link.rule };
   else if ("view" in link) state.flow = { view: link.view };
   // A new query opens on its summary, with its donuts' own side.
   else if ("filters" in link)
     state.query = { filters: link.filters, shown: 0, side: "", view: "summary" };
   else if ("day" in link) state.calendar = { month: monthOf(link.day), day: link.day };
   return state;
+}
+
+/** What a dialog shows, made anew for each one opened. */
+function popupContent(link: PopupLink): PopupContent {
+  switch (link.kind) {
+    case "transaction":
+      return new TransactionDetails(link.id);
+    case "balance":
+      return new BalanceDetails(link.index);
+    case "linked":
+      return new LinkedRecords(link.subject);
+    case "commodity":
+      return new CommodityInfo(link.id);
+    case "account":
+      return new AccountInfo(link.id);
+    case "metadata":
+      return new MetadataInfo(link.key);
+    case "form":
+      return new TransactionForm(link.seed);
+    case "balanceForm":
+      return new BalanceForm(link.seed);
+    case "accountForm":
+      return new AccountForm(link.seed);
+    case "declareForm":
+      return new DeclareForm(link.seed);
+    case "ruleForm":
+      return new RuleForm(link.seed);
+    case "options":
+      return new LedgerOptions();
+  }
 }
 
 /**

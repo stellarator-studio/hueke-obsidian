@@ -20,20 +20,21 @@ import {
   type DirectiveKind,
   type ModuleView,
 } from "../../ledger/module";
+import { metadataKey } from "../../ledger/metadata";
 import { optionStates, OPTION_NAMES, type OptionName } from "../../ledger/options";
+import { findRule } from "../../ledger/period-list";
 import { placeOf, placeText, type Place } from "../../ledger/place";
-import { tokens } from "../../ledger/tokens";
-import { activatable, clear, createDiv, createEl, createSpan } from "../dom";
+import { activatable, clear, createDiv, createEl, createSpan, pressable } from "../dom";
 import { entityLink, type Host } from "../host";
-import { ICON } from "../icon";
 import { diagnosticLine, factList, iconButton, linkTo } from "./controls";
 import { OPTION_LABELS } from "./options";
+import { highlighted } from "./ledger-text";
 
 /** How many directives are drawn at first, and how many more each time more are asked for. */
 const BATCH = 200;
 
 /** The file a reading view shows, as the platform has it. */
-export interface ReaderSource {
+interface ReaderSource {
   readonly path: string;
   /** The file's text now; none while the platform has not read it yet. */
   text(): string | undefined;
@@ -59,6 +60,8 @@ export class ModuleReader {
   #limit = BATCH;
   /** The directives whose text is shown, by their place in the file. */
   readonly #open = new Set<number>();
+  /** The directive opened or closed from the keyboard: the next drawing gives it the focus back. */
+  #refocus: number | undefined;
   /** The last parse of a text no ledger read, kept while the text stays. */
   #parsed: { readonly text: string; readonly module: ModuleData } | undefined;
   /**
@@ -174,14 +177,6 @@ export class ModuleReader {
         this.host.openPage(root, { tab: "flow" });
       });
     }
-    const buttons = createDiv(top, { cls: "hueke-reader-buttons" });
-    if (root !== undefined)
-      iconButton(buttons, ICON, t("open.page"), () => {
-        this.host.openPage(root, { tab: "flow" });
-      });
-    iconButton(buttons, "pencil", t("reader.edit"), () => {
-      this.source.edit();
-    });
     if (s.note !== undefined) createDiv(head, { cls: "hueke-reader-note", text: s.note });
 
     const fact = factList(createEl(head, "dl", { cls: "hueke-facts" }));
@@ -338,12 +333,27 @@ export class ModuleReader {
     const aside = createSpan(line, { cls: "hueke-reader-aside" });
     this.#summary(main, aside, s, d);
     // Clicking the line, not a link in it, shows or hides the text.
-    line.addEventListener("click", (e) => {
-      if ((e.target as Element).closest(".hueke-link, [role=link]")) return;
+    const toggle = (): void => {
       if (this.#open.has(index)) this.#open.delete(index);
       else this.#open.add(index);
       this.refresh();
+    };
+    line.addEventListener("click", (e) => {
+      if (!(e.target as Element).closest(".hueke-link, [role=link]")) toggle();
     });
+    pressable(
+      line,
+      () => {
+        this.#refocus = index;
+        toggle();
+      },
+      "button",
+    );
+    line.setAttribute("aria-expanded", String(open));
+    if (this.#refocus === index) {
+      this.#refocus = undefined;
+      line.focus({ preventScroll: true });
+    }
     if (!open) return;
     this.#written(row, s, d);
   }
@@ -464,6 +474,24 @@ export class ModuleReader {
           });
         return;
       }
+      case "metadata": {
+        const [key = ""] = item.args;
+        const e = part(key, "hueke-tok-key");
+        if (ledger && root !== undefined && metadataKey(ledger, root, key))
+          popup(e, () => {
+            this.host.openPopup(root, { kind: "metadata", key });
+          });
+        const written = (name: string): string[] =>
+          item.lines.flatMap((l) => (l.kind === "property" && l.key === name ? [l.value] : []));
+        const [name] = written("display-name");
+        if (name !== undefined) part(name);
+        // The type, with the values of a choice after it.
+        const [type] = written("type");
+        const choices = written("choice").join(", ");
+        if (type !== undefined)
+          part(choices === "" ? type : `${type}: ${choices}`, "hueke-reader-accounts");
+        return;
+      }
       case "include": {
         const [written = ""] = item.args;
         const e = part(written);
@@ -473,10 +501,16 @@ export class ModuleReader {
       }
       case "schedule":
       case "installment":
-      case "rule":
-        if (item.anchor) part(`%${item.anchor.name}`, "hueke-tok-anchor");
+      case "rule": {
+        const id = item.anchor?.name;
+        const e = id === undefined ? undefined : part(`%${id}`, "hueke-tok-anchor");
+        if (e && id !== undefined && ledger && root !== undefined && findRule(ledger, id))
+          popup(e, () => {
+            this.host.openPage(root, { tab: "planning", rule: id });
+          });
         if (item.tail?.description !== undefined) part(item.tail.description);
         return;
+      }
       case "module":
         part(
           [...item.args, ...(item.description === undefined ? [] : [item.description])].join(" "),
@@ -487,6 +521,8 @@ export class ModuleReader {
         part(item.args.join(" "));
         return;
     }
+    // A kind Core adds is not left without a summary.
+    item satisfies never;
   }
 
   /** An amount as written, or `HIDDEN` while amounts are hidden. */
@@ -558,22 +594,4 @@ function settingText(s: LedgerSettings, name: OptionName): string {
     case "group-mark":
       return s.groupMark ?? t("options.groupMark.none");
   }
-}
-
-/** Ledger text, colored as the editor colors it; with `hide`, its numbers as `HIDDEN`. */
-export function highlighted(pre: HTMLElement, text: string, hide: boolean): void {
-  text.split("\n").forEach((line, i) => {
-    if (i > 0) pre.append("\n");
-    let at = 0;
-    for (const tok of tokens(line)) {
-      if (tok.from > at) pre.append(line.slice(at, tok.from));
-      const written = line.slice(tok.from, tok.to);
-      createSpan(pre, {
-        cls: `hueke-tok-${tok.type}`,
-        text: hide && tok.type === "number" ? HIDDEN : written,
-      });
-      at = tok.to;
-    }
-    if (at < line.length) pre.append(line.slice(at));
-  });
 }

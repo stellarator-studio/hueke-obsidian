@@ -15,7 +15,7 @@ import { addDays, shiftMonth, monthOf } from "./calendar";
 import { perLedger, perLedgerKey } from "./memo";
 
 /** An account with a billing cycle, with its anchor, which names its periods. */
-export interface BillingAccount {
+interface BillingAccount {
   readonly account: Account;
   readonly anchor: string;
 }

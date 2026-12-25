@@ -1,7 +1,7 @@
 // What the views need from the platform they run on: the ledgers, the settings, and ways to open
 // things the views do not draw themselves, such as a ledger file at a line or another view.
 
-import type { Amount, TextPatch } from "@hueke/hueke";
+import type { Amount } from "@hueke/hueke";
 import { NO_FILTERS, type Filters } from "../ledger/filters";
 import type { LinkedSubject } from "../ledger/linked";
 import type { Place } from "../ledger/place";
@@ -11,7 +11,7 @@ import type { FileEdit } from "../ledger/write";
 
 /** The tabs of the ledger page. */
 export type PageTabName =
-  "calendar" | "reconcile" | "flow" | "account" | "obligations" | "query" | "diagnostics";
+  "calendar" | "reconcile" | "flow" | "planning" | "account" | "query" | "diagnostics";
 
 /**
  * A place on the ledger page: a tab, with what it shows. Views link to the page with it, and the
@@ -22,6 +22,8 @@ export type PageLink =
   | { readonly tab: PageTabName }
   /** The overview on the custom reports, as they were left. */
   | { readonly tab: "flow"; readonly view: "reports" }
+  /** The reconcile tab on the obligations, with their conditions as they were left. */
+  | { readonly tab: "reconcile"; readonly view: "obligations" }
   /**
    * The account tab on one account, with these conditions; with `focus`, scrolled to that record
    * on its timeline.
@@ -43,6 +45,19 @@ export type PageLink =
       /** The date as of which, a local date; today without it. */
       readonly at?: string;
     }
+  /**
+   * The reconcile tab on all the Balance assertions of an account as of `at`, a local date, or
+   * today, scrolled to `balance`, by its place in the ledger's Balances.
+   */
+  | {
+      readonly tab: "reconcile";
+      readonly view: "balances";
+      readonly account: string;
+      readonly balance: number;
+      readonly at?: string;
+    }
+  /** The planning tab on one schedule or installment plan, by its anchor, with its periods. */
+  | { readonly tab: "planning"; readonly rule: string }
   /** The query tab with these conditions. */
   | { readonly tab: "query"; readonly filters: Filters }
   /** The calendar on one day, a local date, in its month. */
@@ -57,8 +72,8 @@ export type TimelineFocus = { readonly balance: number } | { readonly posting: s
 /**
  * What a dialog over the ledger page shows: one transaction, one Balance assertion with no
  * transaction, by its place in the ledger's Balances, the records linked to a subject, the
- * ledger's settings, one commodity, one account, the form of a transaction, or the form of a
- * Balance assertion.
+ * ledger's settings, one commodity, one account, one metadata key, or a form that writes a record
+ * or a declaration.
  */
 export type PopupLink =
   | { readonly kind: "transaction"; readonly id: string }
@@ -67,22 +82,43 @@ export type PopupLink =
   | { readonly kind: "options" }
   | { readonly kind: "commodity"; readonly id: string }
   | { readonly kind: "account"; readonly id: string }
+  | { readonly kind: "metadata"; readonly key: string }
   | { readonly kind: "form"; readonly seed: FormSeed }
   | { readonly kind: "balanceForm"; readonly seed: BalanceSeed }
-  | { readonly kind: "accountForm"; readonly seed: AccountSeed };
+  | { readonly kind: "accountForm"; readonly seed: AccountSeed }
+  | { readonly kind: "declareForm"; readonly seed: DeclareSeed }
+  | { readonly kind: "ruleForm"; readonly seed: RuleSeed };
+
+/** What the form of a schedule or an installment plan starts from: a new one, or one to change. */
+export interface RuleSeed {
+  readonly kind: "schedule" | "installment";
+  readonly id?: string;
+}
 
 /**
  * What the transaction form starts from: a new transaction, on a day and with a first account
- * when given; a transaction to change, by ID; or one to copy into a new one, by ID.
+ * when given; a transaction to change, by ID; one to copy into a new one, by ID; or one to refund
+ * with a new one, by ID. With `planned`, the day of a period of a schedule or an installment plan,
+ * that period, of which the ledger has no transaction yet.
  */
 export type FormSeed =
   | { readonly mode: "new"; readonly day?: string; readonly account?: string }
-  | { readonly mode: "edit"; readonly id: string }
-  | { readonly mode: "copy"; readonly id: string };
+  | { readonly mode: "edit"; readonly id: string; readonly planned?: string }
+  | { readonly mode: "copy"; readonly id: string }
+  | { readonly mode: "refund"; readonly id: string };
 
 /**
- * What the form of a new account starts from: the account it goes under, when given, or its name
- * as typed so far, such as where an account is chosen.
+ * What the form of a commodity's, an entity's or a metadata key's declaration starts from: its ID,
+ * or the key, when it is used.
+ */
+export interface DeclareSeed {
+  readonly kind: "commodity" | "entity" | "metadata";
+  readonly id?: string;
+}
+
+/**
+ * What the form of a new account starts from: the account it goes under, when given, or its name:
+ * as typed so far, such as where an account is chosen, or of one used without a declaration.
  */
 export interface AccountSeed {
   readonly parent?: string;
@@ -96,6 +132,11 @@ export interface BalanceSeed {
   readonly account: string;
   readonly day: string;
   readonly amount: Amount;
+  /**
+   * To write off the rest of an obligation, the account: what is moved off it, in the ledger's
+   * signs, to reach `amount`, zero.
+   */
+  readonly writeOff?: Amount;
 }
 
 /**
@@ -118,6 +159,20 @@ export function statementLink(account: string, statement: string, at?: string): 
 /** The reconciliation of an account, "" for the list of them all, as of `at`, or today. */
 export function reconcileLink(account: string, at?: string): PageLink {
   return { tab: "reconcile", account, ...(at !== undefined && { at }) };
+}
+
+/**
+ * All the Balance assertions of an account as of `at`, or today, scrolled to the one at the place
+ * `balance` in the ledger's Balances.
+ */
+export function balanceRecordsLink(account: string, balance: number, at?: string): PageLink {
+  return {
+    tab: "reconcile",
+    view: "balances",
+    account,
+    balance,
+    ...(at !== undefined && { at }),
+  };
 }
 
 /** The calendar on the day `day`, a local date, with its month shown. */
@@ -166,6 +221,13 @@ export function breakdownLink(name: string): PageLink {
 
 export interface Host {
   readonly store: LedgerStore;
+  /** Whether it runs on a phone, whose header has room for few buttons. */
+  readonly phone: boolean;
+  /**
+   * Whether a sidebar's view has its menu in a bar of the platform's, where the platform's own views
+   * keep their buttons, as in Obsidian's mobile app.
+   */
+  readonly sidebarMenu: boolean;
   settings(): LedgerSettings;
   /** Saves a settings change; `reload` when it changes which ledgers there are or how they load. */
   update(change: Partial<LedgerSettings>, reload: boolean): Promise<void>;
@@ -175,6 +237,12 @@ export interface Host {
   pageRoot(): string | undefined;
   /** Shows a ledger file at a place. */
   reveal(place: Place): void;
+  /** Whether there is a file at a path, such as a document a record names. */
+  hasFile(path: string): boolean;
+  /** Opens a file of any kind, in the platform's own way for it. */
+  openFile(path: string): void;
+  /** The paths of the files that are not ledger files, those changed last first. */
+  documents(): readonly string[];
   /** Opens the ledger page of a ledger at a tab, as a step of its history. */
   openPage(root: string, link: PageLink): void;
   /**
@@ -204,20 +272,10 @@ export interface Host {
    */
   createFile(path: string, text: string): Promise<"created" | "exists">;
   /**
-   * Applies Core's text patches to one ledger file and reloads the ledgers at once. "changed"
-   * when the file's text is no longer `base`, the module's text they were made from: then none
-   * is applied, and the ledgers reload all the same.
-   */
-  applyPatches(
-    path: string,
-    base: string,
-    patches: readonly TextPatch[],
-  ): Promise<"applied" | "changed">;
-  /**
-   * Applies Core's text patches to several ledger files as one write, and reloads the ledgers at
-   * once: none is applied when any file's text is no longer its `base`, and then "changed". Once
-   * applied, the platform says so with `done`, and offers to undo the write: each file goes back
-   * to its text before, while it is still as written.
+   * Applies Core's text patches to ledger files as one write, and reloads the ledgers at once:
+   * none is applied when any file's text is no longer its `base`, the module's text they were made
+   * from, and then "changed". Once applied, the platform says so with `done`, and offers to undo
+   * the write: each file goes back to its text before, while it is still as written.
    */
   applyEdits(edits: readonly FileEdit[], done: string): Promise<"applied" | "changed">;
 }

@@ -5,29 +5,26 @@
 // another scope, opens the linked records in a dialog above; a statement's closing transaction and
 // a payment for a statement open the statement in the reconcile tab. An event, with no postings,
 // says so, with how many records carry the tag it defines, which open the query tab on it. It is
-// laid out as the transaction form (form.ts), to read only.
+// laid out as the transaction form (forms/transaction.ts), to read only.
 
 import {
-  markStatus,
   removeTransaction,
-  setOccurrence,
   type Breakdown,
   type Figure,
+  type Hueke,
   type Posting,
-  type Reference,
-  type Tag,
   type TextPatch,
   type Transaction,
 } from "@hueke/hueke";
 import { t } from "../../i18n";
-import { entityLink, postingLink, statementLink, tagLink, type MenuItem } from "../host";
+import { postingLink, statementLink, tagLink, type MenuItem } from "../host";
 import { statementOf } from "../../ledger/statements";
 import { NO_FILTERS } from "../../ledger/filters";
 import { transactionIndex } from "../../ledger/memo";
 import { figureText, lineTotal, quantityText } from "../../ledger/breakdowns";
 import type { Presenter } from "../../ledger/display";
-import { postingNotes, referenceLabel, referenceText, transactionNotes } from "../../ledger/notes";
-import { placeOf, placeText, type Place } from "../../ledger/place";
+import { postingNotes, transactionNotes } from "../../ledger/notes";
+import { placeOf } from "../../ledger/place";
 import { postingOrder } from "../../ledger/sides";
 import { statusOf } from "../../ledger/status";
 import { accountMarker } from "../../ledger/tree";
@@ -35,18 +32,39 @@ import { isPadTransaction } from "../../ledger/assertions";
 import { groupOf, pairedPayment, shownTransaction, withPayment } from "../../ledger/groups";
 import { obligationOf, shownAccount } from "../../ledger/navigation";
 import { linkedSubject } from "../../ledger/linked";
-import { accountOpener, groupChip, subjectMark } from "./feed";
+import { accountOpener, groupChip, periodKind, subjectMark } from "./feed";
 import { definedAnchor, isEvent, isWrittenId, membersOf } from "../../ledger/events";
 import { kindChip, linkMark, type CardKind } from "./timeline";
-import { anchorOfKey, keyOfPrimary, primaryOfKey, tagKey, tagText } from "../../ledger/tags";
-import type { PageContext, PopupContent } from "./page";
-import { inlineFacts, noteBlock, readForm, readRow, timeInto } from "./read-form";
+import { keyOfPrimary, ownTags } from "../../ledger/tags";
+import { metadataFacts } from "./metadata";
+import type { PageContext, PopupContent } from "./context";
+import {
+  entityTexts,
+  inlineFacts,
+  noteBlock,
+  primaryChip,
+  readForm,
+  readRow,
+  sourceLink,
+  tagChips,
+  timeInto,
+} from "./read-form";
 import { statusIcon } from "./status";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
-import { icon } from "../icons";
-import { amountInto, amountText, button, entityChip, iconButton, table } from "./controls";
-import { isWritable } from "../../ledger/write";
+import { amountInto, amountText, button, iconButton, table } from "./controls";
+import {
+  isChangeable,
+  isPosted,
+  markPatches,
+  occurrencePatches,
+  ruleOf,
+} from "../../ledger/periods";
+import { canRefund } from "../../ledger/refunds";
+import { targetFile } from "../../ledger/write";
 import { WriteFlow } from "./write";
+
+/** The module a period Core posted is written to. */
+const fileFor = (c: PageContext): string => targetFile(c.ledger, c.host.settings().transactionFile);
 
 export class TransactionDetails implements PopupContent {
   /** A change of occurrence or removing, waiting to be written or dropped. */
@@ -93,15 +111,15 @@ export class TransactionDetails implements PopupContent {
 
   /**
    * Beside the dialog's ×: what changes a transaction written in the ledger: editing it, the
-   * cleared mark of an occurred one, and a menu that copies it into a new one, changes its
-   * occurrence and removes it.
+   * cleared mark of an occurred one, and a menu that copies it into a new one, refunds it with one,
+   * changes its occurrence and removes it.
    */
   tools(c: PageContext, el: HTMLElement): void {
     const tx = transactionIndex(c.ledger).get(this.id);
     if (!tx) return;
     this.#settle(tx);
     const busy = this.#flow.busy || this.#marks.busy;
-    if (!isWritable(c.ledger, tx)) return;
+    if (!isChangeable(c.ledger, tx)) return;
     const buttons: HTMLButtonElement[] = [];
     buttons.push(
       iconButton(el, "pencil", t("form.edit"), () => {
@@ -118,7 +136,7 @@ export class TransactionDetails implements PopupContent {
         () => {
           void this.#marks.run(
             c,
-            () => markStatus(c.ledger, { ids: [tx.id], status: cleared ? "none" : "cleared" }),
+            () => markPatches(c.ledger, fileFor(c), tx, undefined, cleared ? "none" : "cleared"),
             { check: false },
           );
         },
@@ -149,18 +167,36 @@ export class TransactionDetails implements PopupContent {
               c.popup({ kind: "form", seed: { mode: "copy", id: tx.id } });
             },
           },
+          ...(canRefund(c.ledger, tx)
+            ? [
+                {
+                  title: t("form.refund"),
+                  icon: "undo-2",
+                  checked: false,
+                  group: "copy",
+                  onClick: () => {
+                    c.popup({ kind: "form", seed: { mode: "refund", id: tx.id } });
+                  },
+                },
+              ]
+            : []),
           occurrence("occurred", "circle"),
           occurrence("planned", "clock"),
           occurrence("cancelled", "ban"),
-          {
-            title: t("transaction.remove"),
-            icon: "trash-2",
-            checked: false,
-            group: "remove",
-            onClick: () => {
-              this.#start(c, tx, { kind: "remove" });
-            },
-          },
+          // Nothing is written of a period Core posted: cancelling it is what takes it out.
+          ...(isPosted(tx)
+            ? []
+            : [
+                {
+                  title: t("transaction.remove"),
+                  icon: "trash-2",
+                  checked: false,
+                  group: "remove",
+                  onClick: () => {
+                    this.#start(c, tx, { kind: "remove" });
+                  },
+                },
+              ]),
         ],
         more,
       );
@@ -183,7 +219,7 @@ export class TransactionDetails implements PopupContent {
   #make(c: PageContext, tx: Transaction, asked: Asked): readonly TextPatch[] | TextPatch {
     return asked.kind === "remove"
       ? removeTransaction(c.ledger, { id: tx.id })
-      : setOccurrence(c.ledger, { id: tx.id, occurrence: asked.occurrence });
+      : occurrencePatches(c.ledger, fileFor(c), tx, asked.occurrence);
   }
 
   /**
@@ -206,7 +242,7 @@ export class TransactionDetails implements PopupContent {
 
   /** Why the cleared mark was not written, and the change that waits, with what goes on with it. */
   #waiting(c: PageContext, el: HTMLElement, tx: Transaction): void {
-    if (!isWritable(c.ledger, tx)) return;
+    if (!isChangeable(c.ledger, tx)) return;
     this.#settle(tx);
     this.#marks.draw(el);
     const pending = this.#pending;
@@ -257,27 +293,15 @@ type Asked =
  */
 type Pending = Asked & { readonly origin: string };
 
-/** Where a record is written, as one link that opens the ledger file there. */
-export function sourceLink(c: PageContext, el: HTMLElement, place: Place): void {
-  const open = createSpan(el, {
-    cls: "hueke-link hueke-source",
-    attr: { title: t("transaction.openSource") },
-  });
-  createSpan(open, { cls: "hueke-source-text", text: placeText(place) });
-  icon(createSpan(open, { cls: "hueke-source-icon" }), "external-link");
-  activatable(open, () => {
-    c.host.reveal(place);
-  });
-}
-
 /**
- * The chip of a transaction's kind in its title: an event or what a Balance's pad generated; none
- * else. A transaction converted from a group ledger has its chip on its shared account.
+ * The chip of a transaction's kind in its title: an event, what a Balance's pad generated, or a
+ * period of a schedule or an installment plan; none else. A transaction converted from a
+ * group ledger has its chip on its shared account.
  */
-function transactionKind(tx: Transaction): CardKind | undefined {
+function transactionKind(ledger: Hueke, tx: Transaction): CardKind | undefined {
   if (isEvent(tx)) return { text: t("event.kind"), cls: "hueke-kind-event" };
   if (isPadTransaction(tx)) return { text: "balance", cls: "hueke-kind-balance" };
-  return undefined;
+  return periodKind(ledger, tx).kind;
 }
 
 /**
@@ -297,18 +321,6 @@ function eventMembers(c: PageContext, el: HTMLElement, tx: Transaction): void {
   });
   activatable(link, () => {
     c.open(tagLink(key));
-  });
-}
-
-/** A primary tag as a chip, which opens the tag. */
-function primaryChip(c: PageContext, el: HTMLElement, tag: string): void {
-  const chip = createSpan(el, {
-    cls: "hueke-chip hueke-primary-tag hueke-link",
-    text: `^${tag}`,
-    attr: { title: t("transaction.primaryTag") },
-  });
-  chip.addEventListener("click", () => {
-    c.open(tagLink(keyOfPrimary(tag)));
   });
 }
 
@@ -338,10 +350,17 @@ function details(
 ): void {
   const { ledger } = c;
   const head = createDiv(form, { cls: "hueke-form-head" });
-  const kind = transactionKind(tx);
+  const kind = transactionKind(ledger, tx);
   if (kind || (tx.description !== undefined && tx.description !== "")) {
     const title = createDiv(head, { cls: "hueke-form-title" });
-    if (kind) kindChip(title, kind);
+    if (kind) {
+      const chip = kindChip(title, kind);
+      const rule = ruleOf(ledger, tx);
+      if (rule)
+        activatable(chip, () => {
+          c.open({ tab: "planning", rule: rule.record.id });
+        });
+    }
     if (tx.description !== undefined && tx.description !== "")
       createSpan(title, { cls: "hueke-read-title", text: tx.description });
   }
@@ -378,10 +397,8 @@ function details(
     tagChips(c, tags, tx.tags);
   });
   readRow(form, (field) => {
-    const meta = Object.entries(tx.meta);
-    if (meta.length === 0) return;
-    const facts = inlineFacts(field(t("form.meta")));
-    for (const [key, value] of meta) facts.text(key, value);
+    if (Object.keys(tx.meta).length > 0)
+      metadataFacts(c, inlineFacts(field(t("form.meta"))), tx.source, tx.meta);
   });
 
   createEl(form, "h4", { text: t("transaction.postings") });
@@ -427,24 +444,14 @@ function posting(c: PageContext, el: HTMLElement, tx: Transaction, p: Posting): 
   const facts = inlineFacts(box);
   if (p.price) amountInto(facts.fact(t("transaction.price")), show.amount(p.price));
   if (p.cost) amountInto(facts.fact(t("transaction.cost")), show.amount(p.cost));
-  for (const [key, value] of Object.entries(p.meta)) facts.text(key, value);
+  // Of a payment shown with the transaction it pays, a posting is written in the payment's module;
+  // one a written period takes from its rule, in the rule's.
+  const own = transactionIndex(ledger).get(p.transaction) ?? tx;
+  const rule = own.origin && !p.origin ? ruleOf(ledger, own) : undefined;
+  metadataFacts(c, facts, rule?.record.source ?? own.source, p.meta);
   if (isWrittenId(p.id)) facts.text(t("transaction.id"), `%${p.id}`);
   facts.end();
   if (p.breakdown.length > 0) breakdown(box, p.breakdown, show, p.account);
-}
-
-/** Entities as text that opens them, by their display names: `@Alice`. */
-export function entityTexts(c: PageContext, el: HTMLElement, refs: readonly Reference[]): void {
-  for (const r of refs) {
-    const { text, name } = referenceLabel(c.ledger, r);
-    entityChip(el, {
-      text: name === undefined ? text : text === "@" ? `@${name}` : `${text} ${name}`,
-      title: referenceText(r),
-      onOpen: () => {
-        c.open(entityLink(r.entity));
-      },
-    });
-  }
 }
 
 /** What a posting's account opens: the account there, or, on an obligation, its linked records. */
@@ -474,7 +481,7 @@ function postingHead(c: PageContext, box: HTMLElement, tx: Transaction, p: Posti
   const group = groupOf(c.ledger, tx);
   if (group?.account === p.account) kindChip(account, groupChip(group.name), true);
   // On an obligation, the account and its state are one link to its linked records.
-  account.addEventListener("click", openerOf(c, tx, p));
+  activatable(account, openerOf(c, tx, p));
   if (obligationOf(c.ledger, p.account) !== undefined) {
     const { link } = subjectMark(c, linkedSubject(c.ledger, tx, [p]));
     // The account opens them already: the state is part of that link.
@@ -482,12 +489,6 @@ function postingHead(c: PageContext, box: HTMLElement, tx: Transaction, p: Posti
       linkMark(account, { ...(link.settled !== undefined && { settled: link.settled }) }, true);
   }
   amountText(head, c.show, p.amount, p.account, { tag: "div", cls: "hueke-amount" });
-}
-
-/** A posting's own tags: Core gives it its transaction's too, shown once above. */
-function ownTags(tx: Transaction, p: Posting): readonly Tag[] {
-  const inherited = new Set(tx.tags.map(tagKey));
-  return p.tags.filter((x) => !inherited.has(tagKey(x)));
 }
 
 /**
@@ -563,29 +564,5 @@ function breakdown(
     });
     amountInto(total, figure(sum));
     if (derived) total.setAttribute("title", t("transaction.breakdown.derived"));
-  }
-}
-
-/**
- * Tag chips that open the tag: a plain tag's query; a payment's statement; another scope's linked
- * records, by anchor, except `system`'s.
- */
-function tagChips(c: PageContext, el: HTMLElement, tags: readonly Tag[]): void {
-  for (const x of tags) {
-    // A `system` tag marks what Core generates, such as a pad's transaction; it links nothing.
-    if (x.scope === "system") {
-      createSpan(el, { cls: "hueke-chip", text: tagText(x) });
-      continue;
-    }
-    const chip = createSpan(el, { cls: "hueke-chip hueke-link", text: tagText(x) });
-    const key = tagKey(x);
-    // A payment for a statement, `#statement:card/2026-10`, leads to that statement.
-    const paid = x.scope === "statement" ? statementOf(c.ledger, anchorOfKey(key)) : undefined;
-    chip.addEventListener("click", () => {
-      if (paid) c.open(statementLink(paid.account, paid.statement));
-      // A group ledger's `#shared:<name>` groups records as a plain tag does.
-      else if (primaryOfKey(key) !== undefined) c.open(tagLink(key));
-      else c.popup({ kind: "linked", subject: { obligations: [], anchors: [anchorOfKey(key)] } });
-    });
   }
 }

@@ -15,10 +15,9 @@ import {
 } from "../../../ledger/navigation";
 import { activatable, clear, createDiv, createSpan } from "../../dom";
 import { icon } from "../../icons";
-import { accountItems } from "../conditions";
-import type { PageContext } from "../page";
+import { accountItems, type PickerItem } from "../../items";
+import type { PageContext } from "../context";
 import { finder } from "../pickers/finder";
-import type { PickerItem } from "../pickers/items";
 
 export class AccountBreadcrumb {
   /** The accounts opened in the tree, kept so it opens again as it was left. */
@@ -36,7 +35,7 @@ export class AccountBreadcrumb {
     const obligation = obligationOf(c.ledger, account);
     const crumbs: readonly Crumb[] = [
       { name: t("account.all"), account: "" },
-      ...breadcrumb(shownAccount(c.ledger, account)),
+      ...breadcrumb(c.ledger, shownAccount(c.ledger, account)),
       ...(obligation === undefined ? [] : [{ name: t("obligation.history"), account: obligation }]),
     ];
     const parents = crumbs.slice(0, -1);

@@ -69,6 +69,8 @@ const UNITS: Readonly<Record<"western" | "eastern", readonly (readonly [number, 
   ],
 };
 
+const powerOfTen = (power: number): string => `1${"0".repeat(power)}`;
+
 /** The places past a commodity's precision that an amount is written with, at most. */
 const ROUGH_PLACES = 2;
 
@@ -231,14 +233,19 @@ export function presenter(ledger: Hueke, options: DisplayOptions): Presenter {
     const minus = below(s);
     const abs = minus ? negateValue(s.value) : s.value;
     if (compareValues(abs, COMPACT_LEAST) < 0) return undefined;
-    const unit = UNITS[options.bigNumbers].find(
-      ([power]) => compareValues(abs, `1${"0".repeat(power)}`) >= 0,
-    );
+    const units = UNITS[options.bigNumbers];
+    const at = units.findIndex(([power]) => compareValues(abs, powerOfTen(power)) >= 0);
+    const unit = units[at];
     if (!unit) return undefined;
     const [power, sign] = unit;
     const scaled = multiplyValues(abs, `0.${"0".repeat(power - 1)}1`);
     const places = compareValues(scaled, "100") >= 0 ? 1 : 2;
-    return signed(`${plain(roundedValue(scaled, places))}${sign}`, minus);
+    const figure = roundedValue(scaled, places);
+    // Rounded up to one of the next unit, it is written in that one: `1B`, not `1,000M`.
+    const next = units[at - 1];
+    if (next && compareValues(figure, powerOfTen(next[0] - power)) >= 0)
+      return signed(`1${next[1]}`, minus);
+    return signed(`${plain(figure)}${sign}`, minus);
   };
   return {
     flips,

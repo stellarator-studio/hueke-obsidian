@@ -6,9 +6,9 @@
 
 import type { Hueke, Weekday } from "@hueke/hueke";
 import { t } from "../../i18n";
-import { accountsWithoutObligations, catalog, type AccountNode } from "../../ledger/catalog";
 import {
   AXES,
+  STATUSES,
   isSet,
   lines,
   list,
@@ -22,19 +22,24 @@ import {
   type TimeCheck,
   type TimeCondition,
 } from "../../ledger/filters";
-import { datesWithTransactions, quickTimes, today } from "../../ledger/calendar";
+import { datesWithTransactions, quickTimes, todayIn } from "../../ledger/calendar";
 import { accountText } from "../../ledger/navigation";
 import { accountMarker } from "../../ledger/tree";
-import { entitiesByUse } from "../../ledger/entities";
-import { keyOfTag, primaryOfKey, tagsByUse, textOfKey } from "../../ledger/tags";
+import { keyOfTag, textOfKey } from "../../ledger/tags";
 import { clear, createDiv, createEl, createSpan } from "../dom";
 import type { Host } from "../host";
+import {
+  accountItems,
+  breakdownItems,
+  entityItems,
+  listedCommodityItems,
+  tagItems,
+  type PickerItem,
+} from "../items";
 import { chipField, menuField } from "./chips";
-import { breakdownItems } from "./query/breakdown";
 import { filterChip, tabStrip } from "./controls";
 import { dateField, type DateNote } from "./pickers/date";
-import { countedItems, type PickerItem } from "./pickers/items";
-import type { TabConditions } from "./page";
+import type { TabConditions } from "./context";
 
 interface ConditionPanel {
   readonly host: Host;
@@ -46,70 +51,6 @@ interface ConditionPanel {
   readonly weekStart: Weekday;
   apply(filters: Filters): void;
   close(): void;
-}
-
-/**
- * The ledger's accounts as a tree for a picker, each with the marker of its type; obligation
- * accounts without the obligations under them.
- */
-export function accountItems(ledger: Hueke): PickerItem[] {
-  const item = (n: AccountNode): PickerItem => ({
-    id: n.account,
-    label: n.name,
-    title: n.displayName === undefined ? n.account : `${n.account} · ${n.displayName}`,
-    marker: n.type ?? "none",
-    children: n.children.map(item),
-  });
-  return accountsWithoutObligations(ledger).map(item);
-}
-
-/** An entity for a picker: the display name, with `@id` at the end when it differs. */
-function entityItem(e: { readonly id: string; readonly name: string }): PickerItem {
-  return { id: e.id, label: e.name, title: e.id, ...(e.name !== e.id && { note: `@${e.id}` }) };
-}
-
-/**
- * The ledger's entities for a picker, those written most first, each with how often it is: the
- * picker is where an entity is chosen on the page, as the catalog lists them.
- */
-export function entityItems(ledger: Hueke): PickerItem[] {
-  return countedItems(entitiesByUse(ledger), entityItem, (e) => e.count);
-}
-
-/**
- * The ledger's plain tags, of the scope `tag`, and group ledgers' `shared:<name>`, for a picker,
- * those written most first, each with how often it is: as written, `#travel`, its value the key
- * Core reads, `tag:travel`. Primary tags are among them, marked, and found by `^travel` too.
- */
-function tagItems(ledger: Hueke): PickerItem[] {
-  return countedItems(
-    tagsByUse(ledger).filter((x) => primaryOfKey(x.key) !== undefined),
-    (x) => ({
-      id: x.key,
-      label: x.text,
-      title: x.primary ? `${x.key} ^${primaryOfKey(x.key) ?? ""}` : x.key,
-      ...(x.primary && { note: t("tag.primary") }),
-    }),
-    (x) => x.count,
-  );
-}
-
-/**
- * The ledger's commodities for a picker, by code, with the display name and whether it is an item
- * faint beside it; the search finds the display name too.
- */
-function commodityItems(ledger: Hueke): PickerItem[] {
-  return catalog(ledger).commodities.map((c) => {
-    const note = [c.displayName, c.item ? t("catalog.item") : undefined].filter(
-      (x): x is string => x !== undefined,
-    );
-    return {
-      id: c.id,
-      label: c.id,
-      ...(c.displayName !== undefined && { title: `${c.id} · ${c.displayName}` }),
-      ...(note.length > 0 && { note: note.join(" · ") }),
-    };
-  });
 }
 
 export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
@@ -171,7 +112,9 @@ export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
       weekStart: p.weekStart,
       label: t(time.ranged ? "filter.period" : "filter.at"),
       range: time.ranged,
-      quick: () => quickTimes(p.ledger, today()).map((q) => [t(`date.${q.key}`), q.value] as const),
+      today: () => todayIn(p.ledger),
+      quick: () =>
+        quickTimes(p.ledger, todayIn(p.ledger)).map((q) => [t(`date.${q.key}`), q.value] as const),
       marked: datesWithTransactions(p.ledger),
       note: (text) => timeNote(checkTime(p.ledger, { ...time, text }, draft.axis)),
       noteRefresher: (refresh) => {
@@ -207,7 +150,7 @@ export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
         );
         break;
       case "commodity":
-        picker(t("page.commodity"), commodityItems(p.ledger), draft.commodity, (v) => {
+        picker(t("page.commodity"), listedCommodityItems(p.ledger), draft.commodity, (v) => {
           draft = { ...draft, commodity: v };
         });
         break;
@@ -250,16 +193,6 @@ export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
         draw(false);
         break;
       }
-      case "at":
-        date(
-          group(t("filter.at"), "hueke-time"),
-          { ranged: false, text: draft.at },
-          today(),
-          (v) => {
-            draft = { ...draft, at: v };
-          },
-        );
-        break;
       case "axis":
         menuField(fields, p.host, {
           choices: [
@@ -291,6 +224,19 @@ export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
           // Tags written by hand before, such as `#travel`, become the keys the list has.
           { label: textOfKey, key: keyOfTag },
         );
+        break;
+      case "status":
+        menuField(fields, p.host, {
+          choices: [
+            { value: "", title: t("filter.status.any") },
+            ...STATUSES.map((s) => ({ value: s, title: t(`status.${s}`) })),
+          ],
+          value: draft.status,
+          field: t("transaction.status"),
+          onChange: (status) => {
+            draft = { ...draft, status };
+          },
+        });
         break;
       case "breakdown":
         picker(
@@ -366,14 +312,14 @@ function chipText(ledger: Hueke, f: Filters, c: Condition): string {
       return f.period.trim() !== ""
         ? `${t("filter.period")}: ${f.period}`
         : `${t("filter.at")}: ${f.at}`;
-    case "at":
-      return `${t("filter.at")}: ${f.at}`;
     case "axis":
       return `${t("filter.axis")}: ${f.axis === "" ? "" : t(`axis.${f.axis}`)}`;
     case "who":
       return `${t("filter.who")}: ${f.who}`;
     case "tag":
       return `${t("filter.tag")}: ${list(f.tag).map(keyOfTag).map(textOfKey).join(", ")}`;
+    case "status":
+      return `${t("transaction.status")}: ${f.status === "" ? "" : t(`status.${f.status}`)}`;
     case "breakdown":
       return `${t("filter.breakdown")}: ${lines(f.breakdown).join(", ")}`;
     case "involves":

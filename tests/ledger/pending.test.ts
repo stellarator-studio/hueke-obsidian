@@ -6,7 +6,7 @@ const TODAY = "2026-11-10";
 
 const waiting = (records: string, today = TODAY) =>
   pendingAt(ledger(`${DECLARATIONS}${records}`), today).map((p) => [
-    p.kind === "planned" ? p.transaction.description : p.label,
+    p.kind === "statement" ? p.label : p.transaction.description,
     p.date,
     p.overdue,
   ]);
@@ -50,6 +50,52 @@ ${date} ! "${name}"
 `;
     expect(waiting(trip)).toEqual([["Trip", "2026-11-12", false]]);
     expect(waiting(trip, "2026-11-13")).toEqual([["Trip", "2026-11-12", true]]);
+  });
+
+  const rule = (header: string, from: string, more = ""): string => `
+schedule %power${header} "Power"
+    from ${from}
+    every 1 month${more}
+    Expenses:Other   100 NTD
+    Assets:Cash
+`;
+
+  it("lists the periods with nothing written, all overdue and the next within a week", () => {
+    expect(waiting(rule(" !", "2026-09-15"))).toEqual([
+      ["Power", "2026-09-15", true],
+      ["Power", "2026-10-15", true],
+      ["Power", "2026-11-15", false],
+    ]);
+    expect(waiting(rule(" !", "2026-11-18"))).toEqual([]);
+  });
+
+  it("lists only the next of a rule with several in the week", () => {
+    const daily = rule(" !", "2026-11-11").replace("1 month", "1 day");
+    expect(waiting(daily)).toEqual([["Power", "2026-11-11", false]]);
+  });
+
+  it("lists a period once when its transaction is written, and not when it is skipped", () => {
+    expect(
+      waiting(`${rule(" !", "2026-11-05")}
+2026-11-12 ! %power/2026-11 "Paying late"
+`),
+    ).toEqual([["Paying late", "2026-11-12", false]]);
+    expect(waiting(rule(" !", "2026-11-05", "\n    skip 2026-11"))).toEqual([]);
+  });
+
+  it("lists a period of an installment plan", () => {
+    const plan = `
+account Liabilities:Loan
+installment %phone ! "Phone"
+    principal 1200 NTD
+    count 12
+    method zero-rate
+    from 2026-11-12
+    every 1 month
+    Liabilities:Loan   amount
+    Assets:Cash
+`;
+    expect(waiting(plan)).toEqual([["Phone", "2026-11-12", false]]);
   });
 
   const CARD = `

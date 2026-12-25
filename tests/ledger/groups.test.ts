@@ -1,4 +1,4 @@
-import { check, Hueke, parse, query } from "@hueke/hueke";
+import { check, parse, query } from "@hueke/hueke";
 import { describe, expect, it } from "vitest";
 import {
   groupOf,
@@ -28,6 +28,7 @@ import { feed } from "../../srcs/ledger/timeline";
 import { entitiesByUse } from "../../srcs/ledger/entities";
 import { postingRows } from "../../srcs/ledger/rows";
 import { dailySums } from "../../srcs/ledger/trend";
+import { ledgerOf } from "../helpers";
 
 const MAIN = `option timezone Asia/Taipei
 account-root Shared shared
@@ -51,13 +52,6 @@ account-root Pay asset
     Expenses:Food   1000 NTD
     Pay:Card       -1000 NTD @ME
 `;
-
-function ledgerOf(files: Readonly<Record<string, string>>): Hueke {
-  const hueke = new Hueke();
-  for (const [path, text] of Object.entries(files)) hueke.load(path, parse(path, text));
-  hueke.init("main.hueke");
-  return hueke;
-}
 
 describe("groupOf", () => {
   it("finds the group ledger of a converted transaction, and none for others", () => {

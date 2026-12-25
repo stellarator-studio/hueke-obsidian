@@ -65,6 +65,16 @@
   height: 14px;
 }
 
+/* A document: a link anywhere it breaks, and what is said of one not there. */
+.hueke-document {
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.hueke-document-missing {
+  color: var(--text-faint);
+}
+
 .hueke-facts {
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -147,6 +157,10 @@
 .hueke-obligation-remaining .hueke-amount {
   font-size: var(--font-ui-large);
   font-weight: var(--hueke-number-lead-weight);
+}
+
+.hueke-obligation-actions {
+  margin-top: var(--size-4-2);
 }
 
 /* The entity tab: the entity's declaration, above its totals. */

@@ -18,7 +18,7 @@ import { t } from "../../../i18n";
 import { accountViewMeta } from "../../../ledger/account";
 import { sumByCommodity } from "../../../ledger/amounts";
 import { assertions, balanceIndex, balanceTime, type Assertion } from "../../../ledger/assertions";
-import { percentileRank, rankSize, today } from "../../../ledger/calendar";
+import { percentileRank, rankSize, todayIn } from "../../../ledger/calendar";
 import { filtered, inCommodities, list, type Filters } from "../../../ledger/filters";
 import { pairedPostings } from "../../../ledger/groups";
 import { keyOfTag } from "../../../ledger/tags";
@@ -28,8 +28,8 @@ import { postingRows, type PostingRow } from "../../../ledger/rows";
 import { atEndOfDay, byDate, newestFirst } from "../../../ledger/timeline";
 import { dailySums, mostUsedCommodity } from "../../../ledger/trend";
 import { accountLink, calendarLink, type TimelineFocus } from "../../host";
-import type { Order, PageContext } from "../page";
-import { heatmap, type HeatDay } from "../chart";
+import type { Order, PageContext } from "../context";
+import { heatmap, type HeatDay } from "../charts/heatmap";
 import { tabStrip } from "../controls";
 import { accountOpener, assertionCard, postingCard } from "../feed";
 import {
@@ -252,7 +252,7 @@ function heat(
   let last = sums.at(-1)?.[0];
   if (first === undefined || last === undefined) return;
   const timed = filters.period.trim() !== "" || filters.at.trim() !== "";
-  const now = today();
+  const now = todayIn(ledger);
   if (!timed && now > last) last = now;
   // The size of a change is its distance from zero, compared as Core compares values.
   const size = (value: string): string =>

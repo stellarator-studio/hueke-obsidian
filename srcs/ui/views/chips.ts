@@ -4,16 +4,18 @@
 // So a form shows what it holds in a few lines, and a field only while it is used.
 
 import { t } from "../../i18n";
+import type { PickerItem } from "../items";
 import { activatable, clear, createDiv, createEl, createSpan } from "../dom";
 import type { Host } from "../host";
 import { icon } from "../icons";
 import type { LineParts } from "../../ledger/breakdown-lines";
 import { clockNow, halfWidth, readClock, typedAmount } from "../../ledger/input";
+import { RATE_MARKS } from "../../ledger/notes";
 import { zoneName } from "../../ledger/timeline";
 import { amountInto, button, iconButton, tabStrip } from "./controls";
 import { choicePicker, type ChoiceOptions } from "./pickers/choice";
 import { clockWheel } from "./pickers/clock";
-import { onTyping, type PickerItem } from "./pickers/items";
+import { onTyping } from "./pickers/items";
 import { bottomSheet, isTouch, keepFocus, sheetPicker } from "./pickers/sheet";
 import { suggestInput } from "./pickers/suggest";
 
@@ -280,7 +282,7 @@ export interface ChipFieldOptions extends AddPlace {
   readonly sheet: string;
   /**
    * How a value is written on its chip, such as `@NAT`; by default as its item is labelled, or
-   * itself without one.
+   * itself without one; of a tree gone through by `levels`, itself.
    */
   readonly label?: (id: string) => string;
   onChange(selected: readonly string[]): void;
@@ -346,7 +348,7 @@ export function chipField(parent: HTMLElement, o: ChipFieldOptions): Place {
   /** The value whose chip was pressed, which the next chosen replaces; none to add one. */
   let replaced: string | undefined;
   const item = (id: string): PickerItem | undefined => o.items.find((i) => i.id === id);
-  const label = o.label ?? ((id) => item(id)?.label ?? id);
+  const label = o.label ?? ((id) => (o.levels === undefined ? (item(id)?.label ?? id) : id));
   const change = (next: readonly string[]): void => {
     selected = [...next];
     o.onChange(selected);
@@ -811,6 +813,10 @@ interface MetaChipOptions {
   /** The keys the ledger uses, and the values it gives one. */
   keys(): readonly PickerItem[];
   values(key: string): readonly PickerItem[];
+  /** The name a key is shown by. */
+  name(key: string): string;
+  /** Whether only the values listed for a key will do. */
+  listed(key: string): boolean;
   onChange(key: string, value: string): void;
 }
 
@@ -826,6 +832,12 @@ export function metaChip(parent: HTMLElement, o: MetaChipOptions): Place {
     o.onChange(key, value);
   };
   const fields = (el: HTMLElement, close: () => void): void => {
+    // Kept while the field is there: every file of a large vault is much to list at each letter.
+    let offered: { key: string; items: readonly PickerItem[] } | undefined;
+    const values = (): readonly PickerItem[] => {
+      if (offered?.key !== key) offered = { key, items: o.values(key) };
+      return offered.items;
+    };
     const typed = (): void => {
       set(halfWidth(name.value), text.value.trim());
     };
@@ -849,7 +861,11 @@ export function metaChip(parent: HTMLElement, o: MetaChipOptions): Place {
           value,
           label,
           cls,
-          items: () => o.values(key),
+          // The key may change while this is there.
+          get listed() {
+            return o.listed(key);
+          },
+          items: values,
           onInput: typed,
           onChoose: close,
         });
@@ -871,7 +887,8 @@ export function metaChip(parent: HTMLElement, o: MetaChipOptions): Place {
   };
   const chips = (p: InnerPlace): void => {
     if (key === "" && value === "") return;
-    valueChip(p.box, `${key}: ${value}`, {
+    valueChip(p.box, `${o.name(key)}: ${value}`, {
+      title: `${key}: ${value}`,
       edit: () => {
         place.open();
       },
@@ -1082,12 +1099,6 @@ interface RateChipOptions extends AddPlace {
   /** Swaps it with the posting's amount, from a button beside it while it has a value. */
   readonly swap?: () => void;
 }
-
-/** What a price or a cost is written in, before and after its amount. */
-const RATE_MARKS = {
-  price: { unit: ["@ ", ""], total: ["@@ ", ""] },
-  cost: { unit: ["{", "}"], total: ["{{", "}}"] },
-} as const;
 
 /** A price or a cost as the ledger writes it, `@ 32.1 NTD`; typed with what it is for beside it. */
 export function rateChip(parent: HTMLElement, o: RateChipOptions): Place {

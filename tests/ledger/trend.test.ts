@@ -1,6 +1,7 @@
 import { query } from "@hueke/hueke";
 import { describe, expect, it } from "vitest";
-import { incomeExpense, periodsBetween } from "../../srcs/ledger/dashboard";
+import { incomeExpense } from "../../srcs/ledger/dashboard";
+import { periodsBetween } from "../../srcs/ledger/buckets";
 import {
   chartCommodities,
   cumulative,

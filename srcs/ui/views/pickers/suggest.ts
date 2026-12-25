@@ -3,8 +3,9 @@
 // under the field; in a sheet it is over the fields, away from the keyboard.
 
 import { clear, createDiv, createEl } from "../../dom";
+import type { PickerItem } from "../../items";
 import { openBelow } from "./floating";
-import { matches, rowText, type PickerItem } from "./items";
+import { matches, rowText } from "./items";
 
 /** How many values are listed at most; typing finds the others. */
 const MOST = 50;
@@ -14,7 +15,10 @@ interface SuggestOptions {
   /** What the text is, also shown while it is empty. */
   readonly label: string;
   readonly cls?: string;
-  /** Only a listed value will do, such as a time zone: Enter takes the first one found. */
+  /**
+   * Only a listed value will do, such as a time zone: Enter takes the one typed, else the first
+   * found.
+   */
   readonly listed?: boolean;
   /** An example of the text, shown while it is empty in place of what it is. */
   readonly placeholder?: string;
@@ -23,6 +27,8 @@ interface SuggestOptions {
    * is typed or the down arrow asks for it, and Escape then closes the list alone.
    */
   readonly quiet?: boolean;
+  /** Taking a value does more than typing it: one typed in full stays listed. */
+  readonly acts?: boolean;
   /** The values to list, best first, asked for each time the list is drawn. */
   items(): readonly PickerItem[];
   /** Runs on every change of the text, typed or taken from the list. */
@@ -89,12 +95,17 @@ export function suggestInput(parent: HTMLElement, o: SuggestOptions): HTMLInputE
       return row;
     });
     if (o.listed && query !== "") {
-      at = 0;
+      // The value typed in full, though others have it in them.
+      at = Math.max(
+        0,
+        found.findIndex((i) => i.id === query),
+      );
       rows[at]?.classList.add("is-at");
     }
     const was = !drop.hidden;
     // Typed in full already, there is nothing left to take.
-    setOpen(found.length > 0 && !(typed && found.length === 1 && found[0]?.id === query));
+    const complete = !o.acts && typed && found.length === 1 && found[0]?.id === query;
+    setOpen(found.length > 0 && !complete);
     if (!drop.hidden && !was && !box.closest(".hueke-sheet")) openBelow(drop);
   };
   /** One value gives way to another whole: what is typed goes in its place, not within it. */

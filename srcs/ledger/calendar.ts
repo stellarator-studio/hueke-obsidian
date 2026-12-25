@@ -6,6 +6,7 @@
 // transactions are there with those that occurred; cancelled ones are not.
 
 import {
+  compareTime,
   compareText,
   periodLabel,
   query,
@@ -16,7 +17,6 @@ import {
 import { isEvent } from "./events";
 import { pairedConverted, withPayment } from "./groups";
 import { perLedger } from "./memo";
-import { compareTimes } from "./rows";
 
 export const WEEKDAYS: readonly Weekday[] = [
   "monday",
@@ -28,12 +28,33 @@ export const WEEKDAYS: readonly Weekday[] = [
   "sunday",
 ];
 
-/** Today's local date on this device, "2026-11-03". */
+/**
+ * Today's local date on this device, "2026-11-03": for a time written with the device's zone. What
+ * a ledger shows as of today takes the ledger's (`todayIn`).
+ */
 export function today(): string {
   const d = new Date();
   const two = (n: number): string => String(n).padStart(2, "0");
   return `${String(d.getFullYear())}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
+
+/** The local date of an instant in a time zone. */
+export function dayIn(timezone: string, now: Date): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const of = (type: string): string => parts.find((p) => p.type === type)?.value ?? "";
+  return `${of("year").padStart(4, "0")}-${of("month")}-${of("day")}`;
+}
+
+/**
+ * Today where the ledger is, in its own time zone: the day its schedules post their periods up to,
+ * and what every view takes as today.
+ */
+export const todayIn = (ledger: Hueke): string => dayIn(ledger.settings.timezone, new Date());
 
 /** "2026-11" for the month containing a local date "2026-11-03". */
 export const monthOf = (date: string): string => date.slice(0, 7);
@@ -119,7 +140,7 @@ function onDays(ledger: Hueke, first: string, last: string): readonly Transactio
   const occurred = [...all.overlaps(days)];
   const planned = [...all.occurrence("planned").overlaps(days)];
   if (planned.length === 0) return occurred;
-  return [...occurred, ...planned].sort((a, b) => compareTimes(a.effective, b.effective));
+  return [...occurred, ...planned].sort((a, b) => compareTime(a.effective, b.effective));
 }
 
 /**

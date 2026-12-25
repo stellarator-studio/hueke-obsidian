@@ -4,17 +4,25 @@
 // which opens the account's tab at this Balance, with the asserted amount and the difference.
 
 import { t } from "../../i18n";
-import { assertionDifference, assertions } from "../../ledger/assertions";
+import { assertionDifference, assertionFailed, assertions } from "../../ledger/assertions";
 import { NO_FILTERS } from "../../ledger/filters";
 import { shownAccount } from "../../ledger/navigation";
 import { placeOf } from "../../ledger/place";
-import { createDiv, createEl, createSpan } from "../dom";
+import { createDiv, createEl, createSpan, activatable } from "../dom";
 import { balanceLink } from "../host";
 import { accountMarker } from "../../ledger/tree";
 import { amountText } from "./controls";
-import type { PageContext, PopupContent } from "./page";
-import { inlineFacts, noteBlock, readForm, readRow, timeInto } from "./read-form";
-import { entityTexts, sourceLink } from "./transaction";
+import { metadataFacts } from "./metadata";
+import type { PageContext, PopupContent } from "./context";
+import {
+  inlineFacts,
+  noteBlock,
+  readForm,
+  readRow,
+  timeInto,
+  entityTexts,
+  sourceLink,
+} from "./read-form";
 
 export class BalanceDetails implements PopupContent {
   /** `index` is the Balance's place in the ledger's Balances. */
@@ -46,8 +54,8 @@ export class BalanceDetails implements PopupContent {
       return;
     }
     const { show } = c;
-    const failed = a.diagnostics.some((d) => d.severity !== "info");
     const { ledger } = c;
+    const failed = assertionFailed(ledger, a);
     const form = readForm(el);
     // What Core reported reads as the explanation, under the title.
     noteBlock(
@@ -71,11 +79,9 @@ export class BalanceDetails implements PopupContent {
       readRow(form, (field) => {
         entityTexts(c, field(t("transaction.entities")), [{ role: "person", entity }]);
       });
-    const meta = Object.entries(b.meta);
-    if (meta.length > 0)
+    if (Object.keys(b.meta).length > 0)
       readRow(form, (field) => {
-        const facts = inlineFacts(field(t("form.meta")));
-        for (const [key, value] of meta) facts.text(key, value);
+        metadataFacts(c, inlineFacts(field(t("form.meta"))), b.source, b.meta);
       });
 
     // No postings: the asserted account in their place, opening it at this Balance.
@@ -89,7 +95,7 @@ export class BalanceDetails implements PopupContent {
       cls: `hueke-tree-marker hueke-type-${accountMarker(ledger, b.account)}`,
     });
     name.append(account);
-    name.addEventListener("click", () => {
+    activatable(name, () => {
       c.open(balanceLink(account, NO_FILTERS, this.index));
     });
     amountText(head, show, b.amount, b.account, { tag: "div", cls: "hueke-amount" });

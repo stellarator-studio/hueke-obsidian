@@ -135,15 +135,6 @@ describe("inCommodities", () => {
   });
 });
 
-describe("the date as of which, alone", () => {
-  it("is set by `at` and removed without touching the period", () => {
-    const f = { ...NO_FILTERS, at: "2026-10-31", period: "2026-10" };
-    expect(isSet(f, "at")).toBe(true);
-    expect(withoutCondition(f, "at")).toEqual({ ...f, at: "" });
-    expect(onlyConditions(f, ["at"])).toEqual({ ...NO_FILTERS, at: "2026-10-31" });
-  });
-});
-
 describe("the breakdown condition", () => {
   const shop = ledger(`${DECLARATIONS}
 2026-10-01 * "Lunch"
@@ -427,5 +418,25 @@ describe("queryFeed with events", () => {
       "Bus/Expenses:Transport",
     ]);
     expect(listed({ ...NO_FILTERS, tag: "tag:travel", commodity: "NTD" })).toEqual(["Bus"]);
+  });
+});
+
+describe("queryFeed with an event of a week", () => {
+  it("puts the event, and those after it, by the day the week starts on", () => {
+    const weekly = ledger(`${DECLARATIONS}
+2026-W40 "Fair week" #trip
+
+2026-10-30 "Party" #trip
+
+2026-11-20 * "Lunch" #trip
+    Expenses:Food     100 NTD
+    Assets:Cash      -100 NTD
+`);
+    const found = queryFeed(weekly, { ...NO_FILTERS, tag: "tag:trip" });
+    expect(found.map((x) => (x.kind === "transaction" ? x.transaction.description : ""))).toEqual([
+      "Fair week",
+      "Party",
+      "Lunch",
+    ]);
   });
 });

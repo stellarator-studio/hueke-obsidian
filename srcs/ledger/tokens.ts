@@ -2,9 +2,10 @@
 // hueke's parser: it colors what a line looks like and never reports errors; the parser's
 // diagnostics do that.
 
-export type TokenType =
+type TokenType =
   | "comment"
   | "meta"
+  | "key"
   | "string"
   | "time"
   | "keyword"
@@ -22,39 +23,49 @@ interface Token {
   readonly type: TokenType;
 }
 
-/** Keywords that start a declaration, a property or a Balance. */
-const KEYWORDS = new Set([
-  "absorb",
+/** Keywords that start a declaration, which opens a block as a date does. */
+export const DECLARATIONS: ReadonlySet<string> = new Set([
   "account",
   "account-root",
+  "budget",
+  "commodity",
+  "entity",
+  "include",
+  "installment",
+  "metadata",
+  "module",
+  "option",
+  "rule",
+  "schedule",
+]);
+
+/** Keywords that start a declaration, a property or a Balance. */
+const KEYWORDS: ReadonlySet<string> = new Set([
+  ...DECLARATIONS,
+  "absorb",
   "active",
   "alias",
   "allow",
   "balance",
   "cap",
   "cap-group",
-  "commodity",
+  "choice",
   "count",
   "deny",
   "display-name",
   "due",
-  "entity",
   "every",
   "fee",
   "first-period",
   "follows",
   "format",
   "from",
-  "include",
-  "installment",
   "into",
   "item",
   "map",
   "method",
   "minimum",
-  "module",
   "obligation",
-  "option",
   "override",
   "pad",
   "pad-account",
@@ -65,20 +76,26 @@ const KEYWORDS = new Set([
   "principal",
   "rate",
   "rounding",
-  "rule",
-  "schedule",
   "self",
   "share",
   "skip",
   "source",
   "split",
+  "spread",
   "statement",
   "type",
   "until",
 ]);
 
 const TIME = /^\d{4}(?:-[\dWQH]|\b)[^\s;]*/;
+/** The key of a metadata, as a part of a pattern. */
+export const META_KEY = String.raw`\p{L}[\p{L}\p{Nd}_-]*`;
+/** `;;`, then the key of a metadata. */
+const META = new RegExp(`^(;;\\s*)(${META_KEY}):(?=\\s|$)`, "u");
 const NUMBER = /^[-+]?(?:\d[\d,._']*|\(.*?\))/;
+
+/** Whether a word starts a declaration, a property or a Balance. */
+export const isKeyword = (word: string): boolean => KEYWORDS.has(word);
 
 export function tokens(line: string): Token[] {
   const out: Token[] = [];
@@ -97,7 +114,11 @@ export function tokens(line: string): Token[] {
     }
     const rest = line.slice(i);
     if (c === ";") {
-      push(i, line.length, rest.startsWith(";;") ? "meta" : "comment");
+      const [, marks = "", key = ""] = META.exec(rest) ?? [];
+      const from = i + marks.length;
+      push(i, from, "meta");
+      push(from, from + key.length, "key");
+      push(from + key.length, line.length, rest.startsWith(";;") ? "meta" : "comment");
       break;
     }
     if (c === '"') {
@@ -138,6 +159,10 @@ export function tokens(line: string): Token[] {
       i = end;
     } else if (["@", "@@", "->", "=", "..", "-", "×", "{", "}", "{{", "}}"].includes(word)) {
       push(i, end, "operator");
+      i = end;
+    } else if (lead === "metadata" && !first) {
+      // The key declared, written as one is, whatever it looks like.
+      push(i, end, "key");
       i = end;
     } else if (first && KEYWORDS.has(word)) {
       push(i, end, "keyword");

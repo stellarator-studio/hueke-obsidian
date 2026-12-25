@@ -8,6 +8,7 @@ import { LedgerManager } from "../../srcs/ui/views/manage-ledgers";
 import { LedgerPage, pageState, savedLedger } from "../../srcs/ui/views/page";
 import {
   accountLink,
+  balanceRecordsLink,
   calendarLink,
   commodityLink,
   entityLink,
@@ -20,8 +21,18 @@ import { NO_FILTERS } from "../../srcs/ledger/filters";
 import { today } from "../../srcs/ledger/calendar";
 import { t } from "../../srcs/i18n";
 import { CalendarTab } from "../../srcs/ui/views/calendar";
-import type { PageContext } from "../../srcs/ui/views/page";
-import { DECLARATIONS, hostOf, memory, surface, type FakeElement } from "../helpers";
+import type { PageContext } from "../../srcs/ui/views/context";
+import type { Place } from "../../srcs/ledger/place";
+import {
+  DECLARATIONS,
+  ledger,
+  focused,
+  hostOf,
+  memory,
+  surface,
+  typed,
+  type FakeElement,
+} from "../helpers";
 
 /** The page with its choice of ledger reachable, and a history like a platform's. */
 class Page extends LedgerPage {
@@ -293,8 +304,8 @@ describe("LedgerPage menus", () => {
       "ledger / Calendar ✓",
       "ledger / Reconcile",
       "ledger / Overview",
+      "ledger / Planning",
       "lookup / Account",
-      "lookup / Obligations",
       "lookup / Query",
     ]);
   });
@@ -319,8 +330,8 @@ describe("LedgerPage menus", () => {
       "ledger / Calendar ✓",
       "ledger / Reconcile",
       "ledger / Overview",
+      "ledger / Planning",
       "lookup / Account",
-      "lookup / Obligations",
       "lookup / Query",
       "lookup / Catalog",
       "lookup / New transaction",
@@ -328,6 +339,29 @@ describe("LedgerPage menus", () => {
     ]);
     expect(page.menu().find((m) => m.title === "Catalog")?.icon).toBe("library");
     expect(page.actions().map((a) => a.icon)).not.toContain("library");
+  });
+
+  it("puts what the page does first in its menu on a phone, with hiding amounts", () => {
+    const host = hostOf({ phone: true });
+    const page = new Page(host);
+    page.setState(pageState("a.hueke"));
+    expect(page.menu().map((m) => `${m.group ?? "-"} / ${m.title}`)).toEqual([
+      "action / New transaction",
+      "action / New account",
+      "action / Hide amounts",
+      "ledger / Calendar",
+      "ledger / Reconcile",
+      "ledger / Overview",
+      "ledger / Planning",
+      "lookup / Account",
+      "lookup / Query",
+      "lookup / Catalog",
+    ]);
+    const hide = (): MenuItem | undefined => page.menu().find((m) => m.title === "Hide amounts");
+    expect(hide()).toMatchObject({ icon: "eye", checked: false });
+    hide()?.onClick();
+    expect(host.settings().hideAmounts).toBe(true);
+    expect(hide()).toMatchObject({ icon: "eye-off", checked: true });
   });
 
   it("opens the platform's catalog from its menu", () => {
@@ -387,9 +421,7 @@ describe("LedgerPage menus", () => {
         ["display", "Order", "Oldest first", true, false],
         ["display", "Decimals / Fractions", "333.33", true, false],
         ["display", "Settings…", "", false, false],
-        ["ledger", "Time zone", "Asia/Taipei", true, false],
-        ["ledger", "First day of the week", "Monday", true, false],
-        ["ledger", "Ledger settings…", "", false, false],
+        ["ledger", "Ledger settings…", "Asia/Taipei · First day of the week: Monday", false, false],
         ["diagnostics", "Diagnostics", "0 errors · 0 warnings", true, false],
         ["diagnostics", "Reload ledgers", "", false, false],
       ],
@@ -517,11 +549,14 @@ describe("LedgerPage menus", () => {
     const page = new Page(hostOf());
     page.setState(pageState("a.hueke", { tab: "diagnostics" }));
     expect(page.actions()).toMatchObject(COMMON);
-    page.setState(pageState("a.hueke", { tab: "obligations" }));
+    // The reconciliation has them for its obligations alone.
+    page.setState(pageState("a.hueke", { tab: "reconcile", view: "obligations" }));
     expect(page.actions()).toMatchObject([
       ...COMMON,
       { title: "Filter", icon: "filter", checked: false },
     ]);
+    page.setState(pageState("a.hueke", reconcileLink("")));
+    expect(page.actions()).toMatchObject(COMMON);
     page.setState(
       pageState("a.hueke", { tab: "query", filters: { ...NO_FILTERS, commodity: "USD" } }),
     );
@@ -551,6 +586,7 @@ describe("LedgerPage menus", () => {
     const calendar = new CalendarTab();
     let redraws = 0;
     const c = {
+      ledger: ledger(DECLARATIONS),
       redraw: () => {
         redraws++;
       },
@@ -596,6 +632,14 @@ describe("LedgerPage menus", () => {
     const now = draw().today;
     expect(now.classList.contains("is-hidden")).toBe(true);
     expect(now.disabled).toBe(true);
+  });
+
+  it("has the filter alone in the header on a phone", () => {
+    const page = new Page(hostOf({ phone: true }));
+    page.setState(pageState("a.hueke", calendarLink("2025-03-30")));
+    expect(page.actions()).toEqual([]);
+    page.setState(pageState("a.hueke", { tab: "query" }));
+    expect(page.actions().map((a) => a.icon)).toEqual(["filter"]);
   });
 
   it("hides amounts from its header button, the eye shut and checked while hidden", () => {
@@ -858,6 +902,284 @@ describe("CatalogView state", () => {
   });
 });
 
+describe("CatalogView accounts", () => {
+  it("lists an account by its display name, with its written name beside it", async () => {
+    const files = {
+      "main.hueke": `${DECLARATIONS}account Assets:Bank
+    display-name Cathay
+
+account Assets:Purse
+    display-name Purse
+`,
+    };
+    const store = new LedgerStore(memory(files), () => DEFAULT_LEDGER_SETTINGS);
+    await store.reload();
+    const view = new CatalogView(hostOf({ store, activeRoot: () => "main.hueke" }));
+    const { el, html } = surface();
+    view.mount(html);
+    await vi.waitFor(() => {
+      expect(el.one("hueke-catalog-ledger").textContent).toBe("main.hueke");
+    });
+    const all = el.all("hueke-tree-row");
+    // Before the accounts, a new one.
+    expect(all[0]?.textContent).toBe(t("accountForm.new"));
+    const rows = all
+      .slice(1)
+      .map((row) => [
+        row.one("hueke-tree-name").textContent,
+        row.one("hueke-tree-name").getAttribute("title"),
+        row.all("hueke-catalog-aside")[0]?.textContent,
+      ]);
+    expect(rows).toContainEqual(["Cathay", "Assets:Bank · Cathay", "Bank"]);
+    expect(rows).toContainEqual(["Purse", "Assets:Purse · Purse", undefined]);
+  });
+});
+
+describe("CatalogView declarations", () => {
+  it.each([
+    ["accounts", "accountForm.new", { kind: "accountForm", seed: {} }],
+    ["entities", "declare.entity", { kind: "declareForm", seed: { kind: "entity" } }],
+    ["commodities", "declare.commodity", { kind: "declareForm", seed: { kind: "commodity" } }],
+    ["metadata", "declare.metadata", { kind: "declareForm", seed: { kind: "metadata" } }],
+    ["files", undefined, undefined],
+  ] as const)("offers a new one before the %s, except in a search", async (kind, text, link) => {
+    const store = new LedgerStore(
+      memory({ "main.hueke": DECLARATIONS }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    await store.reload();
+    const opened: unknown[] = [];
+    const view = new CatalogView(
+      hostOf({
+        store,
+        activeRoot: () => "main.hueke",
+        openPopup: (root, popup) => {
+          opened.push([root, popup]);
+        },
+      }),
+    );
+    view.setState({ kind });
+    const { el, html } = surface();
+    view.mount(html);
+    await vi.waitFor(() => {
+      expect(el.one("hueke-catalog-ledger").textContent).toBe("main.hueke");
+    });
+    const added = (): FakeElement[] =>
+      el.all("hueke-tree-row").filter((row) => text !== undefined && row.textContent === t(text));
+    if (text === undefined) {
+      expect(el.all("hueke-catalog-new")).toEqual([]);
+      return;
+    }
+    expect(added()).toEqual([el.all("hueke-tree-row")[0]]);
+    added()[0]?.click();
+    expect(opened).toEqual([["main.hueke", link]]);
+    el.all("clickable-icon")
+      .find((b) => b.getAttribute("aria-label") === t("catalog.search.show"))
+      ?.click();
+    const input = el.one("hueke-catalog-search").tags("input")[0];
+    if (!input) throw new Error("no search box");
+    input.type("a");
+    await typed();
+    expect(added()).toEqual([]);
+  });
+});
+
+describe("CatalogView text search", () => {
+  const FILES = {
+    "main.hueke": `${DECLARATIONS}include 2026.hueke
+
+2026-10-11 * "Taxi"
+    Expenses:Transport    300 NTD
+    Assets:Cash
+`,
+    "2026.hueke": `2026-10-12 * "Lunch" ; taxi money
+    Expenses:Food    180 NTD
+    Assets:Cash
+`,
+  };
+
+  /** The catalog on the ledger of `FILES`, mounted, and where it opened files. */
+  async function mounted(): Promise<{ view: CatalogView; el: FakeElement; revealed: Place[] }> {
+    const store = new LedgerStore(memory(FILES), () => DEFAULT_LEDGER_SETTINGS);
+    await store.reload();
+    const revealed: Place[] = [];
+    const view = new CatalogView(
+      hostOf({
+        store,
+        activeRoot: () => "main.hueke",
+        reveal: (place) => {
+          revealed.push(place);
+        },
+      }),
+    );
+    const { el, html } = surface();
+    view.mount(html);
+    // The ledger is read once a view asks for it.
+    await vi.waitFor(() => {
+      expect(el.one("hueke-catalog-ledger").textContent).toBe("main.hueke");
+    });
+    return { view, el, revealed };
+  }
+  /** Each row as it reads, the line rows after their numbers, with their matches in brackets. */
+  const rows = (el: FakeElement): string[] =>
+    el
+      .one("hueke-catalog")
+      .all("hueke-tree-row")
+      .map((row) => {
+        const name = row.one("hueke-tree-name");
+        const text = name.children
+          .map((c) => ("text" in c ? c.text : `[${c.textContent}]`))
+          .join("");
+        const lead = row.all("hueke-catalog-lead")[0]?.textContent;
+        const aside = row.all("hueke-catalog-aside")[0]?.textContent;
+        return [lead, text, aside].filter((x) => x !== undefined).join(" ");
+      });
+
+  it("finds the lines of the ledger's files, by file, and opens a file at its line", async () => {
+    const { view, el, revealed } = await mounted();
+    view.searchText();
+    const input = el.one("hueke-catalog-search").tags("input")[0];
+    if (!input) throw new Error("no search box");
+    expect(focused(el)).toBe(input);
+    expect(el.one("hueke-empty").textContent).toBe(t("catalog.text.hint"));
+
+    input.type("TAXI");
+    await typed();
+    expect(rows(el)).toEqual([
+      "main.hueke (1)",
+      '16 2026-10-11 * "[Taxi]"',
+      "2026.hueke (1)",
+      '1 2026-10-12 * "Lunch" ; [taxi] money',
+    ]);
+    el.one("hueke-catalog").all("hueke-tree-row")[3]?.click();
+    expect(revealed).toEqual([{ source: "2026.hueke", line: 1, column: 24 }]);
+    expect(view.getState()).toMatchObject({ kind: "text" });
+  });
+
+  it("offers the text search from another kind's search, with the same search", async () => {
+    const { view, el } = await mounted();
+    el.all("nav-action-button").at(-1)?.click();
+    el.one("hueke-catalog-search").tags("input")[0]?.type("lunch");
+    await typed();
+    expect(el.one("hueke-empty").textContent).toBe(t("catalog.search.none"));
+    const offer = el.one("hueke-catalog-text-search");
+    expect(offer.textContent).toBe(t("catalog.text.search", { query: "lunch" }));
+    offer.click();
+    expect(view.getState()).toMatchObject({ kind: "text" });
+    expect(rows(el)).toEqual(["2026.hueke (1)", '1 2026-10-12 * "[Lunch]" ; taxi money']);
+    expect(el.all("hueke-catalog-text-search")).toEqual([]);
+  });
+});
+
+describe("CatalogView menu", () => {
+  const FILES = {
+    "main.hueke": `${DECLARATIONS}
+2026-10-11 * "Taxi" #travel
+    Expenses:Transport    300 NTD
+    Assets:Cash
+`,
+  };
+  const KINDS = [
+    "Accounts",
+    "Entities",
+    "Tags",
+    "Commodities",
+    "Metadata",
+    "Breakdown",
+    "Files",
+    "Text",
+  ];
+
+  /** The catalog mounted, on a platform with a sidebar's menu in a bar of its own or without. */
+  async function mounted(sidebarMenu: boolean): Promise<{ view: CatalogView; el: FakeElement }> {
+    const store = new LedgerStore(memory(FILES), () => DEFAULT_LEDGER_SETTINGS);
+    await store.reload();
+    const view = new CatalogView(hostOf({ store, sidebarMenu, activeRoot: () => "main.hueke" }));
+    const { el, html } = surface();
+    view.mount(html);
+    // The ledger is read once a view asks for it.
+    await vi.waitFor(() => {
+      expect(el.one("hueke-catalog-ledger").textContent).toContain("main.hueke");
+    });
+    return { view, el };
+  }
+  const press = (view: CatalogView, title: string): void => {
+    const item = view.menu().find((m) => m.title === title);
+    if (!item) throw new Error(`no ${title} in the menu`);
+    item.onClick();
+  };
+  const checked = (view: CatalogView): string[] =>
+    view
+      .menu()
+      .filter((m) => m.checked)
+      .map((m) => m.title);
+  const names = (el: FakeElement): string[] =>
+    el.all("hueke-tree-name").map((name) => name.textContent);
+
+  it("has the kinds, then the search in a group of its own, in place of the buttons", async () => {
+    const { view, el } = await mounted(true);
+    expect(view.menu().map((m) => [m.title, m.group])).toEqual([
+      ...KINDS.map((title) => [title, "kind"]),
+      ["Show search", "search"],
+    ]);
+    expect(checked(view)).toEqual(["Accounts"]);
+    expect(el.all("nav-action-button")).toEqual([]);
+    expect(el.all("hueke-catalog-search")).toEqual([]);
+  });
+
+  it("is empty where the header has the buttons, and the ledger stands alone", async () => {
+    const { view, el } = await mounted(false);
+    expect(view.menu()).toEqual([]);
+    expect(el.all("nav-action-button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      ...KINDS,
+      "Show search",
+    ]);
+    expect(el.one("hueke-catalog-ledger").textContent).toBe("main.hueke");
+  });
+
+  it("lists the kind chosen, checks it and names it before the ledger", async () => {
+    const { view, el } = await mounted(true);
+    expect(el.one("hueke-catalog-ledger").textContent).toBe("Accounts · main.hueke");
+    const saved = vi.fn();
+    view.onStateChange = saved;
+    press(view, "Tags");
+    expect(checked(view)).toEqual(["Tags"]);
+    expect(el.one("hueke-catalog-ledger").textContent).toBe("Tags · main.hueke");
+    expect(names(el)).toEqual(["#travel"]);
+    expect(view.getState()).toMatchObject({ kind: "tags" });
+    expect(saved).toHaveBeenCalledOnce();
+  });
+
+  it("shows the search box with the cursor in it, and hides it with its search", async () => {
+    const { view, el } = await mounted(true);
+    const all = names(el);
+    press(view, "Show search");
+    const input = el.one("hueke-catalog-search").tags("input")[0];
+    if (!input) throw new Error("no search box");
+    expect(focused(el)).toBe(input);
+    expect(checked(view)).toEqual(["Accounts", "Show search"]);
+
+    input.type("no such account");
+    await typed();
+    expect(names(el)).toEqual([]);
+
+    press(view, "Show search");
+    expect(el.all("hueke-catalog-search")).toEqual([]);
+    expect(checked(view)).toEqual(["Accounts"]);
+    expect(names(el)).toEqual(all);
+  });
+
+  it("shows the search box for the text search, and keeps it for another kind", async () => {
+    const { view, el } = await mounted(true);
+    press(view, "Text");
+    expect(focused(el)).toBe(el.one("hueke-catalog-search").tags("input")[0]);
+    expect(checked(view)).toEqual(["Text", "Show search"]);
+    press(view, "Accounts");
+    expect(el.all("hueke-catalog-search")).toHaveLength(1);
+    expect(checked(view)).toEqual(["Accounts", "Show search"]);
+  });
+});
+
 describe("searchEntries", () => {
   const leaf = (key: string, label: string, title?: string): Entry => ({
     key,
@@ -888,6 +1210,11 @@ describe("searchEntries", () => {
 
   it("matches the title too, ignoring case and spaces around the search", () => {
     expect(keys(searchEntries(accounts, "  HOUSING "))).toEqual(["Expenses", "Expenses:Rent"]);
+  });
+
+  it("matches the aliases, which are not shown", () => {
+    const points: Entry = { ...leaf("PT", "Points", "PT"), aliases: ["★", "Stars"] };
+    expect(keys(searchEntries([points, leaf("NTD", "NTD")], "star"))).toEqual(["PT"]);
   });
 
   it("keeps every entry for an empty search, and none when nothing matches", () => {
@@ -972,6 +1299,78 @@ describe("LedgerPage links", () => {
     expect(page.settings(undefined).find((m) => m.title === "Order")?.note).toBe("Oldest first");
   });
 
+  it("opens the obligations in the reconcile tab, as of the date there, and an account from them", () => {
+    const page = new Page(hostOf());
+    page.setState(pageState("a.hueke", reconcileLink("Bank", "2026-10-31")));
+    page.setState(pageState("a.hueke", { tab: "reconcile", view: "obligations" }));
+    expect(page.getState()).toMatchObject({
+      tab: "reconcile",
+      reconcile: { view: "obligations", account: "", at: "2026-10-31" },
+    });
+    page.setState(pageState("a.hueke", reconcileLink("Bank")));
+    expect(page.getState()).toMatchObject({
+      reconcile: { view: "accounts", account: "Bank", at: "" },
+    });
+  });
+
+  it("opens an account's Balance records at one, as of today or its day", () => {
+    const page = new Page(hostOf());
+    page.setState(pageState("a.hueke", calendarLink("2026-10-31")));
+    page.setState({ tab: "reconcile", reconcile: { at: "2026-01-31" } });
+    page.setState(pageState("a.hueke", balanceRecordsLink("Bank", 3)));
+    expect(page.getState()).toMatchObject({
+      tab: "reconcile",
+      reconcile: { view: "balances", account: "Bank", at: "", focus: 3 },
+    });
+    page.setState(pageState("a.hueke", balanceRecordsLink("Bank", 4, "2099-01-31")));
+    expect(page.getState()).toMatchObject({ reconcile: { at: "2099-01-31", focus: 4 } });
+    // An account's reconciliation is the other view.
+    page.setState(pageState("a.hueke", reconcileLink("Bank")));
+    expect(page.getState()).toMatchObject({ reconcile: { view: "accounts", account: "Bank" } });
+  });
+
+  it("closes the panel of conditions when a step goes to the other view of the tab", async () => {
+    const store = new LedgerStore(
+      memory({ "a.hueke": DECLARATIONS }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    await store.reload();
+    const page = new Page(hostOf({ store }));
+    const { el, html } = surface();
+    page.mount(html);
+    const obligations = pageState("a.hueke", { tab: "reconcile", view: "obligations" });
+    page.setState(obligations);
+    // The ledger loads once the page asks for it.
+    await vi.waitFor(() => {
+      expect(el.all("hueke-tabs")).toHaveLength(1);
+    });
+    page
+      .actions()
+      .find((a) => a.icon === "filter")
+      ?.onClick();
+    expect(el.all("hueke-conditions")).toHaveLength(1);
+    page.setState(pageState("a.hueke", reconcileLink("")));
+    page.setState(obligations);
+    expect(el.all("hueke-obligation-tree").length + el.all("hueke-empty").length).toBe(1);
+    expect(el.all("hueke-conditions")).toEqual([]);
+  });
+
+  it("clears the obligations' conditions for another ledger, shown or not", () => {
+    const page = new Page(hostOf());
+    page.setState({
+      ...pageState("a.hueke"),
+      tab: "reconcile",
+      reconcile: { obligations: { filters: { ...NO_FILTERS, who: "NAT" } } },
+    });
+    expect(page.getState()).toMatchObject({
+      reconcile: { view: "accounts", obligations: { filters: { who: "NAT" } } },
+    });
+    page.chooseLedger("b.hueke");
+    expect(page.getState()).toMatchObject({
+      reconcile: { obligations: { filters: { who: "" } } },
+    });
+  });
+
   it("keeps only the conditions the query offers from a link", () => {
     const page = new Page(hostOf());
     page.setState(
@@ -1018,6 +1417,21 @@ describe("LedgerPage links", () => {
       tab: "reconcile",
       reconcile: { account: "Bank", at: "2026-10-31", statement: "2026-10", statementOf: "Bank" },
     });
+    // The obligations' date is the tab's now.
+    const filters = { ...NO_FILTERS, who: "NAT", at: "2026-10-31" };
+    expect(
+      opened({ tab: "obligations", obligations: { filters }, reconcile: { account: "Bank" } }),
+    ).toMatchObject({
+      tab: "reconcile",
+      reconcile: {
+        view: "obligations",
+        account: "",
+        at: "2026-10-31",
+        obligations: { filters: { who: "NAT", at: "" } },
+      },
+    });
+    const month = { tab: "obligations", obligations: { filters: { at: "2026-09" } } };
+    expect(opened(month)).toMatchObject({ reconcile: { at: "2026-09-30" } });
   });
 
   it("falls back to the tab shown for a tab that is no longer there", () => {

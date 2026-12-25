@@ -1,19 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { Hueke, check, parse, type Commodity } from "@hueke/hueke";
+import { Hueke, check, parse } from "@hueke/hueke";
 import { commodityDetails } from "../../srcs/ledger/commodity";
 import { NO_FILTERS, queryFeed } from "../../srcs/ledger/filters";
-import { DECLARATIONS, ledger } from "../helpers";
+import { commodityOf, DECLARATIONS, ledger } from "../helpers";
 
 /** The details of a commodity, with every diagnostic Core reports on the ledger. */
 function details(hueke: Hueke, id: string) {
   return commodityDetails(hueke, check(hueke), id);
-}
-
-/** A commodity of a ledger, failing the test when there is none. */
-function commodityOf(hueke: Hueke, id: string): Commodity {
-  const commodity = hueke.commodities.find((c) => c.id === id);
-  if (!commodity) throw new Error(`no commodity ${id}`);
-  return commodity;
 }
 
 const STOCKS = ledger(`${DECLARATIONS}

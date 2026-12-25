@@ -18,6 +18,9 @@ body {
   --hueke-event: var(--color-cyan);
   /* Transactions converted from a group ledger: the "Shared" chip on the shared account. */
   --hueke-group: var(--text-muted);
+  /* Periods of a schedule and of an installment plan: the kind chip. */
+  --hueke-schedule: var(--color-blue);
+  --hueke-installment: var(--color-orange);
   /* The note on a day before or after an event's days, such as a flight booked early. */
   --hueke-outside-event: var(--color-orange);
 
@@ -66,4 +69,9 @@ body {
   --hueke-syntax-time: var(--color-blue);
   --hueke-syntax-keyword: var(--color-purple);
   --hueke-syntax-operator: var(--color-orange);
+}
+
+/* The theme's blue is too dark to read as a chip on a dark background. */
+body.theme-dark {
+  --hueke-schedule: color-mix(in srgb, var(--color-blue) 60%, white);
 }

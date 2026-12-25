@@ -249,6 +249,17 @@ describe("compact", () => {
     expect(p.compact({ value: "12345678", commodity: "NTD" })).toBe("1,234.6萬 NTD");
     expect(p.compact({ value: "250000000", commodity: "NTD" })).toBe("2.5億 NTD");
   });
+  it("takes the next unit for a figure that rounds up to it", () => {
+    const short = (bigNumbers: "western" | "eastern", value: string): string =>
+      of(bigNumbers).compact({ value, commodity: "NTD" });
+    expect(short("western", "999999999")).toBe("1B NTD");
+    expect(short("western", "-999999999999")).toBe("-1T NTD");
+    expect(short("western", "999949999")).toBe("999.9M NTD");
+    expect(short("western", "99999999")).toBe("100M NTD");
+    expect(short("eastern", "99999999")).toBe("1億 NTD");
+    expect(short("eastern", "99995000")).toBe("9,999.5萬 NTD");
+    expect(short("eastern", "999999999999")).toBe("1兆 NTD");
+  });
   it("leaves smaller figures, in full, and hidden amounts as they are", () => {
     expect(of("western").compact({ value: "999999", commodity: "NTD" })).toBe("999,999 NTD");
     expect(of("full").compact({ value: "12345678", commodity: "NTD" })).toBe("12,345,678 NTD");

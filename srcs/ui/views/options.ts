@@ -3,9 +3,10 @@
 // text patches, the platform applies them to the root file and reloads. Until the ledger is
 // loaded again the controls are disabled, so no change is made from the old text.
 
-import { setOption } from "@hueke/hueke";
+import { setOption, type TextPatch } from "@hueke/hueke";
 import { t, type MessageKey } from "../../i18n";
 import { WEEKDAYS } from "../../ledger/calendar";
+import { messageOf } from "../../ledger/format";
 import {
   numberExample,
   optionStates,
@@ -16,10 +17,10 @@ import { placeOf, placeText } from "../../ledger/place";
 import { accountMarker } from "../../ledger/tree";
 import { createDiv, createEl, createSpan } from "../dom";
 import { addText, chipField, menuChip, settingChip } from "./chips";
-import { accountItems } from "./conditions";
+import { accountItems, zoneItems } from "../items";
 import { diagnosticLine, iconButton, linkTo } from "./controls";
-import type { PageContext, PopupContent } from "./page";
-import { zoneItems } from "./pickers/items";
+import type { PageContext, PopupContent } from "./context";
+import { WriteFlow } from "./write";
 
 const STRICT_KINDS = ["account", "commodity", "entity"] as const;
 const DEFAULT_MERGED_ROOT = "IncomeExpenses";
@@ -49,23 +50,22 @@ const ROWS: readonly (readonly [readonly OptionName[], MessageKey, MessageKey])[
 ];
 
 export class LedgerOptions implements PopupContent {
-  /** Set while a change is being written and the ledger has not loaded again. */
-  #busy = false;
+  /** The writing of a change: busy until the ledger has loaded again. */
+  readonly #flow = new WriteFlow();
   /** Why the last change was not written, by setting. */
   readonly #errors = new Map<OptionName, string>();
-  /** Said once at the top, such as that the file had changed. */
-  #notice: string | undefined;
 
   title(): string {
     return t("options.title");
   }
 
   render(c: PageContext, el: HTMLElement): void {
-    const body = createDiv(el, { cls: `hueke-options${this.#busy ? " is-busy" : ""}` });
+    const body = createDiv(el, { cls: `hueke-options${this.#flow.busy ? " is-busy" : ""}` });
     createDiv(body, { cls: "hueke-options-root", text: c.root });
-    if (this.#busy) createDiv(body, { cls: "hueke-options-notice", text: t("options.writing") });
-    else if (this.#notice !== undefined)
-      createDiv(body, { cls: "hueke-options-notice hueke-error", text: this.#notice });
+    if (this.#flow.busy)
+      createDiv(body, { cls: "hueke-options-notice", text: t("options.writing") });
+    else if (this.#flow.message !== undefined)
+      createDiv(body, { cls: "hueke-options-notice hueke-error", text: this.#flow.message });
     const states = new Map(optionStates(c.ledger, c.diagnostics).map((x) => [x.name, x]));
     for (const [names, name, desc] of ROWS) {
       const shown = names.flatMap((n) => {
@@ -133,7 +133,7 @@ export class LedgerOptions implements PopupContent {
       },
       "hueke-option-reset",
     );
-    reset.disabled = this.#busy;
+    reset.disabled = this.#flow.busy;
   }
 
   #desc(c: PageContext, name: OptionName | undefined, key: MessageKey): string {
@@ -223,7 +223,7 @@ export class LedgerOptions implements PopupContent {
       const label = createEl(el, "label", { cls: "hueke-field hueke-toggle" });
       const input = createEl(label, "input", { type: "checkbox" });
       input.checked = forced || chosen.has(kind);
-      input.disabled = forced || this.#busy;
+      input.disabled = forced || this.#flow.busy;
       createSpan(label, { text: t(`options.strict.${kind}`) });
       input.addEventListener("change", () => {
         if (input.checked) chosen.add(kind);
@@ -249,7 +249,7 @@ export class LedgerOptions implements PopupContent {
     const label = createEl(el, "label", { cls: "hueke-field hueke-toggle" });
     const toggle = createEl(label, "input", { type: "checkbox" });
     toggle.checked = on;
-    toggle.disabled = this.#busy;
+    toggle.disabled = this.#flow.busy;
     createSpan(label, { text: t("options.incomeExpense.on") });
     const input = createEl(el, "input", {
       type: "text",
@@ -257,7 +257,7 @@ export class LedgerOptions implements PopupContent {
       placeholder: DEFAULT_MERGED_ROOT,
       attr: { "aria-label": t("options.incomeExpense.name") },
     });
-    input.disabled = !on || this.#busy;
+    input.disabled = !on || this.#flow.busy;
     const value = (): string => {
       const text = input.value.trim();
       return text === "" ? "on" : `on ${text}`;
@@ -275,32 +275,17 @@ export class LedgerOptions implements PopupContent {
    * controls stay disabled. A value Core refuses is not written; its reason shows on the row.
    */
   async #set(c: PageContext, name: OptionName, value: string | undefined): Promise<void> {
-    if (this.#busy) return;
-    this.#notice = undefined;
-    let patches;
+    if (this.#flow.busy) return;
+    this.#flow.reset();
+    let patches: readonly TextPatch[];
     try {
       patches = setOption(c.ledger, name, value);
     } catch (e) {
-      this.#errors.set(name, e instanceof Error ? e.message : String(e));
+      this.#errors.set(name, messageOf(e));
       c.redraw();
       return;
     }
     this.#errors.delete(name);
-    if (patches.length === 0) {
-      c.redraw();
-      return;
-    }
-    const base = c.ledger.data.get(c.root)?.text ?? "";
-    this.#busy = true;
-    c.redraw();
-    try {
-      const result = await c.host.applyPatches(c.root, base, patches);
-      if (result === "changed") this.#notice = t("options.changed");
-    } catch (e) {
-      this.#notice = e instanceof Error ? e.message : String(e);
-    } finally {
-      this.#busy = false;
-    }
-    c.redraw();
+    await this.#flow.run(c, () => patches, { check: false });
   }
 }
