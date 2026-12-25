@@ -29,7 +29,7 @@ import { atEndOfDay, byDate, newestFirst } from "../../../ledger/timeline";
 import { dailySums, mostUsedCommodity } from "../../../ledger/trend";
 import { accountLink, calendarLink, type TimelineFocus } from "../../host";
 import type { Order, PageContext } from "../context";
-import { heatmap, type HeatDay } from "../chart";
+import { heatmap, type HeatDay } from "../charts/heatmap";
 import { tabStrip } from "../controls";
 import { accountOpener, assertionCard, postingCard } from "../feed";
 import {

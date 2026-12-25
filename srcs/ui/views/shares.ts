@@ -9,15 +9,9 @@ import type { BalancePart, Share, SheetShare } from "../../ledger/dashboard";
 import { HIDDEN, negate } from "../../ledger/display";
 import type { CommodityWorth } from "../../ledger/trend";
 import { activatable, createDiv, createSpan } from "../dom";
-import {
-  barWidths,
-  donutChart,
-  ratioText,
-  treemap,
-  type Slice,
-  type Tile,
-  type TilePart,
-} from "./chart";
+import { donutChart, type Slice } from "./charts/donut";
+import { barWidths, ratioText } from "./charts/numbers";
+import { treemap, type Tile, type TilePart } from "./charts/treemap";
 import { amountInto } from "./controls";
 import { entityIndex } from "../../ledger/memo";
 import { amountTone, tonedText, toneClasses, type Tone } from "./figures";

@@ -19,7 +19,7 @@ import {
 import { metadataName } from "../../ledger/metadata";
 import { savedObject, savedText } from "../../ledger/saved";
 import type { Host } from "../host";
-import { barChart } from "./chart";
+import { barChart } from "./charts/bars";
 import { menuField } from "./chips";
 import { amountText, button, table, textField } from "./controls";
 import type { PageContext, PageTab, TabConditions } from "./context";

@@ -62,7 +62,8 @@ import {
 import { asList, asWritten, convertedTo, leftOut, type Measure } from "../../ledger/convert";
 import { reportCommodity } from "../../ledger/valuation";
 import { withReference } from "../../ledger/rates";
-import { comboChart, periodAxis, ratioText } from "./chart";
+import { comboChart, periodAxis } from "./charts/bars";
+import { ratioText } from "./charts/numbers";
 import { periodName } from "./names";
 import { commodityWorth, shareDonut, sheetPartsTreemap, sheetTreemap } from "./shares";
 import { amountInto, amountText, iconButton, tabStrip, toggleField } from "./controls";

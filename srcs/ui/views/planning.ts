@@ -15,7 +15,7 @@ import { isReference } from "../../ledger/rates";
 import { savedObject, savedText } from "../../ledger/saved";
 import { reportCommodity } from "../../ledger/valuation";
 import { activatable, clear, createDiv, createEl, createSpan } from "../dom";
-import { ratioText } from "./chart";
+import { ratioText } from "./charts/numbers";
 import { amountInto, button, commodityMenu, iconButton, tabStrip } from "./controls";
 import { amountTone, gainInto, tonedText, toneClasses, unitPriceInto, valueInto } from "./figures";
 import type { HeaderSlots, PageContext, PageTab } from "./context";
