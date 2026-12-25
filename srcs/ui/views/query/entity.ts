@@ -17,5 +17,7 @@ export function entityFacts(c: PageContext, el: HTMLElement, id: string): void {
   fact(t("entity.displayName"), entity.displayName);
   for (const [key, value] of Object.entries(entity.meta)) fact(key, value);
   const place = entityPlace(c.ledger, entity);
-  declaredFact(fact, c.host, t("transaction.source"), place, t("entity.undeclared"));
+  declaredFact(fact, c.host, t("transaction.source"), place, t("entity.undeclared"), () => {
+    c.popup({ kind: "declareForm", seed: { kind: "entity", id } });
+  });
 }

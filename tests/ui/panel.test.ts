@@ -921,8 +921,11 @@ account Assets:Purse
     await vi.waitFor(() => {
       expect(el.one("hueke-catalog-ledger").textContent).toBe("main.hueke");
     });
-    const rows = el
-      .all("hueke-tree-row")
+    const all = el.all("hueke-tree-row");
+    // Before the accounts, a new one.
+    expect(all[0]?.textContent).toBe(t("accountForm.new"));
+    const rows = all
+      .slice(1)
       .map((row) => [
         row.one("hueke-tree-name").textContent,
         row.one("hueke-tree-name").getAttribute("title"),
@@ -930,6 +933,54 @@ account Assets:Purse
       ]);
     expect(rows).toContainEqual(["Cathay", "Assets:Bank · Cathay", "Bank"]);
     expect(rows).toContainEqual(["Purse", "Assets:Purse · Purse", undefined]);
+  });
+});
+
+describe("CatalogView declarations", () => {
+  it.each([
+    ["accounts", "accountForm.new", { kind: "accountForm", seed: {} }],
+    ["entities", "declare.entity", { kind: "declareForm", seed: { kind: "entity" } }],
+    ["commodities", "declare.commodity", { kind: "declareForm", seed: { kind: "commodity" } }],
+    ["files", undefined, undefined],
+  ] as const)("offers a new one before the %s, except in a search", async (kind, text, link) => {
+    const store = new LedgerStore(
+      memory({ "main.hueke": DECLARATIONS }),
+      () => DEFAULT_LEDGER_SETTINGS,
+    );
+    await store.reload();
+    const opened: unknown[] = [];
+    const view = new CatalogView(
+      hostOf({
+        store,
+        activeRoot: () => "main.hueke",
+        openPopup: (root, popup) => {
+          opened.push([root, popup]);
+        },
+      }),
+    );
+    view.setState({ kind });
+    const { el, html } = surface();
+    view.mount(html);
+    await vi.waitFor(() => {
+      expect(el.one("hueke-catalog-ledger").textContent).toBe("main.hueke");
+    });
+    const added = (): FakeElement[] =>
+      el.all("hueke-tree-row").filter((row) => text !== undefined && row.textContent === t(text));
+    if (text === undefined) {
+      expect(el.all("hueke-catalog-new")).toEqual([]);
+      return;
+    }
+    expect(added()).toEqual([el.all("hueke-tree-row")[0]]);
+    added()[0]?.click();
+    expect(opened).toEqual([["main.hueke", link]]);
+    el.all("clickable-icon")
+      .find((b) => b.getAttribute("aria-label") === t("catalog.search.show"))
+      ?.click();
+    const input = el.one("hueke-catalog-search").tags("input")[0];
+    if (!input) throw new Error("no search box");
+    input.type("a");
+    await typed();
+    expect(added()).toEqual([]);
   });
 });
 

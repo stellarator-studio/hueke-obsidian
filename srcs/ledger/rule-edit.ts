@@ -23,6 +23,7 @@ import {
 } from "@hueke/hueke";
 import { shiftMonth } from "./calendar";
 import { amountParts } from "./input";
+import { property } from "./lines";
 import { findRule, planPeriods, type AnyRule } from "./period-list";
 import { declarationOf, isException, overrideOf, propertyOf } from "./periods";
 import { fileEdits, ledgerWith } from "./write";
@@ -72,8 +73,6 @@ export interface RuleDraft {
 }
 
 const NO_AMOUNT: AmountText = { number: "", commodity: "" };
-
-const property = (key: string, value: string): PropertyLine => ({ kind: "property", key, value });
 
 /** The form of a new schedule or plan, whose first period is on `from`. */
 export function newRule(kind: RuleDraft["kind"], from: string, commodity: string): RuleDraft {

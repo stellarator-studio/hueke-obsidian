@@ -51,6 +51,7 @@ import { TransactionForm } from "./form";
 import { RuleForm } from "./rule-form";
 import { BalanceForm } from "./balance-form";
 import { AccountForm } from "./account-form";
+import { DeclareForm } from "./declare-form";
 import { LedgerManager } from "./manage-ledgers";
 import { openNewLedger } from "./new-ledger";
 
@@ -826,26 +827,7 @@ export class LedgerPage extends LedgerPanel {
    * ledger than the page's closes.
    */
   #popup(entry: LedgerEntry, link: PopupLink): void {
-    const content: PopupContent =
-      link.kind === "transaction"
-        ? new TransactionDetails(link.id)
-        : link.kind === "balance"
-          ? new BalanceDetails(link.index)
-          : link.kind === "linked"
-            ? new LinkedRecords(link.subject)
-            : link.kind === "commodity"
-              ? new CommodityInfo(link.id)
-              : link.kind === "account"
-                ? new AccountInfo(link.id)
-                : link.kind === "form"
-                  ? new TransactionForm(link.seed)
-                  : link.kind === "balanceForm"
-                    ? new BalanceForm(link.seed)
-                    : link.kind === "accountForm"
-                      ? new AccountForm(link.seed)
-                      : link.kind === "ruleForm"
-                        ? new RuleForm(link.seed)
-                        : new LedgerOptions();
+    const content = popupContent(link);
     let body: HTMLElement | undefined;
     let heading: HTMLElement | undefined;
     let tools: HTMLElement | undefined;
@@ -1049,6 +1031,34 @@ function linkState(link: PageLink): Record<string, unknown> {
     state.query = { filters: link.filters, shown: 0, side: "", view: "summary" };
   else if ("day" in link) state.calendar = { month: monthOf(link.day), day: link.day };
   return state;
+}
+
+/** What a dialog shows, made anew for each one opened. */
+function popupContent(link: PopupLink): PopupContent {
+  switch (link.kind) {
+    case "transaction":
+      return new TransactionDetails(link.id);
+    case "balance":
+      return new BalanceDetails(link.index);
+    case "linked":
+      return new LinkedRecords(link.subject);
+    case "commodity":
+      return new CommodityInfo(link.id);
+    case "account":
+      return new AccountInfo(link.id);
+    case "form":
+      return new TransactionForm(link.seed);
+    case "balanceForm":
+      return new BalanceForm(link.seed);
+    case "accountForm":
+      return new AccountForm(link.seed);
+    case "declareForm":
+      return new DeclareForm(link.seed);
+    case "ruleForm":
+      return new RuleForm(link.seed);
+    case "options":
+      return new LedgerOptions();
+  }
 }
 
 /**

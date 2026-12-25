@@ -204,19 +204,27 @@ export function dialogHeading(el: HTMLElement, what: string, subject: string): v
 
 type Fact = ReturnType<typeof factList>;
 
-/** Where something is declared, which opens the file there; without a place, `undeclared`. */
+/**
+ * Where something is declared, which opens the file there; without a place, `undeclared`, and what
+ * `declare` does, such as opening the form that declares it.
+ */
 export function declaredFact(
   fact: Fact,
   host: Host,
   label: string,
   place: Place | undefined,
   undeclared: string,
+  declare: () => void,
 ): void {
   if (place)
     fact(label, undefined, (dd) => {
       linkTo(createSpan(dd, { text: placeText(place) }), host, place);
     });
-  else fact(label, undeclared);
+  else
+    fact(label, undefined, (dd) => {
+      dd.append(`${undeclared} · `);
+      activatable(createSpan(dd, { cls: "hueke-link", text: t("declare.add") }), declare);
+    });
 }
 
 /** Metadata, a line for each key; nothing for none. */

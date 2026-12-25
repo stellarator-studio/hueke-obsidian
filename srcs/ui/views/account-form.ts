@@ -13,8 +13,10 @@ import {
   type ItemData,
 } from "@hueke/hueke";
 import { t, type MessageKey } from "../../i18n";
+import { accountDetails } from "../../ledger/account";
 import { todayIn } from "../../ledger/calendar";
 import { halfWidth, turnedNumber } from "../../ledger/input";
+import { property } from "../../ledger/lines";
 import { isBelow, shownAccount } from "../../ledger/navigation";
 import { accountMarker } from "../../ledger/tree";
 import { reportCommodity } from "../../ledger/valuation";
@@ -86,7 +88,7 @@ export class AccountForm implements PopupContent {
     const parents = parentItems(ledger);
     if (first) {
       const { name, parent } = this.seed;
-      // A name typed elsewhere goes under the deepest account the ledger has of it.
+      // A name given goes under the deepest account the ledger has above it.
       this.#parent = parent ?? (name === undefined ? "" : deepest(parents, name));
       this.#name =
         name === undefined || this.#parent === ""
@@ -178,7 +180,8 @@ export class AccountForm implements PopupContent {
       file: ledger.root,
       hint: () => {
         const name = this.#account();
-        return c.ledger.accounts.some((a) => a.id === name)
+        // One used without a declaration can still be declared.
+        return accountDetails(c.ledger, c.diagnostics, name)?.place
           ? t("accountForm.exists", { name })
           : "";
       },
@@ -286,7 +289,6 @@ export class AccountForm implements PopupContent {
    */
   #records(c: PageContext): ItemData[] {
     const name = this.#account();
-    const property = (key: string, value: string) => ({ kind: "property", key, value }) as const;
     const displayName = this.#displayName.trim();
     const primary = this.#primary.trim();
     const account: DeclarationData = {

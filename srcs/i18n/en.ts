@@ -763,6 +763,12 @@ export const en = {
   "accountForm.opening.desc":
     "Written as a Balance assertion on that day: the difference is padded from the pad account.",
   "accountForm.exists": "{name} is already in the ledger.",
+  "declare.add": "Declare",
+  "declare.commodity": "New commodity",
+  "declare.entity": "New entity",
+  "declare.code": "Code",
+  "declare.prefix": "Before the number",
+  "declare.suffix": "After the number",
   "reconcile.writeBalance": "Write as a Balance assertion",
   "form.done": "Done",
   "form.meta": "Metadata",

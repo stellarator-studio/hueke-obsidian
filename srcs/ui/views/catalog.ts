@@ -14,8 +14,15 @@
 // on the same ledger, and the active file's when no page is open.
 
 import { compareText } from "@hueke/hueke";
-import { t } from "../../i18n";
-import { accountLink, breakdownLink, entityLink, tagLink, type MenuItem } from "../host";
+import { t, type MessageKey } from "../../i18n";
+import {
+  accountLink,
+  breakdownLink,
+  entityLink,
+  tagLink,
+  type MenuItem,
+  type PopupLink,
+} from "../host";
 import { breakdownNames } from "../../ledger/breakdowns";
 import {
   accountsWithoutObligations,
@@ -50,6 +57,18 @@ const KINDS = [
   { kind: "text", icon: "text-search" },
 ] as const;
 type Kind = (typeof KINDS)[number]["kind"];
+
+/** The kinds that can be declared from here, each with its form. */
+const NEW: Readonly<
+  Partial<Record<Kind, { readonly text: MessageKey; readonly link: PopupLink }>>
+> = {
+  accounts: { text: "accountForm.new", link: { kind: "accountForm", seed: {} } },
+  entities: { text: "declare.entity", link: { kind: "declareForm", seed: { kind: "entity" } } },
+  commodities: {
+    text: "declare.commodity",
+    link: { kind: "declareForm", seed: { kind: "commodity" } },
+  },
+};
 
 /**
  * The depth of the top level, such as account roots or the primary tags' group; it is open at
@@ -353,6 +372,19 @@ export class CatalogView extends LedgerPanel {
     if (this.#kind === "text") {
       this.#drawText(el, searchText(ledger, this.#query));
       return;
+    }
+    // First, so a long list need not be gone through for it; while searching, the list holds only
+    // what matches.
+    const add = this.#query === "" ? NEW[this.#kind] : undefined;
+    if (add) {
+      const row = createDiv(el, {
+        cls: "hueke-tree-row is-clickable hueke-catalog-new",
+      });
+      icon(createSpan(row, { cls: "hueke-catalog-text-search-icon" }), "plus");
+      createDiv(row, { cls: "hueke-tree-label", text: t(add.text) });
+      activatable(row, () => {
+        this.host.openPopup(root, add.link);
+      });
     }
     const all = lists[this.#kind]();
     const entries = searchEntries(all, this.#query);

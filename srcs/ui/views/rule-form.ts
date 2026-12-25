@@ -7,6 +7,7 @@ import type { Hueke, PropertyLine } from "@hueke/hueke";
 import { t, type MessageKey } from "../../i18n";
 import { monthOf, shiftMonth, todayIn } from "../../ledger/calendar";
 import { halfWidth, turnedNumber } from "../../ledger/input";
+import { property } from "../../ledger/lines";
 import { findRule, periodRows, type AnyRule } from "../../ledger/period-list";
 import { referenceLabel, referenceText } from "../../ledger/notes";
 import { referenceOf, wordsIn } from "../../ledger/record-words";
@@ -437,14 +438,13 @@ export class RuleForm implements PopupContent {
         });
       addChip(row, addText(t("ruleForm.skip")), () => {
         const take = (period: string): void => {
-          set([...d.exceptions, { kind: "property", key: "skip", value: period }]);
+          set([...d.exceptions, property("skip", period)]);
         };
         this.#askPeriod(c, row, "ruleForm.skip", take, none);
       });
       addChip(row, addText(t("ruleForm.move")), () => {
         const take = (period: string, day: string): void => {
-          const value = `${period} date ${day}`;
-          set([...d.exceptions, { kind: "property", key: "override", value }]);
+          set([...d.exceptions, property("override", `${period} date ${day}`)]);
         };
         this.#askPeriod(c, row, "ruleForm.move", take, none);
       });

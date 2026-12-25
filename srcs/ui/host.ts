@@ -61,8 +61,7 @@ export type TimelineFocus = { readonly balance: number } | { readonly posting: s
 /**
  * What a dialog over the ledger page shows: one transaction, one Balance assertion with no
  * transaction, by its place in the ledger's Balances, the records linked to a subject, the
- * ledger's settings, one commodity, one account, the form of a transaction, or the form of a
- * Balance assertion.
+ * ledger's settings, one commodity, one account, or a form that writes a record or a declaration.
  */
 export type PopupLink =
   | { readonly kind: "transaction"; readonly id: string }
@@ -74,6 +73,7 @@ export type PopupLink =
   | { readonly kind: "form"; readonly seed: FormSeed }
   | { readonly kind: "balanceForm"; readonly seed: BalanceSeed }
   | { readonly kind: "accountForm"; readonly seed: AccountSeed }
+  | { readonly kind: "declareForm"; readonly seed: DeclareSeed }
   | { readonly kind: "ruleForm"; readonly seed: RuleSeed };
 
 /** What the form of a schedule or an installment plan starts from: a new one, or one to change. */
@@ -95,8 +95,16 @@ export type FormSeed =
   | { readonly mode: "refund"; readonly id: string };
 
 /**
- * What the form of a new account starts from: the account it goes under, when given, or its name
- * as typed so far, such as where an account is chosen.
+ * What the form of a commodity's or an entity's declaration starts from: its ID, when it is used.
+ */
+export interface DeclareSeed {
+  readonly kind: "commodity" | "entity";
+  readonly id?: string;
+}
+
+/**
+ * What the form of a new account starts from: the account it goes under, when given, or its name:
+ * as typed so far, such as where an account is chosen, or of one used without a declaration.
  */
 export interface AccountSeed {
   readonly parent?: string;

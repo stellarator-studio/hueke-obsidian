@@ -16,6 +16,7 @@ import type { LedgerSettings } from "../../srcs/ui/settings";
 import { AccountForm } from "../../srcs/ui/views/account-form";
 import { BalanceForm } from "../../srcs/ui/views/balance-form";
 import { addText } from "../../srcs/ui/views/chips";
+import { DeclareForm } from "../../srcs/ui/views/declare-form";
 import { Reconciliation } from "../../srcs/ui/views/reconcile/account";
 import { TransactionForm } from "../../srcs/ui/views/form";
 import { TransactionDetails } from "../../srcs/ui/views/transaction";
@@ -281,7 +282,7 @@ const dateIn = (box: FakeElement): FakeElement[] =>
  * the sign they are written with, unless the settings say otherwise.
  */
 function drawn(
-  form: TransactionForm | BalanceForm | AccountForm,
+  form: TransactionForm | BalanceForm | AccountForm | DeclareForm,
   hueke: Hueke,
   settings: Partial<LedgerSettings> = {},
   touch = false,
@@ -3133,6 +3134,105 @@ describe("AccountForm", () => {
     const form = drawn(new AccountForm({ parent: "Assets" }), ledger(PLAIN));
     form.el.one("hueke-form-name").type("Cash");
     expect(form.hint()).toBe(t("accountForm.exists", { name: "Assets:Cash" }));
+  });
+
+  it("declares an account the ledger only uses, under the one above it", () => {
+    const deep = PLAIN.replace("Expenses:Food ", "Expenses:Food:Lunch ");
+    for (const [text, parent, name] of [
+      [PLAIN, "Expenses", "Food"],
+      [deep, "Expenses:Food", "Lunch"],
+    ] as const) {
+      const form = drawn(new AccountForm({ name: `${parent}:${name}` }), ledger(text));
+      expect(form.field(t("accountForm.parent"))).toEqual([`${parent}×`]);
+      expect(form.el.one("hueke-form-name").value).toBe(name);
+      expect(form.hint()).toBe("");
+      expect(form.preview()).toBe(`account ${parent}:${name}`);
+    }
+  });
+});
+
+describe("DeclareForm", () => {
+  const CODE = t("declare.code");
+  const NAME = t("entity.displayName");
+  const PRECISION = t("commodity.precision");
+  const ALIAS = t("commodity.aliases");
+  const USED = `${DECLARATIONS}
+entity amy
+    display-name Amy
+
+2026-10-11 * "Lunch" @NAT
+    Expenses:Food    1200 JPY
+    Assets:Cash
+`;
+  const commodity = (id?: string): DeclareForm =>
+    new DeclareForm({ kind: "commodity", ...(id !== undefined && { id }) });
+  const entity = (id?: string): DeclareForm =>
+    new DeclareForm({ kind: "entity", ...(id !== undefined && { id }) });
+
+  it("waits for an ID, with the cursor in it", async () => {
+    const form = drawn(commodity(), ledger(USED));
+    expect(form.heading()[1]).toBe(`(${t("declare.commodity")})`);
+    expect(focused(form.el)).toBe(form.el.one("hueke-form-name"));
+    await paused();
+    expect(form.button().disabled).toBe(true);
+    form.el.one("hueke-form-name").type("EUR");
+    await paused();
+    expect(form.button().disabled).toBe(false);
+    expect(form.preview()).toBe("commodity EUR");
+  });
+
+  it("writes what a commodity has, its alias before or after the number", () => {
+    const form = drawn(commodity("JPY"), ledger(USED));
+    form.fill(addText(NAME), "Yen");
+    form.fill(addText(PRECISION), "０");
+    form.fill(addText(ALIAS), "¥");
+    expect(form.preview()).toBe(
+      "commodity JPY\n    display-name Yen\n    precision 0\n    alias ¥ prefix",
+    );
+    form.menu(t("declare.prefix"), t("declare.suffix"));
+    form.edit(addText(t("commodity.item.value")));
+    expect(form.preview()).toBe(
+      "commodity JPY\n    display-name Yen\n    item\n    precision 0\n    alias ¥ suffix",
+    );
+  });
+
+  it("says under the field what Core cannot read", async () => {
+    const form = drawn(commodity("JPY"), ledger(USED));
+    form.fill(addText(PRECISION), "two");
+    await paused();
+    expect(form.problem(PRECISION)).not.toBe("");
+    expect(form.problem(CODE)).toBe("");
+    form.remove("two");
+    form.el.one("hueke-form-name").type("1 2");
+    await paused();
+    expect(form.problem(CODE)).not.toBe("");
+    expect(form.problem(PRECISION)).toBe("");
+  });
+
+  it("asks of an entity only its ID, typed with or without @, and its name", () => {
+    const form = drawn(entity(), ledger(USED));
+    form.el.one("hueke-form-name").type("@bob");
+    form.fill(addText(NAME), "Bob");
+    expect(form.preview()).toBe("entity bob\n    display-name Bob");
+    expect(form.names()).not.toContain(PRECISION);
+  });
+
+  it("says one is there only when it is declared, not when it is used", () => {
+    const hint = (form: DeclareForm): string => drawn(form, ledger(USED)).hint();
+    expect(hint(commodity("JPY"))).toBe("");
+    expect(hint(commodity("NTD"))).toBe(t("accountForm.exists", { name: "NTD" }));
+    expect(hint(entity("NAT"))).toBe("");
+    expect(hint(entity("amy"))).toBe(t("accountForm.exists", { name: "amy" }));
+  });
+
+  it("writes to the root, whatever the file for new records", async () => {
+    const form = drawn(entity("NAT"), withPart(USED), { transactionFile: "part.hueke" });
+    form.fill(addText(NAME), "Nat");
+    await form.write();
+    expect(form.written[0]?.edits.map((e) => e.path)).toEqual(["main.hueke"]);
+    expect(after(form.written[0]?.edits ?? [], "main.hueke")).toContain(
+      "\nentity NAT\n    display-name Nat\n",
+    );
   });
 });
 

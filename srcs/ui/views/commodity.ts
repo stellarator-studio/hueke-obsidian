@@ -41,7 +41,10 @@ export class CommodityInfo implements PopupContent {
       createDiv(el, { cls: "hueke-commodity-name", text: commodity.displayName });
 
     const fact = factList(createEl(el, "dl", { cls: "hueke-facts" }));
-    declaredFact(fact, c.host, t("commodity.declared"), details.place, t("commodity.undeclared"));
+    const { place } = details;
+    declaredFact(fact, c.host, t("commodity.declared"), place, t("commodity.undeclared"), () => {
+      c.popup({ kind: "declareForm", seed: { kind: "commodity", id: this.id } });
+    });
     const parent = commodity.parent;
     if (parent !== undefined)
       fact(t("commodity.parent"), undefined, (dd) => {

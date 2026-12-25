@@ -62,6 +62,9 @@ export class AccountInfo implements PopupContent {
       t("accountInfo.declared"),
       details.place,
       t("accountInfo.undeclared"),
+      () => {
+        c.popup({ kind: "accountForm", seed: { name: this.id } });
+      },
     );
     fact(
       t("accountInfo.type"),

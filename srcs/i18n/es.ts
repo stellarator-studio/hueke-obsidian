@@ -767,6 +767,12 @@ export const es: Messages = {
   "accountForm.opening.desc":
     "Se escribe como aserción de saldo en ese día: la diferencia se compensa con la cuenta de pad.",
   "accountForm.exists": "{name} ya está en el libro.",
+  "declare.add": "Declarar",
+  "declare.commodity": "Nueva mercancía",
+  "declare.entity": "Nueva entidad",
+  "declare.code": "Código",
+  "declare.prefix": "Antes del número",
+  "declare.suffix": "Después del número",
   "reconcile.writeBalance": "Escribir como aserción de saldo",
   "form.done": "Listo",
   "form.meta": "Metadatos",
