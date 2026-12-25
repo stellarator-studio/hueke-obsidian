@@ -6,7 +6,7 @@
 import { compareText, query, type Hueke, type ReconcileView } from "@hueke/hueke";
 import { addDays, monthOf } from "./calendar";
 import { perLedgerKey, transactionIndex } from "./memo";
-import { isMarkable } from "./reconciliation";
+import { isChangeable } from "./periods";
 import { viewsAt } from "./statements";
 
 /** A month an account has something in, "2026-11". */
@@ -26,7 +26,7 @@ const usedMonths = perLedgerKey((ledger: Hueke, account: string): readonly Accou
   };
   for (const p of query(ledger).axis("effective").accounts(account).postings()) {
     const tx = transactions.get(p.transaction);
-    const left = p.status === "none" && tx !== undefined && isMarkable(ledger, tx, p);
+    const left = p.status === "none" && tx !== undefined && isChangeable(ledger, tx);
     add(p.effective.localEnd, left ? 1 : 0);
   }
   for (const b of ledger.balances) if (b.account === account) add(b.effective.localEnd, 0);

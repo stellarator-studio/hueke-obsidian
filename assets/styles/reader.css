@@ -38,8 +38,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The header floats over the view: room for it, as a note leaves. Its buttons open the ledger and
-   edit the file already. */
+/* The header floats over the view: room for it, as a note leaves. */
 .is-phone .hueke-reader {
   padding-top: var(--view-top-spacing-markdown);
 }
@@ -54,10 +53,6 @@
   font-weight: var(--font-normal);
 }
 
-.is-phone .hueke-reader-buttons {
-  display: none;
-}
-
 .hueke-reader-ledger {
   color: var(--text-muted);
   font-size: var(--font-ui-small);
@@ -66,11 +61,6 @@
 
 .hueke-reader-ledger:hover {
   color: var(--text-accent);
-}
-
-.hueke-reader-buttons {
-  display: flex;
-  margin-left: auto;
 }
 
 .hueke-reader-note {

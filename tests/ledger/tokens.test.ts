@@ -39,7 +39,35 @@ describe("tokens", () => {
       ["precision", "keyword"],
       ["0", "number"],
     ]);
-    expect(typed("    ;; memo: first line")).toEqual([[";; memo: first line", "meta"]]);
+    expect(typed("    ;; memo: first line")).toEqual([
+      [";; ", "meta"],
+      ["memo", "key"],
+      [": first line", "meta"],
+    ]);
+  });
+
+  it("colors the key of a metadata where it is declared and where it is written", () => {
+    expect(typed("metadata invoice_date ; as printed")).toEqual([
+      ["metadata", "keyword"],
+      ["invoice_date", "key"],
+      ["; as printed", "comment"],
+    ]);
+    // A key may look like something else.
+    expect(typed("metadata pad")).toEqual([
+      ["metadata", "keyword"],
+      ["pad", "key"],
+    ]);
+    expect(typed("    choice ATM")).toEqual([["choice", "keyword"]]);
+    expect(typed("    Assets:Cash 1 NTD ;;channel:")).toEqual([
+      ["Assets:Cash", "account"],
+      ["1", "number"],
+      [";;", "meta"],
+      ["channel", "key"],
+      [":", "meta"],
+    ]);
+    // Not a key: the colon has no space after it, or there is none; nor in a comment.
+    expect(typed(";; see https://example.com")).toEqual([[";; see https://example.com", "meta"]]);
+    expect(typed("; rule: no key")).toEqual([["; rule: no key", "comment"]]);
   });
 
   it("colors a group ledger's declaration and the shared account's source", () => {

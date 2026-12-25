@@ -9,7 +9,7 @@ import { icon } from "../icons";
 import { ledgerOption, type LedgerOption } from "../panel";
 import { hiddenWith } from "../settings";
 import { button } from "./controls";
-import { openNewLedger } from "./new-ledger";
+import { openNewLedger } from "./forms/new-ledger";
 
 /** What the manager asks of the page. */
 interface LedgerMoves {
@@ -114,8 +114,11 @@ export class LedgerManager {
   /** Saves whether a ledger is listed in the menu; the page is then drawn again. */
   #show(root: string, on: boolean): void {
     if (!on) this.moves.hidden(root);
-    const hiddenLedgers = hiddenWith(this.host.settings(), root, !on);
-    void this.host.update({ hiddenLedgers }, false);
+    const settings = this.host.settings();
+    const hiddenLedgers = hiddenWith(settings, root, !on);
+    // Hidden, it is not what a new page opens on either.
+    const forgotten = !on && settings.lastLedger === root;
+    void this.host.update({ hiddenLedgers, ...(forgotten && { lastLedger: "" }) }, false);
   }
 }
 

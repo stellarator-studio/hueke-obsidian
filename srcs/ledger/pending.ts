@@ -1,14 +1,19 @@
 // What is waiting for something to be done, for the calendar's "To do" part: the planned
-// transactions whose days have passed or come within a week, and the statements not settled whose
-// due dates have or do. Dates, progress and whether a statement is overdue are Core's.
+// transactions whose days have passed or come within a week, the periods of schedules and
+// installment plans nothing is written for whose days have or do, and the statements not settled
+// whose due dates have or do. Dates, progress and whether a period or a statement is overdue are Core's.
 
 import { compareText, type Account, type Amount, type Hueke, type Transaction } from "@hueke/hueke";
 import { addDays } from "./calendar";
 import { perLedgerKey } from "./memo";
+import { unwrittenPeriods, type UnwrittenPeriod } from "./period-list";
 import { billingAccounts, viewsAt } from "./statements";
 
 /** How many days ahead of today something is listed. */
 const DAYS_AHEAD = 7;
+
+/** A day before any period, however long overdue. */
+const EARLIEST = "1900-01-01";
 
 interface Waiting {
   /** A local date: the last day of a planned transaction, or a statement's due date. */
@@ -17,12 +22,16 @@ interface Waiting {
   readonly overdue: boolean;
 }
 
-export interface PlannedTransaction extends Waiting {
+interface PlannedTransaction extends Waiting {
   readonly kind: "planned";
   readonly transaction: Transaction;
 }
 
-export interface DueStatement extends Waiting {
+interface DuePeriod extends UnwrittenPeriod {
+  readonly kind: "period";
+}
+
+interface DueStatement extends Waiting {
   readonly kind: "statement";
   readonly account: Account;
   /** The period's label, which names the statement. */
@@ -31,7 +40,7 @@ export interface DueStatement extends Waiting {
   readonly remaining: Amount;
 }
 
-export type Pending = PlannedTransaction | DueStatement;
+export type Pending = PlannedTransaction | DuePeriod | DueStatement;
 
 /** What is waiting as of `today`, a local date, by date, so what is overdue comes first. */
 export const pendingAt = perLedgerKey((ledger: Hueke, today: string): readonly Pending[] => {
@@ -41,10 +50,23 @@ export const pendingAt = perLedgerKey((ledger: Hueke, today: string): readonly P
     if (transaction.occurrence !== "planned" || localDate > last) return [];
     return [{ kind: "planned", date: localEnd, overdue: localEnd < today, transaction }];
   });
-  return [...planned, ...dueStatements(ledger, today, last)].sort((a, b) =>
-    compareText(a.date, b.date),
-  );
+  return [
+    ...planned,
+    ...duePeriods(ledger, today, last),
+    ...dueStatements(ledger, today, last),
+  ].sort((a, b) => compareText(a.date, b.date));
 });
+
+/** Each rule's periods overdue, and its next one when that is due by `last`. */
+function duePeriods(ledger: Hueke, today: string, last: string): DuePeriod[] {
+  const coming = new Set<string>();
+  return unwrittenPeriods(ledger, EARLIEST, last, today).flatMap((x): DuePeriod[] => {
+    const { id } = x.rule.record;
+    if (!x.overdue && coming.has(id)) return [];
+    if (!x.overdue) coming.add(id);
+    return [{ kind: "period", ...x }];
+  });
+}
 
 /**
  * The closed statements not settled and due by `last`. A statement's amount takes in what the ones

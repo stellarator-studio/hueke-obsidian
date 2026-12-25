@@ -1,14 +1,6 @@
-import { Hueke, parse } from "@hueke/hueke";
 import { describe, expect, it } from "vitest";
 import { fileTree, type FileNode } from "../../srcs/ledger/files";
-
-/** A ledger from several modules; `main.hueke` is the root. */
-function ledgerOf(files: Readonly<Record<string, string>>): Hueke {
-  const hueke = new Hueke();
-  for (const [path, text] of Object.entries(files)) hueke.load(path, parse(path, text));
-  hueke.init("main.hueke");
-  return hueke;
-}
+import { ledgerOf } from "../helpers";
 
 /** Each file with its depth, in tree order. */
 function outline(nodes: readonly FileNode[], depth = 0): string[] {

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { mixedParts, reducedFraction, roundedValue, shownName } from "../../srcs/ledger/format";
-import { diagnosticPlace } from "../../srcs/ledger/place";
-import { postingRows } from "../../srcs/ledger/rows";
-import { statusOf } from "../../srcs/ledger/status";
-import { check, formatText, query, valueText, type Commodity, type Hueke } from "@hueke/hueke";
-import { DECLARATIONS, ledger } from "../helpers";
+import {
+  mixedParts,
+  reducedFraction,
+  roundedUnitPrice,
+  roundedValue,
+  shownName,
+} from "../../srcs/ledger/format";
+import { formatText, valueText } from "@hueke/hueke";
+import { commodityOf, DECLARATIONS, ledger } from "../helpers";
 
 describe("valueText", () => {
   it("pads to the commodity's precision and groups thousands", () => {
@@ -71,45 +74,19 @@ describe("roundedValue", () => {
   });
 });
 
-describe("postingRows", () => {
-  const hueke = ledger(`${DECLARATIONS}
-2026-10-11 * "Lunch" @NAT
-    Expenses:Food                   600 NTD
-    Assets:Receivable:lunch-1011    400 NTD
-    Assets:Cash                   -1000 NTD
+describe("roundedUnitPrice", () => {
+  const price = (value: string): string =>
+    roundedUnitPrice(ledger(DECLARATIONS), { value, commodity: "NTD" });
 
-2026-10-12 ! "Planned"
-    Expenses:Food     100 NTD
-    Assets:Cash      -100 NTD
-`);
-
-  it("gives each posting its date on the axis and its transaction", () => {
-    const rows = postingRows(hueke, query(hueke).accounts("Assets:Cash").postings(), "effective");
-    expect(rows.map((r) => [r.date, r.transaction.description])).toEqual([["2026-10-11", "Lunch"]]);
+  it("keeps four places more than the commodity's precision", () => {
+    expect(price("0.2164")).toBe("0.2164");
+    expect(price("1/3")).toBe("0.3333");
+    expect(price("4992.6")).toBe("4,992.6");
   });
-});
 
-describe("statusOf", () => {
-  const hueke = ledger(`${DECLARATIONS}
-2026-10-11 * "Cleared"
-    Expenses:Food     100 NTD
-    Assets:Cash      -100 NTD
-
-2026-10-12 "Pending"
-    Expenses:Food     100 NTD
-    Assets:Cash      -100 NTD
-
-2026-10-13 ! "Planned"
-    Expenses:Food     100 NTD
-    Assets:Cash      -100 NTD
-`);
-
-  it("tells cleared, pending and planned transactions apart", () => {
-    expect(hueke.transactions.map((tx) => [tx.description, statusOf(tx)])).toEqual([
-      ["Cleared", "cleared"],
-      ["Pending", "pending"],
-      ["Planned", "planned"],
-    ]);
+  it("gives one too small for those places its first digits, not 0", () => {
+    expect(price("0.0000123456")).toMatch(/^0\.00001\d+$/);
+    expect(price("0")).toBe("0");
   });
 });
 
@@ -127,25 +104,6 @@ entity NAT
     expect(shownName(hueke, true).account("Assets:Cash")).toBe("Assets:Cash");
   });
 });
-
-describe("diagnosticPlace", () => {
-  it("gives the line and column of a diagnostic", () => {
-    const hueke = ledger(`${DECLARATIONS}
-2026-10-12 * "Unbalanced"
-    Expenses:Food     100 NTD
-    Assets:Cash       -90 NTD
-`);
-    const [d] = check(hueke).filter((x) => x.code === "txn.unbalanced");
-    expect(d && diagnosticPlace(hueke, d)).toEqual({ source: "main.hueke", line: 15, column: 1 });
-  });
-});
-
-/** A commodity of a ledger, failing the test when there is none. */
-function commodityOf(hueke: Hueke, id: string): Commodity {
-  const commodity = hueke.commodities.find((c) => c.id === id);
-  if (!commodity) throw new Error(`no commodity ${id}`);
-  return commodity;
-}
 
 describe("formatText", () => {
   it("replaces every placeholder, as often as it is written, with the sign before the text", () => {

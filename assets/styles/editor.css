@@ -31,6 +31,12 @@
   font-style: italic;
 }
 
+/* What a metadata says is told by its key, which stands out from the value. */
+.hueke-tok-key {
+  color: var(--text-muted);
+  font-weight: var(--font-semibold);
+}
+
 .hueke-tok-string {
   color: var(--hueke-syntax-string);
 }
@@ -86,4 +92,11 @@
 
 .hueke-diag-info {
   text-decoration-color: var(--text-faint);
+}
+
+/* A name listed while typing: as a picker's row, in Obsidian's popup. */
+.suggestion-item.hueke-completion {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
 }

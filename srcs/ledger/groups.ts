@@ -3,20 +3,20 @@
 // carries `system:shared`, and its source is the group ledger's file.
 
 import {
+  compareTime,
   pairedPostings as pairsOf,
   timeOnAxis,
   type Axis,
   type Diagnostic,
   type GroupRow,
   type GroupLedger,
-  type Hueke,
+  Hueke,
   type Id,
   type ModuleData,
   type Posting,
   type Transaction,
 } from "@hueke/hueke";
-import { perLedger, transactionIndex } from "./memo";
-import { compareTimes } from "./rows";
+import { perLedger, perLedgerKey, transactionIndex } from "./memo";
 
 type Time = Transaction["effective"];
 
@@ -36,7 +36,7 @@ export const groupOfTag = (ledger: Hueke, key: string): GroupLedger | undefined 
  * Core's order of times; rows of one time stay in written order.
  */
 export const groupRowsByTime = (g: GroupLedger): GroupRow[] =>
-  [...g.rows].sort((a, b) => compareTimes(a.effective, b.effective));
+  [...g.rows].sort((a, b) => compareTime(a.effective, b.effective));
 
 /** A day of the group table: the rows listed under it, each with its time of day if written. */
 interface GroupDay {
@@ -174,10 +174,26 @@ export function pairedPostings(
         ? -1
         : out.findIndex((p) => {
             const t = timeOf(p);
-            return t !== undefined && compareTimes(t, time) > 0;
+            return t !== undefined && compareTime(t, time) > 0;
           });
     if (at < 0) out.push(one);
     else out.splice(at, 0, one);
   }
   return out;
 }
+
+/**
+ * The ledger whose names the module at `source` is written with: this one for its own modules; for
+ * a group ledger's, that group ledger by itself, as its accounts and entities are its own.
+ * Undefined for a module of neither.
+ */
+export const ledgerOfModule = perLedgerKey((ledger: Hueke, source: string): Hueke | undefined => {
+  if (ledger.modules.includes(source)) return ledger;
+  for (const { path } of ledger.groups) {
+    const own = new Hueke();
+    for (const [at, module] of ledger.data) own.load(at, module);
+    own.init(path);
+    if (own.modules.includes(source)) return own;
+  }
+  return undefined;
+});

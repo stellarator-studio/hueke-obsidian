@@ -11,10 +11,11 @@ import { t } from "../../i18n";
 import type { Posting } from "@hueke/hueke";
 import { weekdayOf } from "../../ledger/calendar";
 import type { Presenter } from "../../ledger/display";
-import { priceText } from "../../ledger/notes";
+import { priceText, rateText } from "../../ledger/notes";
 import type { StatusKind } from "../../ledger/status";
 import { drawInSteps, type Steps } from "./steps";
 import { activatable, createDiv, createSpan } from "../dom";
+import { toneClasses, type Tone } from "./figures";
 import { statusIcon } from "./status";
 import { amountInto, entityChip, zoneChip, type ChipEntity } from "./controls";
 
@@ -141,7 +142,7 @@ export interface Figure {
    * "positive" or "negative", or "neutral" for a figure with no sign; blue and orange with
    * `colorBlind`.
    */
-  readonly tone?: "positive" | "negative" | "neutral";
+  readonly tone?: Tone;
   readonly colorBlind?: boolean;
   /** Small text over the figure, such as what was given in an exchange. */
   readonly lead?: string;
@@ -158,7 +159,7 @@ export interface Figure {
 interface FigurePart {
   readonly text: string;
   readonly negative: boolean;
-  readonly tone?: "positive" | "negative" | "neutral";
+  readonly tone?: Tone;
 }
 
 export interface CardLine {
@@ -235,17 +236,14 @@ export function linkMark(el: HTMLElement, m: LinkMark, inline = false): void {
   if (!open) return;
   mark.classList.add("hueke-link");
   mark.setAttribute("title", t("popup.linked"));
-  mark.addEventListener("click", (ev) => {
-    ev.stopPropagation();
-    open();
-  });
+  activatable(mark, open, "link", { inside: true });
 }
 
 export type CardEntity = ChipEntity;
 
 /**
- * A chip in place of a card's state, naming a record that is not an ordinary transaction, such as
- * a Balance assertion: its keyword, in a color of its kind.
+ * A chip after a card's state, naming what kind of record it is, such as a Balance assertion or a
+ * period of a schedule: its keyword or name, in a color of its kind.
  */
 export interface CardKind {
   readonly text: string; // "balance"
@@ -257,14 +255,16 @@ export interface CardKind {
 
 export interface Card {
   readonly status?: StatusKind;
-  /** Drawn in place of the state. */
+  /** Drawn after the state. */
   readonly kind?: CardKind;
+  /** What else to say of the state, after the kind, such as that a period is overdue. */
+  readonly due?: { readonly text: string; readonly overdue: boolean };
   readonly time?: string; // time of day, "12:30"
   /** The time's zone, as a chip before the time, when it is not the ledger's. */
   readonly zone?: string;
   /** What the record is linked to, after the time and the entities. */
   readonly link?: LinkMark;
-  /** The transaction's primary tag as a chip after the time, `^travel`, when the card shows it. */
+  /** The transaction's primary tag as a chip at the top right, `^travel`, when the card shows it. */
   readonly primaryTag?: string;
   readonly title: string;
   readonly cls?: string;
@@ -276,9 +276,13 @@ export interface Card {
   readonly price?: string;
   /**
    * Metadata values on one faint line under the title, such as those an account's `view_meta`
-   * names, each as `key: value`; the whole line is the tooltip.
+   * names, each as `name: value`; the whole line is the tooltip, with the keys as written.
    */
-  readonly fields?: readonly { readonly key: string; readonly value: string }[];
+  readonly fields?: readonly {
+    readonly key: string;
+    readonly name: string;
+    readonly value: string;
+  }[];
   /** Comments, shown in part. */
   readonly note?: string;
   /** Entity references, shown after the time; each can open the entity. */
@@ -311,7 +315,7 @@ export interface Card {
 export function kindChip(parent: HTMLElement, kind: CardKind, inline = false): HTMLElement {
   if (inline) parent = createSpan(parent, { cls: "hueke-obligation-mark" });
   return createSpan(parent, {
-    cls: `hueke-chip hueke-kind ${kind.cls}`,
+    cls: `hueke-chip hueke-kind hueke-framed ${kind.cls}`,
     text: kind.text,
     ...(kind.title !== undefined && { attr: { title: kind.title } }),
   });
@@ -324,20 +328,24 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
   activatable(box, c.onOpen, "button");
   const meta = createDiv(box, { cls: "hueke-card-meta" });
   const when = createDiv(meta, { cls: "hueke-card-when" });
+  if (c.status) statusIcon(when, c.status);
   if (c.kind) kindChip(when, c.kind);
-  else if (c.status) statusIcon(when, c.status);
+  if (c.due) createSpan(when, { cls: c.due.overdue ? "hueke-error" : "", text: c.due.text });
   if (c.zone !== undefined) zoneChip(when, c.zone);
   if (c.time !== undefined) createSpan(when, { cls: "hueke-card-time", text: c.time });
-  if (c.primaryTag !== undefined)
-    createSpan(when, {
-      cls: "hueke-chip hueke-primary-tag",
-      text: c.primaryTag,
-      attr: { title: t("transaction.primaryTag") },
-    });
   for (const e of c.entities ?? []) entityChip(when, e);
   if (c.link) linkMark(when, c.link);
-  if (c.running) figure(meta, c.running, "hueke-card-running");
-  else if (when.childElementCount === 0) meta.remove();
+  // A transaction has one primary tag at most: at the top right, before a running balance.
+  if (c.primaryTag !== undefined || c.running) {
+    const side = createSpan(meta, { cls: "hueke-card-side" });
+    if (c.primaryTag !== undefined)
+      createSpan(side, {
+        cls: "hueke-chip hueke-primary-tag",
+        text: c.primaryTag,
+        attr: { title: t("transaction.primaryTag") },
+      });
+    if (c.running) figure(side, c.running, "hueke-card-running");
+  } else if (when.childElementCount === 0) meta.remove();
 
   const head = createDiv(box, { cls: "hueke-card-head" });
   // With no title, "(no description)", faint.
@@ -349,8 +357,12 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
   if (c.figure) figure(head, c.figure, c.total ? "hueke-card-total" : "");
   if (c.fields !== undefined && c.fields.length > 0) {
     // A value written on several lines is one line here.
-    const text = c.fields.map((f) => `${f.key}: ${f.value.replace(/\s*\n\s*/g, " ")}`).join(" · ");
-    createDiv(box, { cls: "hueke-card-fields", text, attr: { title: text } });
+    const fields = c.fields.map((f) => ({ ...f, value: f.value.replace(/\s*\n\s*/g, " ") }));
+    createDiv(box, {
+      cls: "hueke-card-fields",
+      text: fields.map((f) => `${f.name}: ${f.value}`).join(" · "),
+      attr: { title: fields.map((f) => `${f.key}: ${f.value}`).join(" · ") },
+    });
   }
   if (c.price !== undefined) createDiv(box, { cls: "hueke-card-price", text: c.price });
   if (c.note !== undefined && c.note !== "")
@@ -361,10 +373,10 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
   if (accounts.length + chips.length + borrowed.length > 0) {
     const row = createDiv(box, { cls: "hueke-card-chips" });
     for (const a of accounts) linkChip(row, a, "hueke-account-chip");
-    for (const x of chips) createSpan(row, { cls: "hueke-chip hueke-card-label", text: x });
+    for (const x of chips) createSpan(row, { cls: "hueke-card-item", text: x });
     for (const x of borrowed)
       createSpan(row, {
-        cls: "hueke-chip hueke-chip-borrowed",
+        cls: "hueke-card-item is-borrowed",
         text: x.text,
         attr: { title: x.title },
       });
@@ -444,8 +456,7 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
     const lineEntities = line.entities ?? [];
     if (lineChips.length + lineEntities.length > 0) {
       const chipsEl = createDiv(box, { cls: "hueke-card-chips hueke-card-line-chips" });
-      for (const x of lineChips)
-        createSpan(chipsEl, { cls: "hueke-chip hueke-card-label", text: x });
+      for (const x of lineChips) createSpan(chipsEl, { cls: "hueke-card-item", text: x });
       for (const e of lineEntities) entityChip(chipsEl, e);
     }
   }
@@ -465,10 +476,7 @@ function accountName(el: HTMLElement, text: string, onOpen: (() => void) | undef
   const name = createSpan(el, { cls: "hueke-card-account-name", text });
   if (!onOpen) return;
   name.classList.add("hueke-link", "hueke-card-account-link");
-  name.addEventListener("click", (ev) => {
-    ev.stopPropagation();
-    onOpen();
-  });
+  activatable(name, onOpen, "link", { inside: true });
 }
 
 /** A chip of the class `kind`; with `onOpen` it opens that, not the card. */
@@ -482,10 +490,7 @@ function linkChip(el: HTMLElement, a: CardEntity, kind: string): void {
   const open = a.onOpen;
   if (!open) return;
   chip.classList.add("hueke-link");
-  chip.addEventListener("click", (ev) => {
-    ev.stopPropagation();
-    open();
-  });
+  activatable(chip, open, "link", { inside: true });
 }
 
 /**
@@ -506,8 +511,8 @@ export function withPrice(
 /** A posting's cost and price as Core gives them, totals, as a card writes them. */
 function totalsText(p: Posting, show: Presenter): string | undefined {
   const parts = [
-    ...(p.cost ? [`{{${show.amount(p.cost)}}}`] : []),
-    ...(p.price ? [`@@ ${show.amount(p.price)}`] : []),
+    ...(p.cost ? [rateText("cost", "total", show.amount(p.cost))] : []),
+    ...(p.price ? [rateText("price", "total", show.amount(p.price))] : []),
   ];
   return parts.length > 0 ? parts.join(" ") : undefined;
 }
@@ -518,23 +523,12 @@ function toneClass(f: Pick<Figure, "tone" | "negative" | "colorBlind">): string 
   return toneClasses(f.tone, f.colorBlind === true);
 }
 
-/**
- * The classes of a tone, the heatmap's colors, blue and orange for the color-blind; none if
- * neutral.
- */
-export function toneClasses(
-  tone: "positive" | "negative" | "neutral",
-  colorBlind: boolean,
-): string {
-  return ` hueke-tone-${tone}${colorBlind ? " is-color-blind" : ""}`;
-}
-
 /** Draws a figure in the cards' type of amounts. */
 export const drawFigure = (el: HTMLElement, f: Figure): void => {
   figure(el, f, "");
 };
 
-function figure(el: HTMLElement, f: Figure, cls: string): void {
+export function figure(el: HTMLElement, f: Figure, cls: string): void {
   const span = createSpan(el, {
     cls: `hueke-amount ${cls}${f.parts ? "" : toneClass(f)}${f.derived === true ? " hueke-derived" : ""}`,
     ...((f.derived === true || f.exact !== undefined) && {

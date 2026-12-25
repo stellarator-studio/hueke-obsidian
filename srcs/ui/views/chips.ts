@@ -4,15 +4,18 @@
 // So a form shows what it holds in a few lines, and a field only while it is used.
 
 import { t } from "../../i18n";
+import type { PickerItem } from "../items";
 import { activatable, clear, createDiv, createEl, createSpan } from "../dom";
 import type { Host } from "../host";
+import { icon } from "../icons";
 import type { LineParts } from "../../ledger/breakdown-lines";
 import { clockNow, halfWidth, readClock, typedAmount } from "../../ledger/input";
+import { RATE_MARKS } from "../../ledger/notes";
 import { zoneName } from "../../ledger/timeline";
-import { amountInto, button } from "./controls";
+import { amountInto, button, iconButton, tabStrip } from "./controls";
 import { choicePicker, type ChoiceOptions } from "./pickers/choice";
 import { clockWheel } from "./pickers/clock";
-import { onTyping, type PickerItem } from "./pickers/items";
+import { onTyping } from "./pickers/items";
 import { bottomSheet, isTouch, keepFocus, sheetPicker } from "./pickers/sheet";
 import { suggestInput } from "./pickers/suggest";
 
@@ -185,6 +188,8 @@ interface ValueChipOptions {
   readonly edit?: () => void;
   /** Its ×; without it the value stays. */
   readonly remove?: () => void;
+  /** A small ▾ at its end: pressing it opens a list or a menu. */
+  readonly arrow?: boolean;
 }
 
 /** A chip of a value. */
@@ -209,7 +214,20 @@ export function valueChip(parent: HTMLElement, text: string, o: ValueChipOptions
     });
   }
   if (o.remove) removeMark(chip, o.remove);
+  if (o.arrow) icon(createSpan(chip, { cls: "hueke-menu-chevron" }), "chevron-down");
   return chip;
+}
+
+/**
+ * Room for a × where a chip has none, unseen, so amounts in a column end where the others' numbers
+ * do.
+ */
+function unremovable(chip: HTMLElement): void {
+  createSpan(chip, {
+    cls: "hueke-chip-remove hueke-chip-spacer",
+    text: "×",
+    attr: { "aria-hidden": "true" },
+  });
 }
 
 /** The × after a value, which takes it away. */
@@ -233,6 +251,17 @@ export interface ChipFieldOptions extends AddPlace {
   readonly oneByOne?: boolean;
   /** The value has no ×, such as a posting's account: choosing again replaces it. */
   readonly fixed?: boolean;
+  /** A small ▾ at the end of a value's chip, as where it stands alone as a setting. */
+  readonly arrow?: boolean;
+  /** Choosing an item covers the items under it; a chip pressed then opens the whole list. */
+  readonly nested?: boolean;
+  /** A tree gone through one level at a time, with the name of its top. */
+  readonly levels?: string;
+  /** Adds an item there is none for in a way of its own; `take` then chooses it. */
+  readonly newItem?: {
+    readonly text: string;
+    run(name: string, take: (id: string) => void): void;
+  };
   /** Whether a text no item has can be a new value; it can by default. */
   readonly create?: boolean;
   readonly cls?: string;
@@ -250,12 +279,63 @@ export interface ChipFieldOptions extends AddPlace {
    * On a touch screen the list opens in a sheet with this title, at the bottom of the window, in
    * place of the chip.
    */
-  readonly sheet?: string;
-  /** How a value is written on its chip, such as `@NAT`; the value itself by default. */
+  readonly sheet: string;
+  /**
+   * How a value is written on its chip, such as `@NAT`; by default as its item is labelled, or
+   * itself without one; of a tree gone through by `levels`, itself.
+   */
   readonly label?: (id: string) => string;
   onChange(selected: readonly string[]): void;
   /** For one value: runs once it is chosen and its chip is back, such as to ask for the next. */
   onChosen?(): void;
+}
+
+/** The least width of a field laid over its chip, in pixels: room to type and to read the list. */
+const OVER_WIDTH = 288;
+
+/** Where a box's chips are, though the box itself takes no room among them; none without any. */
+function chipsBox(box: HTMLElement): Rect | undefined {
+  const rects = [...box.children].map((x) => x.getBoundingClientRect()).filter((r) => r.width > 0);
+  if (rects.length === 0) return undefined;
+  const left = Math.min(...rects.map((r) => r.left));
+  const top = Math.min(...rects.map((r) => r.top));
+  return {
+    left,
+    width: Math.max(...rects.map((r) => r.right)) - left,
+    height: Math.max(...rects.map((r) => r.bottom)) - top,
+  };
+}
+
+interface Rect {
+  readonly left: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * Keeps a field's box as large as the chips it held, `chip`, and lays its search list over it,
+ * wider where the chips are narrow, but within the form or the row it is in.
+ */
+function over(box: HTMLElement, chip: Rect): void {
+  const picker = box.querySelector<HTMLElement>(":scope > .hueke-picker");
+  if (!picker) return;
+  box.classList.add("is-over");
+  box.style.width = `${String(chip.width)}px`;
+  box.style.height = `${String(chip.height)}px`;
+  const room = (box.closest(".hueke-form") ?? box.parentElement)?.getBoundingClientRect();
+  const width = Math.min(Math.max(chip.width, OVER_WIDTH), room ? room.width : Infinity);
+  // Moved back where it would reach past the room's end.
+  const shift = room ? Math.min(0, room.right - (chip.left + width)) : 0;
+  picker.style.width = `${String(width)}px`;
+  picker.style.left = `${String(shift)}px`;
+}
+
+/** Puts a box back as its chips need it. */
+function unover(box: HTMLElement): void {
+  if (!box.classList.contains("is-over")) return;
+  box.classList.remove("is-over");
+  box.style.removeProperty("width");
+  box.style.removeProperty("height");
 }
 
 /**
@@ -267,23 +347,42 @@ export function chipField(parent: HTMLElement, o: ChipFieldOptions): Place {
   let selected = [...o.selected];
   /** The value whose chip was pressed, which the next chosen replaces; none to add one. */
   let replaced: string | undefined;
-  const label = (id: string): string => o.label?.(id) ?? id;
+  const item = (id: string): PickerItem | undefined => o.items.find((i) => i.id === id);
+  const label = o.label ?? ((id) => (o.levels === undefined ? (item(id)?.label ?? id) : id));
   const change = (next: readonly string[]): void => {
     selected = [...next];
     o.onChange(selected);
   };
   /** The search list, which ends by bringing the chips back: at once when chosen, or by `leave`. */
-  const list = (p: InnerPlace, leave: () => void): Omit<ChoiceOptions, "inline" | "open"> => {
+  const list = (p: InnerPlace, leave: () => void): ChoiceOptions => {
     let chosen = false;
     const now = replaced;
     const one = o.single === true || o.oneByOne === true || now !== undefined;
     /** One of several: the others are not offered again. */
     const alone = o.oneByOne === true || now !== undefined;
+    const { newItem } = o;
+    const take = (id: string): void => {
+      change(o.single ? [id] : [...new Set([...selected, id])]);
+      p.close();
+      o.onChosen?.();
+    };
     return {
       items: alone ? o.items.filter((i) => i.id === now || !selected.includes(i.id)) : o.items,
       selected: now !== undefined ? [now] : o.fixed || o.oneByOne ? [] : selected,
       placeholder: t("picker.search"),
       create: o.create !== false,
+      ...(o.nested && { nested: true }),
+      ...(o.levels !== undefined && { levels: o.levels }),
+      ...(newItem && {
+        newItem: {
+          text: newItem.text,
+          run: (name) => {
+            newItem.run(name, take);
+          },
+        },
+      }),
+      // Not in the field, so typing goes at once; marked in the list.
+      ...(o.fixed && selected[0] !== undefined && { now: selected[0] }),
       label,
       ...(o.read && { read: o.read }),
       ...(o.problem && { problem: o.problem }),
@@ -329,27 +428,37 @@ export function chipField(parent: HTMLElement, o: ChipFieldOptions): Place {
       return;
     }
     valueChip(p.box, label(id), {
-      title: id,
+      // Not the value itself: an obligation's own name is never shown.
+      title: item(id)?.title ?? label(id),
       ...(o.chip !== undefined && { cls: o.chip }),
       ...(o.marker && { marker: o.marker(id) }),
       ...(open && { edit }),
       ...(open && !o.fixed && { remove }),
+      ...(open && o.arrow && { arrow: true }),
     });
   };
+  /** Opens the list as a press on a chip does, for the value pressed: in a sheet on touch. */
+  const show = (p: InnerPlace, id?: string): void => {
+    replaced = o.single || o.nested ? undefined : id;
+    if (!isTouch(p.box)) {
+      // One value's field lies over its chip, which keeps its place: nothing around it moves.
+      const chip = o.single ? chipsBox(p.box) : undefined;
+      p.open();
+      if (chip) over(p.box, chip);
+      return;
+    }
+    sheetPicker(
+      p.box,
+      o.sheet,
+      list(p, () => {
+        p.close();
+      }),
+    );
+  };
   const chips = (p: InnerPlace): void => {
+    unover(p.box);
     const open = (id?: string): void => {
-      replaced = o.single ? undefined : id;
-      if (o.sheet === undefined || !isTouch(p.box)) {
-        p.open();
-        return;
-      }
-      sheetPicker(
-        p.box,
-        o.sheet,
-        list(p, () => {
-          p.close();
-        }),
-      );
+      show(p, id);
     };
     for (const id of selected) drawValue(p, id, open);
     if (!o.single || selected.length === 0)
@@ -366,13 +475,18 @@ export function chipField(parent: HTMLElement, o: ChipFieldOptions): Place {
       ...list(p, () => {
         p.leave();
       }),
-      inline: true,
-      open: true,
     });
     if (alone) for (const id of selected.slice(at + 1)) drawValue(p, id);
     return undefined;
   };
-  return inPlace(parent, o.cls, chips, field, o.adds);
+  const place = inPlace(parent, o.cls, chips, field, o.adds);
+  // Opened from elsewhere, as by its dashed chip.
+  return {
+    box: place.box,
+    open: () => {
+      show(place);
+    },
+  };
 }
 
 interface TextChipOptions extends AddPlace {
@@ -451,7 +565,7 @@ export function textChip(parent: HTMLElement, o: TextChipOptions): Place {
   );
 }
 
-interface NoteFieldOptions extends AddPlace {
+interface NoteFieldOptions {
   /** The text, a comment a line. */
   readonly value: string;
   readonly field: string;
@@ -525,52 +639,6 @@ export function noteInput(
     close();
   });
   return text;
-}
-
-/**
- * Comments, over as many lines as they take: shown as a card shows them, set off by a bar, and
- * typed in a field that grows with them.
- */
-export function noteField(parent: HTMLElement, o: NoteFieldOptions): Place {
-  let { value } = o;
-  const set = (next: string): void => {
-    value = next;
-    o.onChange(next);
-  };
-  const fields = (el: HTMLElement, close: () => void): void => {
-    const text = noteInput(el, { value, field: o.field, onChange: set }, 2, close);
-    text.focus({ preventScroll: el.closest(".hueke-sheet") !== null });
-    text.setSelectionRange(value.length, value.length);
-  };
-  const chips = (p: InnerPlace): void => {
-    const open = (): void => {
-      if (isTouch(p.box)) inSheet(p, o.field, fields);
-      else p.open();
-    };
-    if (value === "") {
-      addChip(p.adds, addText(o.field), open);
-      return;
-    }
-    const note = createDiv(p.box, { cls: "hueke-form-note" });
-    const shown = createDiv(note, { cls: "hueke-note-block hueke-chip-edit", text: value });
-    activatable(shown, open, "button");
-    removeMark(note, () => {
-      set("");
-      p.close();
-    });
-  };
-  return inPlace(
-    parent,
-    "hueke-form-notes",
-    chips,
-    (p): undefined => {
-      fields(p.box, () => {
-        p.close();
-      });
-      return undefined;
-    },
-    o.adds,
-  );
 }
 
 /**
@@ -745,6 +813,10 @@ interface MetaChipOptions {
   /** The keys the ledger uses, and the values it gives one. */
   keys(): readonly PickerItem[];
   values(key: string): readonly PickerItem[];
+  /** The name a key is shown by. */
+  name(key: string): string;
+  /** Whether only the values listed for a key will do. */
+  listed(key: string): boolean;
   onChange(key: string, value: string): void;
 }
 
@@ -760,6 +832,12 @@ export function metaChip(parent: HTMLElement, o: MetaChipOptions): Place {
     o.onChange(key, value);
   };
   const fields = (el: HTMLElement, close: () => void): void => {
+    // Kept while the field is there: every file of a large vault is much to list at each letter.
+    let offered: { key: string; items: readonly PickerItem[] } | undefined;
+    const values = (): readonly PickerItem[] => {
+      if (offered?.key !== key) offered = { key, items: o.values(key) };
+      return offered.items;
+    };
     const typed = (): void => {
       set(halfWidth(name.value), text.value.trim());
     };
@@ -783,7 +861,11 @@ export function metaChip(parent: HTMLElement, o: MetaChipOptions): Place {
           value,
           label,
           cls,
-          items: () => o.values(key),
+          // The key may change while this is there.
+          get listed() {
+            return o.listed(key);
+          },
+          items: values,
           onInput: typed,
           onChoose: close,
         });
@@ -805,7 +887,8 @@ export function metaChip(parent: HTMLElement, o: MetaChipOptions): Place {
   };
   const chips = (p: InnerPlace): void => {
     if (key === "" && value === "") return;
-    valueChip(p.box, `${key}: ${value}`, {
+    valueChip(p.box, `${o.name(key)}: ${value}`, {
+      title: `${key}: ${value}`,
       edit: () => {
         place.open();
       },
@@ -891,7 +974,7 @@ function amountInputs(el: HTMLElement, o: AmountInputsOptions, close: () => void
 }
 
 /** An amount Core fills in where none is typed, as a card shows it. */
-interface FilledAmount {
+export interface FilledAmount {
   readonly value: string;
   readonly commodity: string;
   readonly negative: boolean;
@@ -954,6 +1037,7 @@ export function amountChip(parent: HTMLElement, o: AmountChipOptions): AmountPla
     add.setAttribute("title", t("form.filledIn"));
     const text = createSpan(add, { cls: "hueke-chip-text hueke-form-filled" });
     draw(text, filled.value, filled.commodity, filled.negative);
+    unremovable(add);
   };
   const fields = (el: HTMLElement, close: () => void): void => {
     amountInputs(
@@ -1012,13 +1096,9 @@ interface RateChipOptions extends AddPlace {
   readonly usual: string;
   commodities(): readonly PickerItem[];
   onChange(value: Rate): void;
+  /** Swaps it with the posting's amount, from a button beside it while it has a value. */
+  readonly swap?: () => void;
 }
-
-/** What a price or a cost is written in, before and after its amount. */
-const RATE_MARKS = {
-  price: { unit: ["@ ", ""], total: ["@@ ", ""] },
-  cost: { unit: ["{", "}"], total: ["{{", "}}"] },
-} as const;
 
 /** A price or a cost as the ledger writes it, `@ 32.1 NTD`; typed with what it is for beside it. */
 export function rateChip(parent: HTMLElement, o: RateChipOptions): Place {
@@ -1029,14 +1109,21 @@ export function rateChip(parent: HTMLElement, o: RateChipOptions): Place {
     o.onChange(value);
   };
   const fields = (el: HTMLElement, close: () => void): void => {
-    const kind = createEl(el, "select", { cls: "dropdown", attr: { "aria-label": name } });
-    for (const k of ["unit", "total"] as const)
-      createEl(kind, "option", { value: k, text: t(`form.rate.${k}`) });
-    kind.value = value.kind;
-    kind.addEventListener("change", () => {
-      set({ kind: kind.value === "total" ? "total" : "unit" });
-    });
-    onDone(kind, close, ["Escape"]);
+    const kinds = createDiv(el, { cls: "hueke-form-rate", attr: { "aria-label": name } });
+    const drawKinds = (): void => {
+      const focused = kinds.contains(kinds.ownerDocument.activeElement);
+      clear(kinds);
+      const tabs = (["unit", "total"] as const).map((k) => [k, t(`form.rate.${k}`)] as const);
+      const strip = tabStrip(kinds, tabs, value.kind, (kind) => {
+        set({ kind: kind === "total" ? "total" : "unit" });
+        drawKinds();
+      });
+      if (focused) strip.querySelector<HTMLElement>(".is-active")?.focus();
+    };
+    drawKinds();
+    // Pressed while the amount is typed, the focus and the keyboard stay with the amount.
+    keepFocus(kinds);
+    onDone(kinds, close, ["Escape"]);
     const commodity = value.commodity === "" && value.number === "" ? o.usual : value.commodity;
     amountInputs(
       el,
@@ -1064,11 +1151,13 @@ export function rateChip(parent: HTMLElement, o: RateChipOptions): Place {
     }
     const [before, after] = RATE_MARKS[o.what][value.kind];
     valueChip(p.box, "", {
+      cls: `hueke-rate-${o.what}`,
       title: `${name}: ${t(`form.rate.${value.kind}`)}`,
       draw: (el) => {
-        el.append(before);
+        // Its marks in the editor's color of them.
+        createSpan(el, { cls: "hueke-rate-mark", text: before });
         amountInto(createSpan(el), `${value.number} ${value.commodity}`.trim());
-        el.append(after);
+        if (after !== "") createSpan(el, { cls: "hueke-rate-mark", text: after });
       },
       edit: open,
       remove: () => {
@@ -1076,6 +1165,17 @@ export function rateChip(parent: HTMLElement, o: RateChipOptions): Place {
         p.close();
       },
     });
+    const { swap } = o;
+    if (swap)
+      iconButton(
+        p.box,
+        "arrow-left-right",
+        t("form.rate.swap"),
+        () => {
+          swap();
+        },
+        "hueke-rate-swap",
+      );
   };
   return inPlace(
     parent,
@@ -1095,12 +1195,19 @@ interface LineChipOptions {
   readonly value: LineParts;
   /** The names the ledger uses. */
   names(): readonly PickerItem[];
+  /** The total that follows from the quantity and the unit price, where none is written. */
+  derived?(value: LineParts): FilledAmount | undefined;
   onChange(value: LineParts): void;
 }
 
+/** The columns of the postings while a breakdown line is typed: as they were before. */
+const HELD_COLUMNS = "--hueke-held-columns";
+
 /**
  * A breakdown line, `Tea  3 cups × 40 NTD = 120 NTD`, typed in its parts; Enter goes from one to
- * the next. Without any there is no chip: what adds one opens its fields at once.
+ * the next. Shown as two chips, which a form can set in its columns: the name, with the quantity
+ * and unit price, and the total, as written or worked out. Without any there is no chip: what adds
+ * one opens its fields at once.
  */
 export function lineChip(parent: HTMLElement, o: LineChipOptions): Place {
   let { value } = o;
@@ -1154,24 +1261,34 @@ export function lineChip(parent: HTMLElement, o: LineChipOptions): Place {
     const [first] = texts;
     if (first) take(first);
   };
+  /** The postings, their columns held as they are while the line is typed across them. */
+  let held: HTMLElement | undefined;
   const open = (): void => {
-    if (isTouch(inner.box)) inSheet(inner, t("transaction.breakdown"), fields);
-    else inner.open();
+    if (isTouch(inner.box)) {
+      inSheet(inner, t("transaction.breakdown"), fields);
+      return;
+    }
+    held = inner.box.closest<HTMLElement>(".hueke-form-postings") ?? undefined;
+    const view = held?.ownerDocument.defaultView;
+    if (held && view) {
+      held.style.setProperty(HELD_COLUMNS, view.getComputedStyle(held).gridTemplateColumns);
+      held.classList.add("is-held");
+    }
+    inner.open();
   };
   const inner = inPlace(
     parent,
     "hueke-form-line",
     (p) => {
+      held?.classList.remove("is-held");
+      held = undefined;
       const { name, quantity, price, total } = value;
       if ([name, quantity, price, total].every((x) => x === "")) return;
       valueChip(p.box, name, {
         draw: (el) => {
           el.append(name);
-          const figure = createSpan(el, { cls: "hueke-form-line-figure" });
-          amountInto(
-            figure,
-            `${quantity}${price === "" ? "" : ` × ${price}`}${total === "" ? "" : ` = ${total}`}`,
-          );
+          const rate = `${quantity}${price === "" ? "" : ` × ${price}`}`;
+          if (rate !== "") amountInto(createSpan(el, { cls: "hueke-form-line-figure" }), rate);
         },
         edit: open,
         remove: () => {
@@ -1179,6 +1296,24 @@ export function lineChip(parent: HTMLElement, o: LineChipOptions): Place {
           p.close();
         },
       });
+      const derived = total === "" ? o.derived?.(value) : undefined;
+      if (total === "" && !derived) return;
+      const sum = valueChip(p.box, total, {
+        cls: "hueke-form-line-sum",
+        draw: (el) => {
+          if (derived) {
+            el.classList.add("hueke-form-filled");
+            el.classList.toggle("hueke-negative", derived.negative);
+            amountInto(el, `${derived.value} ${derived.commodity}`.trim());
+          } else {
+            el.classList.toggle("hueke-negative", total.startsWith("-"));
+            amountInto(el, total);
+          }
+        },
+        edit: open,
+      });
+      if (derived) sum.setAttribute("title", t("transaction.breakdown.derived"));
+      unremovable(sum);
     },
     (p): undefined => {
       fields(p.box, () => {
@@ -1227,18 +1362,42 @@ export function flagChip(parent: HTMLElement, o: FlagChipOptions): void {
   draw(o.value);
 }
 
+interface SettingChipOptions {
+  readonly field: string;
+  readonly items: readonly PickerItem[];
+  readonly value: string;
+  onChange(value: string): void;
+}
+
+/** One value that is always set, chosen from a search list, such as a ledger's time zone. */
+export function settingChip(parent: HTMLElement, o: SettingChipOptions): void {
+  chipField(parent, {
+    items: o.items,
+    selected: [o.value],
+    add: addText(o.field),
+    single: true,
+    fixed: true,
+    arrow: true,
+    create: false,
+    sheet: o.field,
+    onChange: ([value]) => {
+      if (value !== undefined) o.onChange(value);
+    },
+  });
+}
+
 interface MenuChipOptions<T extends string> {
   /** The choices, the first the one there is without choosing, such as none. */
   readonly choices: readonly {
     readonly value: T;
     readonly title: string;
-    readonly icon: string;
+    readonly icon?: string;
     /** Draws its icon before its title on the chip, such as a status's, in its color. */
     readonly lead?: (el: HTMLElement) => void;
   }[];
   readonly value: T;
   readonly field: string;
-  /** One is always chosen, the first at least, such as not cleared: there is no ×. */
+  /** One is always chosen, the first at least, such as not cleared: there is ▾ in place of ×. */
   readonly always?: boolean;
   onChange(value: T): void;
 }
@@ -1254,16 +1413,20 @@ export function menuChip<T extends string>(
   const set = (next: T): void => {
     value = next;
     o.onChange(next);
+    // The focus stays on the chip, which is drawn anew; the menu may have left it nowhere.
+    const { activeElement, body } = box.ownerDocument;
+    const focused = activeElement === body || box.contains(activeElement);
     draw();
+    if (focused) box.querySelector<HTMLElement>(".hueke-chip-edit")?.focus();
   };
   const ask = (): void => {
     host.showMenu(
       o.choices.map((choice) => ({
         title: choice.title,
-        icon: choice.icon,
+        ...(choice.icon !== undefined && { icon: choice.icon }),
         checked: choice.value === value,
         onClick: () => {
-          set(choice.value);
+          if (choice.value !== value) set(choice.value);
         },
       })),
       box.querySelector<HTMLElement>(".hueke-chip") ?? box,
@@ -1287,6 +1450,7 @@ export function menuChip<T extends string>(
       }),
       title: `${o.field}: ${now.title}`,
       edit: ask,
+      ...(o.always && { arrow: true }),
       ...(none &&
         !o.always && {
           remove: () => {
@@ -1296,4 +1460,18 @@ export function menuChip<T extends string>(
     });
   };
   draw();
+}
+
+/** A field with its name before a chip of one of a few values, such as how a report is shown. */
+export function menuField<T extends string>(
+  parent: HTMLElement,
+  host: Host,
+  o: Omit<MenuChipOptions<T>, "always">,
+): void {
+  const field = createDiv(parent, {
+    cls: "hueke-field",
+    attr: { role: "group", "aria-label": o.field },
+  });
+  createSpan(field, { text: o.field });
+  menuChip(field, host, { ...o, always: true });
 }

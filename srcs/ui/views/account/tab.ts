@@ -12,15 +12,8 @@ import { isReconciled } from "../../../ledger/reconciliation";
 import { savedObject, savedText } from "../../../ledger/saved";
 import { button, iconButton } from "../controls";
 import { reconcileLink, type TimelineFocus } from "../../host";
-import {
-  TimelineState,
-  type HeaderSlots,
-  type PageContext,
-  type PageTab,
-  type TabConditions,
-  type TabOrder,
-  type TimelineSaved,
-} from "../page";
+import type { HeaderSlots, PageContext, PageTab, TabConditions, TabOrder } from "../context";
+import { TimelineState, type TimelineSaved } from "../timeline-state";
 import { accountBalancesTree } from "./balances";
 import { AccountBreadcrumb } from "./breadcrumb";
 import { accountPostings } from "./postings";
@@ -104,7 +97,6 @@ export class AccountTab implements PageTab<AccountState> {
     this.#timeline.restore(state);
     this.#commodity = state.commodity;
     this.#focus = state.focus ?? undefined;
-    this.#crumbs.reset();
   }
 
   /**
@@ -158,6 +150,8 @@ export class AccountTab implements PageTab<AccountState> {
         focus: this.#focus,
         onFocused: () => {
           this.#focus = undefined;
+          // Saved, so the page opened again does not scroll to it once more.
+          c.save();
         },
       }),
       filters: this.#timeline.filters,

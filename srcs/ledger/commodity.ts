@@ -13,7 +13,7 @@ import {
 } from "@hueke/hueke";
 import { NO_FILTERS, queryFeed } from "./filters";
 import { commodityIndex, perLedgerKey } from "./memo";
-import { commodityPlace, type Place } from "./place";
+import { commodityPlace, diagnosticsAt, type Place } from "./place";
 
 /** The value written through a format to show what it looks like. */
 const EXAMPLE_VALUE = "1234";
@@ -62,13 +62,7 @@ export function commodityDetails(
       .map((c) => c.id)
       .sort(compareText),
     ...(example !== undefined && { example }),
-    diagnostics: diagnostics.filter(
-      (d) =>
-        place !== undefined &&
-        d.source === place.source &&
-        d.span !== undefined &&
-        d.span.start === commodity.span?.start,
-    ),
+    diagnostics: place ? diagnosticsAt(diagnostics, place.source, commodity.span) : [],
     transactions: transactionCount(ledger, id),
   };
 }

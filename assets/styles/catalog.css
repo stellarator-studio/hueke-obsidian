@@ -28,3 +28,53 @@
   color: var(--text-faint);
   font-size: var(--font-ui-smaller);
 }
+
+/*
+ * The text search: each file in bold, the lines found under it, indented as entries under another,
+ * each after its number, with the matches marked as Obsidian's own search marks them.
+ */
+.hueke-catalog-text .hueke-tree-row.hueke-depth-1 {
+  font-weight: var(--font-semibold);
+}
+
+.hueke-catalog-text .hueke-tree-row.hueke-depth-2 {
+  margin-inline-start: var(--nav-item-children-margin-start);
+  font-size: var(--font-ui-small);
+}
+
+.hueke-catalog-lead {
+  display: inline-block;
+  min-width: 2.5em;
+  margin-inline-end: var(--size-4-2);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.hueke-catalog .hueke-tree-name mark {
+  background-color: var(--text-highlight-bg);
+  color: inherit;
+}
+
+/* What adds one of the kind listed, before the list. */
+.hueke-catalog-new {
+  margin-bottom: var(--size-4-2);
+  color: var(--text-muted);
+}
+
+/* The way from another kind's search to the text search, after the list. */
+.hueke-catalog-text-search {
+  margin-top: var(--size-4-2);
+  color: var(--text-muted);
+}
+
+.hueke-catalog-text-search-icon {
+  display: inline-flex;
+  align-self: center;
+  margin-inline-end: var(--size-4-2);
+}
+
+.hueke-catalog-text-search-icon svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}

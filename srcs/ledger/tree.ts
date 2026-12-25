@@ -3,11 +3,11 @@
 
 import type { AccountTreeRow, AccountType, Amount, Hueke, Id } from "@hueke/hueke";
 import { accountIndex, perLedger } from "./memo";
-import { obligationAccounts, shownAccount } from "./navigation";
+import { accountName, obligationAccounts, shownAccount } from "./navigation";
 
 export interface TreeNode {
   readonly account: Id;
-  readonly name: string; // the last segment
+  readonly name: string; // its own name (`accountName`)
   readonly depth: number;
   readonly total: readonly Amount[]; // sub-accounts included
   readonly own: readonly Amount[]; // its own postings only; empty when it has none
@@ -18,7 +18,7 @@ type Building = {
   -readonly [K in keyof TreeNode]: K extends "children" ? Building[] : TreeNode[K];
 };
 
-export function buildTree(rows: readonly AccountTreeRow[]): TreeNode[] {
+export function buildTree(ledger: Hueke, rows: readonly AccountTreeRow[]): TreeNode[] {
   const nodes = new Map<Id, Building>();
   const roots: Building[] = [];
   for (const r of rows) {
@@ -30,7 +30,7 @@ export function buildTree(rows: readonly AccountTreeRow[]): TreeNode[] {
     }
     const created: Building = {
       account: r.account,
-      name: r.account.split(":").pop() ?? r.account,
+      name: accountName(ledger, r.account),
       depth: r.depth,
       total: r.amounts,
       own: r.subtotal ? [] : r.amounts,
@@ -104,6 +104,10 @@ export function accountType(ledger: Hueke, account: Id): AccountType | undefined
     ? accounts.get(account)?.type
     : rootTypes(ledger).get(account.split(":")[0] ?? "");
 }
+
+/** What an account's marker is colored by: its type, or that it has none. */
+export const accountMarker = (ledger: Hueke, account: Id): AccountType | "none" =>
+  accountType(ledger, account) ?? "none";
 
 const rootTypes = perLedger(
   (ledger): ReadonlyMap<string, AccountType> => new Map(ledger.roots.map((r) => [r.name, r.type])),

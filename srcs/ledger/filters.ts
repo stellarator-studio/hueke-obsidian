@@ -8,11 +8,16 @@ import {
   type Hueke,
   type Query,
   type Transaction,
+  timeOnAxis,
 } from "@hueke/hueke";
+import { messageOf } from "./format";
+import { transactionIndex } from "./memo";
 import { savedObject, savedText } from "./saved";
 import { isEvent } from "./events";
+import { isChangeable } from "./periods";
+import { statusOf, type StatusKind } from "./status";
 import { keyOfPrimary, keyOfTag, primaryOfKey, tagKey, taggedOrPrimary } from "./tags";
-import { dateOf, feed, transactionTime, type FeedItem } from "./timeline";
+import { feed, transactionTime, type FeedItem } from "./timeline";
 
 export interface Filters {
   readonly accounts: string; // account arguments, comma-separated
@@ -23,6 +28,7 @@ export interface Filters {
   readonly axis: Axis | ""; // "" leaves the default of each API
   readonly who: string; // entities, comma-separated
   readonly tag: string; // tags, comma-separated
+  readonly status: StatusKind | ""; // "" is every occurred one, cleared or not
   readonly breakdown: string; // breakdown names, one per line: a name may hold a comma
   readonly all: boolean; // also list settled obligations
   readonly names: boolean; // display names in place of IDs
@@ -37,10 +43,13 @@ export const NO_FILTERS: Filters = {
   axis: "",
   who: "",
   tag: "",
+  status: "",
   breakdown: "",
   all: false,
   names: false,
 };
+
+export const STATUSES: readonly StatusKind[] = ["pending", "cleared", "planned", "cancelled"];
 
 export const AXES: readonly Axis[] = ["effective", "accounting", "txn-effective"];
 
@@ -58,6 +67,7 @@ export function filtersFrom(state: unknown): Filters {
     axis: (AXES as readonly string[]).includes(axis) ? (axis as Axis) : "",
     who: text("who"),
     tag: text("tag"),
+    status: STATUSES.find((x) => x === s.status) ?? "",
     breakdown: text("breakdown"),
     all: s.all === true,
     names: s.names === true,
@@ -66,19 +76,18 @@ export function filtersFrom(state: unknown): Filters {
 
 /**
  * The conditions a view offers, as a person sets them: `time` is the period or the date as of
- * which (`period` and `at`); `at` is the date as of which alone, for a view that has no period;
- * `involves` keeps the transactions that have every commodity chosen; each other condition is one
- * field.
+ * which (`period` and `at`); `involves` keeps the transactions that have every commodity chosen;
+ * each other condition is one field.
  */
 export type Condition =
   | "accounts"
   | "commodity"
   | "involves"
   | "time"
-  | "at"
   | "axis"
   | "who"
   | "tag"
+  | "status"
   | "breakdown"
   | "all"
   | "names";
@@ -89,10 +98,10 @@ const FIELDS: Readonly<Record<Condition, readonly (keyof Filters)[]>> = {
   commodity: ["commodity"],
   involves: ["involves"],
   time: ["period", "at"],
-  at: ["at"],
   axis: ["axis"],
   who: ["who"],
   tag: ["tag"],
+  status: ["status"],
   breakdown: ["breakdown"],
   all: ["all"],
   names: ["names"],
@@ -126,9 +135,9 @@ export function isSet(f: Filters, condition: Condition): boolean {
  * listing is shown, not what it is of, so they alone do not count.
  */
 export function hasConditions(f: Filters): boolean {
-  return (["accounts", "commodity", "time", "axis", "who", "tag", "breakdown"] as const).some((c) =>
-    isSet(f, c),
-  );
+  return (
+    ["accounts", "commodity", "time", "axis", "who", "tag", "status", "breakdown"] as const
+  ).some((c) => isSet(f, c));
 }
 
 /**
@@ -172,7 +181,7 @@ export function checkTime(
     q = time.ranged ? q.within(text) : q.until(text);
     return { ok: true, count: [...q].length };
   } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+    return { ok: false, message: messageOf(e) };
   }
 }
 
@@ -218,6 +227,8 @@ function untagged(ledger: Hueke, f: Filters, accounts: readonly string[]): Query
   if (f.period.trim() !== "") q = q.within(f.period.trim());
   const who = list(f.who);
   if (who.length > 0) q = q.entities(...who);
+  if (f.status === "planned" || f.status === "cancelled") q = q.occurrence(f.status);
+  else if (f.status !== "") q = q.status(f.status === "cleared" ? "cleared" : "none");
   const names = lines(f.breakdown);
   if (names.length > 0) q = q.breakdown(...names);
   // Every commodity chosen, in the same transaction, such as both sides of an exchange.
@@ -225,6 +236,13 @@ function untagged(ledger: Hueke, f: Filters, accounts: readonly string[]): Query
   if (f.involves && commodities.length > 0) q = q.involves(...commodities);
   return q;
 }
+
+/**
+ * Whether a transaction the query matched counts under the status chosen: those that cannot be
+ * marked cleared, such as a pad's, are not left to clear.
+ */
+export const countsInStatus = (ledger: Hueke, f: Filters, tx: Transaction): boolean =>
+  f.status !== "pending" || isChangeable(ledger, tx);
 
 /** Whether a transaction's primary tag is one of the tags `keys`. */
 export function hasPrimaryTag(tx: Transaction, keys: readonly string[]): boolean {
@@ -235,8 +253,9 @@ export function hasPrimaryTag(tx: Transaction, keys: readonly string[]): boolean
  * What the filters match as one feed, in Core's order, dated on their axis. With no account chosen,
  * a transaction that itself names one of the entities chosen and carries one of the tags chosen, or
  * has one as its primary tag (each only when that condition is set), is one entry, with all its
- * postings; so is every transaction matched under time or commodity alone. The other postings
- * matched, and every posting under accounts, stay postings. Only entries in the commodities chosen.
+ * postings, when all of them are in the status chosen; so is every transaction matched under time
+ * or commodity alone. The other postings matched, and every posting under accounts, stay postings.
+ * Only entries in the commodities chosen.
  * An event, a transaction with no postings, has no postings to match: Core matches it as one empty
  * posting, which no account, commodity or breakdown condition matches, so it is an entry of its
  * own, first on its day, only without those conditions. Throws on time text the API cannot read.
@@ -248,22 +267,34 @@ export function queryFeed(ledger: Hueke, f: Filters): FeedItem[] {
   const whole = (tx: Transaction): boolean =>
     accounts.length === 0 &&
     (who.length === 0 || tx.refs.some((r) => who.includes(r.entity))) &&
-    (tags.length === 0 || tx.tags.some((x) => tags.includes(tagKey(x))) || hasPrimaryTag(tx, tags));
+    (tags.length === 0 ||
+      tx.tags.some((x) => tags.includes(tagKey(x))) ||
+      hasPrimaryTag(tx, tags)) &&
+    (f.status === "" || tx.postings.every((p) => statusOf(tx, p) === f.status));
   const chosen = inCommodities(f);
   const axis = f.axis === "" ? "effective" : f.axis;
-  const items = feed(ledger, filtered(ledger, f).postings(), whole, axis).filter((x) =>
+  const transactions = transactionIndex(ledger);
+  const matched = filtered(ledger, f)
+    .postings()
+    .filter((p) => {
+      const tx = transactions.get(p.transaction);
+      return tx !== undefined && countsInStatus(ledger, f, tx);
+    });
+  const items = feed(ledger, matched, whole, axis).filter((x) =>
     x.kind === "transaction"
       ? x.transaction.postings.some((p) => chosen(p.amount.commodity))
       : chosen(x.row.posting.amount.commodity),
   );
   if (accounts.length > 0 || list(f.commodity).length > 0 || lines(f.breakdown).length > 0)
     return items;
+  // By the local date each starts on: a week or a month as written does not compare with a date.
+  const startOf = (x: FeedItem): string =>
+    (x.kind === "transaction" ? x.time : timeOnAxis(x.row.transaction, x.row.posting, axis))
+      .localDate;
   for (const tx of matchedEvents(ledger, f, tags)) {
     const time = transactionTime(tx, axis);
-    const literal = time.literal;
-    const date = dateOf(literal);
-    const at = items.findIndex((x) => compareText(dateOf(x.date), date) >= 0);
-    const entry: FeedItem = { kind: "transaction", date: literal, time, transaction: tx };
+    const at = items.findIndex((x) => compareText(startOf(x), time.localDate) >= 0);
+    const entry: FeedItem = { kind: "transaction", date: time.literal, time, transaction: tx };
     if (at < 0) items.push(entry);
     else items.splice(at, 0, entry);
   }

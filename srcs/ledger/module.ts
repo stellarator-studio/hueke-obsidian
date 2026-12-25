@@ -20,12 +20,13 @@ import {
 import { balanceCheck } from "./assertions";
 import { perLedger } from "./memo";
 import { accountPlace, type Place } from "./place";
+import { dateOf } from "./timeline";
 
 /** What a directive is: a record, or the keyword of a declaration. */
 export type DirectiveKind = "transaction" | "balance" | "price" | DeclarationKind;
 
 /** The kinds in the order the reading view counts them: declarations first, then records. */
-export const DIRECTIVE_KINDS: readonly DirectiveKind[] = [
+const DIRECTIVE_KINDS: readonly DirectiveKind[] = [
   "module",
   "option",
   "include",
@@ -33,6 +34,7 @@ export const DIRECTIVE_KINDS: readonly DirectiveKind[] = [
   "commodity",
   "account",
   "entity",
+  "metadata",
   "schedule",
   "installment",
   "rule",
@@ -80,9 +82,6 @@ export interface ModuleView {
   readonly includedBy: readonly Place[];
 }
 
-/** The date of time text as written: its first ten characters, `2026-10-31`. */
-const dateOf = (time: string): string => time.slice(0, 10);
-
 /**
  * A module on its own, or as part of `ledger`, given as the ledger read it (`ledger.data`): the
  * records the ledger made from its directives are found through them.
@@ -116,14 +115,16 @@ export function moduleView(
   });
 
   const counts = new Map<DirectiveKind, number>();
-  let first: string | undefined;
-  let last: string | undefined;
-  for (const { item } of directives) {
+  // By the local date each starts on: a week or a month as written does not compare with a date.
+  let first: { readonly date: string; readonly start: string } | undefined;
+  let last: typeof first;
+  for (const { item, transaction } of directives) {
     counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
     if (item.kind !== "transaction") continue;
     const date = dateOf(item.effective);
-    if (first === undefined || date < first) first = date;
-    if (last === undefined || date > last) last = date;
+    const start = transaction?.effective.localDate ?? date;
+    if (first === undefined || start < first.start) first = { date, start };
+    if (last === undefined || start > last.start) last = { date, start };
   }
 
   const includes = directives.flatMap(({ item, line }): Included[] => {
@@ -141,7 +142,10 @@ export function moduleView(
       const n = counts.get(k);
       return n === undefined ? [] : [[k, n] as const];
     }),
-    ...(first !== undefined && last !== undefined && { dates: { first, last } }),
+    ...(first !== undefined &&
+      last !== undefined && {
+        dates: { first: first.date, last: last.date },
+      }),
     includes,
     includedBy: ledger ? includedBy(ledger, path) : [],
   };

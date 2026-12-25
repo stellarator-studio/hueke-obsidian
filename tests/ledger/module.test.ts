@@ -1,7 +1,7 @@
-import { Hueke, check, parse } from "@hueke/hueke";
+import { check, Hueke, parse } from "@hueke/hueke";
 import { describe, expect, it } from "vitest";
 import { moduleView } from "../../srcs/ledger/module";
-import { DECLARATIONS } from "../helpers";
+import { DECLARATIONS, ledger, ledgerOf } from "../helpers";
 
 const MAIN = `${DECLARATIONS}
 include part.hueke
@@ -19,13 +19,7 @@ const PART = `2026-01-05 * "Lunch"
 `;
 
 /** A ledger of `main.hueke` including `part.hueke`. */
-function twoFiles(part = PART): Hueke {
-  const hueke = new Hueke();
-  hueke.load("main.hueke", parse("main.hueke", MAIN));
-  hueke.load("part.hueke", parse("part.hueke", part));
-  hueke.init("main.hueke");
-  return hueke;
-}
+const twoFiles = (part = PART): Hueke => ledgerOf({ "main.hueke": MAIN, "part.hueke": part });
 
 describe("moduleView", () => {
   it("lists a file's directives in written order, with their lines and text", () => {
@@ -82,6 +76,23 @@ describe("moduleView", () => {
     expect(root.includes).toEqual([
       { written: "part.hueke", path: "part.hueke", line: includeLine },
     ]);
+  });
+
+  it("takes its first and last dates by when each starts, a week among them", () => {
+    const text = `${DECLARATIONS}
+2026-W40 "Fair week"
+
+2026-11-20 * "Lunch"
+    Expenses:Food  100 NTD
+    Assets:Cash
+`;
+    const hueke = ledger(text);
+    const module = hueke.data.get(hueke.root);
+    if (!module) throw new Error("no module");
+    expect(moduleView(hueke.root, module, hueke).dates).toEqual({
+      first: "2026-W40",
+      last: "2026-11-20",
+    });
   });
 
   it("has no dates without transactions", () => {

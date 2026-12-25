@@ -140,10 +140,18 @@
   color: var(--text-normal);
 }
 
-/* Breakdown names from the transaction's other postings: faint, with a dashed edge. */
-.hueke-chip.hueke-chip-borrowed {
+/* Breakdown names: muted text, not chips; those from the transaction's other postings, faint. */
+.hueke-card-item {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.hueke-card-item.is-borrowed {
   color: var(--text-faint);
-  border-style: dashed;
 }
 
 .hueke-chip.hueke-entity {
@@ -200,6 +208,8 @@
 .hueke-chip.hueke-entity.is-named .hueke-chip-name {
   /* A block of text, so a long name is cut short with an ellipsis. */
   display: block;
+  /* As large as the chip's mark, not as a field's name. */
+  font-size: inherit;
   flex: 0 1 auto;
   min-width: 0;
   padding: 0 var(--size-4-2) 0 var(--size-4-1);
@@ -239,6 +249,19 @@
 
 .hueke-card-running {
   color: var(--text-muted);
+}
+
+/* At the top right: the primary tag, then the running balance. */
+.hueke-card-side {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-inline-start: auto;
+}
+
+.hueke-card-side .hueke-chip {
+  padding: 0 var(--size-4-1);
 }
 
 .hueke-card-head {
@@ -456,6 +479,29 @@
   background: color-mix(in srgb, var(--hueke-event) 10%, transparent);
 }
 
+/* The color of a rule's kind, for what is in it. */
+.is-schedule {
+  --hueke-period: var(--hueke-schedule);
+}
+
+.is-installment {
+  --hueke-period: var(--hueke-installment);
+}
+
+.hueke-kind-period {
+  /* Words, not a keyword as `balance`. */
+  font-family: inherit;
+  color: var(--hueke-period);
+  border-color: color-mix(in srgb, var(--hueke-period) 50%, transparent);
+  background: color-mix(in srgb, var(--hueke-period) 10%, transparent);
+}
+
+/* Posted by Core: nothing is written for the period. */
+.hueke-kind-period.is-posted {
+  border-style: dashed;
+  background: none;
+}
+
 /* On the shared account of a converted transaction, as an obligation's state: its color alone. */
 .hueke-kind-group {
   /* Words, as an obligation's state, not a keyword as `balance`. */
@@ -488,6 +534,13 @@
 
 .hueke-all-day .hueke-timeline-item::before {
   display: none;
+}
+
+/* What can be done with a card's record, under it, in line with the amounts. */
+.hueke-card-action {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 var(--size-4-2);
 }
 
 @supports (color: hsl(from red h s l)) {

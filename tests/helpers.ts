@@ -2,20 +2,44 @@
 // ledgers start with; ledger files kept in memory; a stand-in document for the views to draw in;
 // the context a view is drawn with, on a ledger.
 
-import { check, Hueke, parse, type TransactionData } from "@hueke/hueke";
+import {
+  check,
+  Hueke,
+  parse,
+  type Commodity,
+  type Transaction,
+  type TransactionData,
+} from "@hueke/hueke";
 import { presenter } from "../srcs/ledger/display";
 import { applyPatches } from "../srcs/ledger/patch";
 import { LedgerStore, type LedgerFiles } from "../srcs/ledger/store";
 import type { FileEdit } from "../srcs/ledger/write";
-import type { Host, MenuItem, PageLink, PopupLink } from "../srcs/ui/host";
+import type { Host, MenuEntry, PageLink, PopupLink } from "../srcs/ui/host";
 import { DEFAULT_LEDGER_SETTINGS, type LedgerSettings } from "../srcs/ui/settings";
-import type { PageContext } from "../srcs/ui/views/page";
+import type { PageContext } from "../srcs/ui/views/context";
 
-export function ledger(text: string): Hueke {
+export const ledger = (text: string): Hueke => ledgerOf({ "main.hueke": text });
+
+/** A ledger from several modules; `main.hueke` is the root. */
+export function ledgerOf(files: Readonly<Record<string, string>>): Hueke {
   const hueke = new Hueke();
-  hueke.load("main.hueke", parse("main.hueke", text));
+  for (const [path, text] of Object.entries(files)) hueke.load(path, parse(path, text));
   hueke.init("main.hueke");
   return hueke;
+}
+
+/** A commodity of a ledger, failing the test when there is none. */
+export function commodityOf(hueke: Hueke, id: string): Commodity {
+  const commodity = hueke.commodities.find((c) => c.id === id);
+  if (!commodity) throw new Error(`no commodity ${id}`);
+  return commodity;
+}
+
+/** The transaction with this description. */
+export function transactionOf(hueke: Hueke, description: string): Transaction {
+  const found = hueke.transactions.find((t) => t.description === description);
+  if (!found) throw new Error(`no transaction ${description}`);
+  return found;
 }
 
 /** The first transaction of a text, as written. */
@@ -56,6 +80,8 @@ export function hostOf(own: Partial<Host> = {}): Host {
   let settings = DEFAULT_LEDGER_SETTINGS;
   return {
     store: new LedgerStore(memory({}), () => settings),
+    phone: false,
+    sidebarMenu: false,
     settings: () => settings,
     update: (change) => {
       settings = { ...settings, ...change };
@@ -64,13 +90,15 @@ export function hostOf(own: Partial<Host> = {}): Host {
     activeRoot: () => undefined,
     pageRoot: () => undefined,
     reveal: () => undefined,
+    hasFile: () => false,
+    openFile: () => undefined,
+    documents: () => [],
     openPage: () => undefined,
     openPopup: () => undefined,
     openCatalog: () => undefined,
     openSettings: () => undefined,
     showMenu: () => undefined,
     openDialog: () => () => undefined,
-    applyPatches: () => Promise.resolve("applied"),
     applyEdits: () => Promise.resolve("applied"),
     createFile: () => Promise.resolve("created"),
     ...own,
@@ -87,7 +115,7 @@ type Child = FakeElement | { readonly text: string };
  * What a listener gets: the element, and what the event was made with, such as its key or how far
  * a mouse wheel turned.
  */
-export interface FakeEvent {
+interface FakeEvent {
   readonly target: FakeElement;
   readonly key?: string;
   readonly ctrlKey?: boolean;
@@ -140,6 +168,10 @@ export class FakeElement {
 
   get isConnected(): boolean {
     return this.root || (this.parent?.isConnected ?? false);
+  }
+
+  hasChildNodes(): boolean {
+    return this.textContent !== "" || this.childElementCount > 0;
   }
 
   get childElementCount(): number {
@@ -250,6 +282,9 @@ export class FakeElement {
     for (let e = other instanceof FakeElement ? other : undefined; e; e = e.parent)
       if (e === this) return true;
     return false;
+  }
+  get parentElement(): FakeElement | null {
+    return this.parent ?? null;
   }
   get firstElementChild(): FakeElement | null {
     return this.children.find((c) => c instanceof FakeElement) ?? null;
@@ -486,15 +521,20 @@ export function contextOf(
   o: {
     readonly settings?: Partial<LedgerSettings>;
     readonly applyEdits?: (edits: readonly FileEdit[]) => Promise<"applied" | "changed">;
+    /** The files that are not ledger files, those changed last first. */
+    readonly documents?: readonly string[];
   } = {},
 ) {
   const written: { edits: readonly FileEdit[]; done: string }[] = [];
-  const menus: (readonly MenuItem[])[] = [];
+  const menus: (readonly MenuEntry[])[] = [];
   const popups: PopupLink[] = [];
   const opened: PageLink[] = [];
+  const files: string[] = [];
   const settings = { ...DEFAULT_LEDGER_SETTINGS, ...o.settings };
   const host = hostOf({
     settings: () => settings,
+    hasFile: (path) => o.documents?.includes(path) ?? false,
+    documents: () => o.documents ?? [],
     showMenu: (entries) => {
       menus.push(entries);
     },
@@ -528,10 +568,14 @@ export function contextOf(
     popup: (link) => {
       popups.push(link);
     },
+    openFile: (path) => {
+      files.push(path);
+    },
     redraw: () => {
       counts.redraws++;
       redraw();
     },
+    save: () => undefined,
     navigate: (change) => {
       change();
     },
@@ -545,6 +589,8 @@ export function contextOf(
     menus,
     popups,
     opened,
+    /** The files opened. */
+    files,
     counts,
     /** Draws again into a fresh element on every redraw, as a dialog does. */
     redrawWith(draw: () => void): void {

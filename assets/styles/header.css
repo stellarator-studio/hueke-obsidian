@@ -39,6 +39,18 @@
   color: var(--text-normal);
 }
 
+/* On a phone, which has no hover, a small arrow says that the title opens a menu. */
+.is-phone .view-header-title.hueke-title-menu::after {
+  content: "";
+  display: inline-block;
+  width: 0.4em;
+  height: 0.4em;
+  margin-inline: var(--size-4-2) var(--size-2-1);
+  border: solid var(--text-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-0.2em) rotate(45deg);
+}
+
 .hueke-title-button {
   display: inline-flex;
   align-items: center;
@@ -306,6 +318,10 @@ button.hueke-menu-button:hover,
 .hueke-menu-chevron svg {
   width: 12px;
   height: 12px;
+}
+
+.hueke-menu-button[aria-expanded="true"] .hueke-menu-chevron {
+  transform: rotate(180deg);
 }
 
 /* The breadcrumb, all bold; its ":" stands out between the names. */

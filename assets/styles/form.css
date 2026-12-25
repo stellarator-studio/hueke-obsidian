@@ -12,6 +12,7 @@
  * while one is open, and kept a little after, so a press that closes it lands where it was aimed.
  */
 .hueke-form {
+  padding-bottom: max(var(--hueke-form-keyboard, 0px), var(--hueke-form-room, 0px));
   transition: padding-bottom 0s linear 0.3s;
 }
 
@@ -20,15 +21,17 @@
  * while typing in the form itself: a sheet has its own place, and the form behind it stays still.
  */
 .hueke-form:has(input:focus:not([readonly]), textarea:focus) {
-  padding-bottom: var(--keyboard-height, 0px);
+  --hueke-form-keyboard: var(--keyboard-height, 0px);
 }
 
-.hueke-form:has(
-  .hueke-picker-drop:not([hidden]),
-  .hueke-date-drop:not([hidden]),
-  .hueke-clock-drop:not([hidden])
-) {
-  padding-bottom: 14em;
+.hueke-form:has(.hueke-date-drop:not([hidden]), .hueke-clock-drop:not([hidden])) {
+  --hueke-form-room: 14em;
+  transition-delay: 0s;
+}
+
+/* Under a list only as much as it needs, which is set as it opens. */
+.hueke-form:has(.hueke-picker-drop:not([hidden])) {
+  --hueke-form-room: var(--hueke-list-room, 14em);
   transition-delay: 0s;
 }
 
@@ -66,8 +69,8 @@ body:not(.is-phone) .modal.hueke-dialog:has(.hueke-form) {
   max-width: 100%;
 }
 
-/* A list or a text being typed takes the room left beside the other fields. */
-.hueke-form-field:has(.hueke-picker, .hueke-form-text.is-editing) {
+/* A list takes the room left beside the other fields; one laid over its chip, none. */
+.hueke-form-field:has(.hueke-picker):not(:has(.is-over)) {
   flex: 1 1 16em;
 }
 
@@ -173,6 +176,10 @@ body:not(.is-phone) .modal.hueke-dialog:has(.hueke-form) {
   width: 100%;
 }
 
+.hueke-suggest:has(> .hueke-form-name) {
+  flex: 1 1 100%;
+}
+
 /* The title and the comments under it, as one. */
 .hueke-form-head {
   display: flex;
@@ -180,7 +187,8 @@ body:not(.is-phone) .modal.hueke-dialog:has(.hueke-form) {
   gap: var(--size-4-1);
 }
 
-.hueke-form-head > textarea.hueke-form-note-text {
+.hueke-form-head > textarea.hueke-form-note-text,
+.hueke-form-posting-note > textarea.hueke-form-note-text {
   min-height: 0;
   padding: var(--size-2-1) 0;
   border: none;
@@ -198,8 +206,11 @@ body:not(.is-phone) .modal.hueke-dialog:has(.hueke-form) {
   gap: var(--size-4-2);
 }
 
-.hueke-form .hueke-form-title > input[type="text"] {
+.hueke-form-title > .hueke-suggest {
   flex: 1 1 auto;
+}
+
+.hueke-form .hueke-form-title input[type="text"] {
   min-width: 0;
   height: auto;
   padding: var(--size-4-1) 0;
@@ -212,8 +223,23 @@ body:not(.is-phone) .modal.hueke-dialog:has(.hueke-form) {
   font-weight: var(--font-semibold);
 }
 
-.hueke-form .hueke-form-title > input[type="text"]:focus {
+.hueke-form .hueke-form-title input[type="text"]:focus {
   border-bottom-color: var(--interactive-accent);
+}
+
+/* A description to read, where the form has it to type. */
+.hueke-read-title {
+  min-width: 0;
+  padding: var(--size-4-1) 0;
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+}
+
+.hueke-read-comment {
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .hueke-form-title .is-active,
@@ -232,7 +258,7 @@ body:not(.is-phone) .modal.hueke-dialog:has(.hueke-form) {
     :has(> :not(.is-optional), .hueke-chip-value, .hueke-chip-card, .hueke-chip-field.is-editing)
   ),
 .hueke-form-more:not(.hueke-form-adds):not(
-    :has(.hueke-chip-value, .hueke-chip-card, .hueke-form-note, .hueke-chip-field.is-editing)
+    :has(.hueke-chip-value, .hueke-chip-card, .hueke-chip-field.is-editing)
   ) {
   display: none;
 }
@@ -492,48 +518,49 @@ textarea.hueke-form-meta-value {
   font-variant-numeric: tabular-nums;
 }
 
-/* A text takes the room left in its row while typed. */
-.hueke-form-text.is-editing {
-  flex: 1 1 16em;
-}
-
-.hueke-form-text.is-editing > input[type="text"] {
-  width: 100%;
-}
-
-/* One posting a line, the amounts in a column of their own, aligned at their end. */
-.hueke-form-tools {
+/*
+ * A posting's first row: its entities and ID, then at the end the buttons for it, so its account
+ * and breakdown have the width.
+ */
+.hueke-form-posting-head {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
+  gap: var(--size-4-2);
+  min-width: 0;
+}
+
+.hueke-form-posting-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-1) var(--size-4-2);
+  min-width: 0;
+}
+
+.hueke-form-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+/* Its comments under its line, as the transaction's are under its description. */
+.hueke-form-posting-note {
+  grid-column: 1 / -1;
+  display: flex;
+  padding-inline-start: var(--size-4-3);
 }
 
 /* What a posting has besides its account and amount, under its line. */
-.hueke-form-postings > .hueke-form-more {
+.hueke-form-group > .hueke-form-more {
   grid-column: 1 / -1;
-  margin-bottom: var(--size-4-2);
   padding-inline-start: var(--size-4-3);
 }
 
 .hueke-form-part {
   display: contents;
-}
-
-/* Comments and breakdown lines take the width once there are any. */
-.hueke-form-block:has(
-  > .hueke-form-notes > .hueke-form-note,
-  > .hueke-form-notes.is-editing,
-  > .hueke-form-line > .hueke-chip-value,
-  > .hueke-form-line.is-editing
-) {
-  display: flex;
-  flex: 1 1 100%;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--size-4-1);
-}
-
-.hueke-form-block > .is-editing {
-  align-self: stretch;
 }
 
 /* A time as one chip; typed, its date, time of day and zone take a line of their own. */
@@ -571,8 +598,41 @@ textarea.hueke-form-meta-value {
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * A posting's breakdown lines on the columns of the postings: each line's name, with its quantity
+ * and unit price, under the account, and its total under the amount.
+ */
+.hueke-form-group > .hueke-form-lines {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: var(--size-4-1);
+}
+
+.hueke-form-group > .hueke-form-lines:not(:has(.hueke-chip, .is-editing)) {
+  display: none;
+}
+
+.hueke-form-lines .hueke-form-line > .hueke-chip-value:not(.hueke-form-line-sum) {
+  grid-column: 1;
+  justify-self: start;
+  margin-inline-start: var(--size-4-3);
+}
+
+.hueke-form-lines .hueke-form-line > .hueke-form-line-sum {
+  grid-column: 2;
+  justify-self: end;
+}
+
+.hueke-form-line-sum .hueke-chip-text {
+  font-variant-numeric: tabular-nums;
+}
+
 .hueke-form-line.is-editing {
+  grid-column: 1 / -1;
   flex-wrap: wrap;
+  margin-inline-start: var(--size-4-3);
 }
 
 .hueke-form-line .hueke-suggest {
@@ -585,24 +645,93 @@ textarea.hueke-form-meta-value {
   text-align: end;
 }
 
-.hueke-form-amount > select.dropdown {
-  flex: none;
-  height: var(--hueke-form-line);
-  font-size: var(--font-ui-small);
+/* A price's or cost's marks, `@ @@ { } {{ }}`, colored as the editor colors them. */
+.hueke-rate-mark {
+  color: var(--hueke-syntax-operator);
+  font-weight: var(--font-semibold);
+  white-space: pre;
 }
 
-.hueke-sheet-fields select.dropdown {
-  flex: 0 0 auto;
+/*
+ * Trades the price or cost with the amount; there is nothing to trade while either is wrong, nor
+ * on a posting with both, whose other would no longer fit.
+ */
+.hueke-rate-swap {
+  padding: var(--size-2-1);
+}
+
+.hueke-form-part.has-problem .hueke-rate-swap,
+.hueke-form-group:has(> .hueke-form-posting.has-problem) .hueke-rate-swap,
+.hueke-form-group:has(.hueke-rate-cost):has(.hueke-rate-price) .hueke-rate-swap {
+  display: none;
+}
+
+/* What a price or cost is for, as tabs beside its amount. */
+.hueke-form-rate {
+  flex: none;
+}
+
+.hueke-form-rate .hueke-tabs {
+  flex-wrap: nowrap;
+}
+
+.hueke-form-rate .hueke-tabs button {
+  height: var(--hueke-form-line);
+  padding-block: 0;
+}
+
+.hueke-sheet-fields .hueke-form-rate {
+  flex: 1 0 100%;
+}
+
+.hueke-sheet-fields .hueke-form-rate .hueke-tabs button {
   height: var(--size-4-10);
-  font-size: 16px;
 }
 
 .hueke-form-postings {
   display: grid;
-  grid-template-columns: fit-content(65%) auto minmax(max-content, 1fr);
-  justify-content: start;
+  /* The account, then the amount at the end. */
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+/* Held as they are while a breakdown line is typed across them. */
+.hueke-form-postings.is-held {
+  grid-template-columns: var(--hueke-held-columns);
+}
+
+/* A posting as one card, on the columns of the list, apart from the next. */
+.hueke-form-group {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
   align-items: center;
   gap: var(--size-4-1) var(--size-4-2);
+  padding: var(--size-4-1) var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+/*
+ * In it, a value is text, not a chip of its own: the card says the posting can be changed, and a
+ * value shows it can be pressed when pointed at, as its × does.
+ */
+.hueke-form-group .hueke-chip-value {
+  border-color: transparent;
+  padding-inline: var(--size-4-1);
+}
+
+.hueke-form-group .hueke-chip-value.is-edited:is(:hover, :focus-within) {
+  background: var(--background-modifier-hover);
+}
+
+@media (hover: hover) {
+  .hueke-form-group
+    .hueke-chip-value:not(:hover, :focus-within)
+    > .hueke-chip-remove:not(.hueke-chip-spacer) {
+    visibility: hidden;
+  }
 }
 
 .hueke-form-postings .hueke-chip {
@@ -617,13 +746,8 @@ textarea.hueke-form-meta-value {
   display: contents;
 }
 
-/* The account's list takes the line; the amount follows under it meanwhile. */
-.hueke-form-account.is-editing {
-  grid-column: 1 / -1;
-}
-
 /* What goes under a line is as wide as the list, and does not widen its columns. */
-.hueke-form-postings > :is(.hueke-form-more, .hueke-form-told) {
+.hueke-form-group > :is(.hueke-form-more, .hueke-form-told) {
   contain: inline-size;
 }
 
@@ -639,6 +763,11 @@ textarea.hueke-form-meta-value {
 
 .hueke-form-filled {
   font-style: italic;
+}
+
+/* Where a chip in a column of amounts has no ×: room for one, so the numbers end together. */
+.hueke-chip-remove.hueke-chip-spacer {
+  visibility: hidden;
 }
 
 .hueke-form-amount.is-editing {
@@ -693,22 +822,6 @@ textarea.hueke-form-meta-value {
   overflow-wrap: anywhere;
 }
 
-.hueke-form-note {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--size-4-2);
-  min-width: 0;
-  max-width: 100%;
-}
-
-.hueke-form-notes.is-editing {
-  flex: 1 1 100%;
-}
-
-.hueke-form-field:has(.hueke-form-notes.is-editing) {
-  flex: 1 1 100%;
-}
-
 /* As high as its text, where that is known; else as its lines, without those wrapped. */
 textarea.hueke-form-note-text {
   width: 100%;
@@ -749,7 +862,7 @@ textarea.hueke-form-note-text {
   gap: var(--size-4-3);
 }
 
-.hueke-form.is-read .hueke-chip {
+.hueke-form.is-read .hueke-chip:not(.hueke-framed) {
   min-height: 0;
   padding: 0;
   border: none;
@@ -802,6 +915,78 @@ textarea.hueke-form-note-text {
 
 .hueke-form-told:not(:has(.hueke-form-problem:not(:empty))) {
   display: none;
+}
+
+/* What the rule of a period says, over its form, in the color of its kind chip. */
+.hueke-form-rule {
+  padding: var(--size-4-2) var(--size-4-3);
+  border: 1px solid color-mix(in srgb, var(--hueke-period) 35%, transparent);
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--hueke-period) 6%, transparent);
+  font-size: var(--font-ui-small);
+}
+
+.hueke-form-rule-head {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.hueke-form-rule-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: var(--font-semibold);
+}
+
+.hueke-form-rule-about {
+  margin: var(--size-2-2) 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.hueke-form-rule-says {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 0 var(--size-4-3);
+}
+
+.hueke-form-rule-field {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.hueke-form-rule-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  margin-top: var(--size-2-3);
+  padding-top: var(--size-2-3);
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-smaller);
+}
+
+/* Under a field that says otherwise than the rule: the rule's value and the way back to it. */
+.hueke-form-was {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-1) var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.hueke-form-was:empty {
+  display: none;
+}
+
+.hueke-form-was > .hueke-link {
+  text-decoration: underline;
+}
+
+.hueke-form-group > .hueke-form-was {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
 }
 
 /* The file written to: a line of text, which opens the ledger's files. */
@@ -894,6 +1079,20 @@ textarea.hueke-form-note-text {
   display: contents;
 }
 
+/* Outside the forms a chip is as high as the other controls, as the list in its place is. */
+:is(.hueke-option-control, .hueke-field) .hueke-chip-field > .hueke-chip {
+  box-sizing: border-box;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--input-height);
+  font-size: var(--font-ui-small);
+}
+
+:is(.hueke-option-control, .hueke-field) .hueke-chip-value {
+  color: var(--text-normal);
+}
+
 .hueke-chip-field.is-editing {
   display: flex;
   flex-wrap: wrap;
@@ -907,6 +1106,18 @@ textarea.hueke-form-note-text {
   flex: 1 1 16em;
 }
 
+/* One value's field, laid over its chip, which keeps its place and size. */
+.hueke-chip-field.is-editing.is-over {
+  position: relative;
+  flex: none;
+}
+
+.hueke-chip-field.is-over > .hueke-picker {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+}
+
 .hueke-chip-field .hueke-picker {
   flex: 1 1 14em;
   min-width: 0;
@@ -915,6 +1126,16 @@ textarea.hueke-form-note-text {
 .hueke-chip-field .hueke-chip-text {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Clear enough to tell a chip that opens a list or a menu from one that only shows a value. */
+.hueke-chip .hueke-menu-chevron {
+  color: var(--text-muted);
+}
+
+.hueke-chip .hueke-menu-chevron svg {
+  width: 14px;
+  height: 14px;
 }
 
 .hueke-chip-name {
@@ -968,6 +1189,37 @@ textarea.hueke-form-note-text {
   flex-direction: column;
   gap: var(--size-4-3);
   padding-top: var(--size-4-2);
+}
+
+/* A new ledger's parts stand apart, each with what it is for close under its field. */
+.hueke-new-ledger {
+  gap: var(--size-4-4);
+}
+
+.hueke-new-ledger-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+}
+
+/* As high as what is in it: the parts are one under the other. */
+.hueke-new-ledger .hueke-new-ledger-part > .hueke-form-field {
+  flex: none;
+}
+
+/* The language to name the roots in, on a line above them. */
+.hueke-root-language {
+  flex: 1 0 100%;
+}
+
+/* A new ledger's account roots, in columns as wide as each other, as many as fit. */
+.hueke-root-names {
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-columns: repeat(auto-fit, minmax(7em, 1fr));
+  align-items: start;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-1);
 }
 
 /* What the switches do, and the button that creates a ledger at the end of the line. */

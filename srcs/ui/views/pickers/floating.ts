@@ -39,6 +39,42 @@ export function fitBelow(el: HTMLElement): void {
   const room = view.getBoundingClientRect().bottom - el.getBoundingClientRect().top - MARGIN;
   el.style.maxHeight = `${String(Math.max(room, LEAST))}px`;
 }
+
+/**
+ * `fitBelow` for a list that just opened, which in a form may reach past its end: the form gets as
+ * much room under it as the list needs (`--hueke-list-room`), but not so much that a dialog that
+ * showed the whole form has to scroll; the list is then shorter, and scrolls alone.
+ */
+export function openBelow(list: HTMLElement): void {
+  const form = list.closest<HTMLElement>(".hueke-form");
+  if (form && list.closest(".hueke-view")) {
+    const leave = (room: number): void => {
+      form.style.setProperty("--hueke-list-room", `${String(Math.max(room, 0))}px`);
+    };
+    const scroller = scrollerOf(form);
+    /** How much of the dialog is out of sight. */
+    const over = (): number => (scroller ? scroller.scrollHeight - scroller.clientHeight : 0);
+    leave(0);
+    // Out of the way, as what reaches past the form counts as its dialog's content.
+    list.style.removeProperty("max-height");
+    list.classList.add("is-measured");
+    const whole = over() <= 0;
+    list.classList.remove("is-measured");
+    const room = list.getBoundingClientRect().bottom + MARGIN - form.getBoundingClientRect().bottom;
+    leave(room);
+    if (whole && over() > 0) leave(room - over());
+  }
+  fitBelow(list);
+}
+
+/** What scrolls an element: the nearest around it that can. */
+function scrollerOf(el: HTMLElement): HTMLElement | undefined {
+  const view = el.ownerDocument.defaultView;
+  for (let up = el.parentElement; up; up = up.parentElement)
+    if (/auto|scroll/.test(view?.getComputedStyle(up).overflowY ?? "")) return up;
+  return undefined;
+}
+
 /** Space kept under a floating list, and the least height it gets, in pixels. */
 const MARGIN = 8;
 const LEAST = 120;

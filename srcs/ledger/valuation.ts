@@ -11,20 +11,14 @@ import {
   type PriceQuote,
   type PriceRow,
 } from "@hueke/hueke";
-import { today } from "./calendar";
+import { todayIn } from "./calendar";
 import { perLedger, perLedgerKey } from "./memo";
+import { mostFrequent } from "./order";
 
 /** The commodity with the most postings, by code among ties; undefined in a ledger without any. */
-const mostUsed = perLedger((ledger: Hueke): string | undefined => {
-  const counts = new Map<string, number>();
-  for (const t of ledger.transactions)
-    for (const p of t.postings)
-      counts.set(p.amount.commodity, (counts.get(p.amount.commodity) ?? 0) + 1);
-  let best: [string, number] | undefined;
-  for (const entry of [...counts].sort(([a], [b]) => compareText(a, b)))
-    if (!best || entry[1] > best[1]) best = entry;
-  return best?.[0];
-});
+const mostUsed = perLedger((ledger: Hueke): string | undefined =>
+  mostFrequent(ledger.transactions.flatMap((t) => t.postings.map((p) => p.amount.commodity))),
+);
 
 /**
  * The commodity values are reported in: the setting when it names a commodity of the ledger,
@@ -84,7 +78,7 @@ export function valueNow(
   return priceAt(ledger, {
     commodity,
     quote,
-    at: today(),
+    at: todayIn(ledger),
     fallback,
     ...(trial !== undefined && { override: [{ commodity, quote, unitPrice: trial }] }),
   });

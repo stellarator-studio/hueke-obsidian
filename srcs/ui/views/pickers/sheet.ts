@@ -22,6 +22,34 @@ const KEYBOARD_MOVES = 400;
 /** How often an open sheet checks that its field is still there, in milliseconds. */
 const GONE_CHECK = 500;
 
+/** How long a sheet takes to slide in, and to slide out, in milliseconds. */
+const SLIDE_IN = 280;
+const SLIDE_OUT = 200;
+
+/**
+ * Slides a sheet in from the window's bottom edge while the rest dims, or out again; `done` once
+ * it is there, at once where nothing is to move. Once in, nothing of the animation stays on the
+ * sheet: iOS draws the caret of a text field inside a moved box in the wrong place.
+ */
+function slide(sheet: HTMLElement, cover: HTMLElement, out: boolean, done?: () => void): void {
+  const still = sheet.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: reduce)");
+  if (typeof sheet.animate !== "function" || still?.matches === true) {
+    done?.();
+    return;
+  }
+  const timing: KeyframeAnimationOptions = {
+    duration: out ? SLIDE_OUT : SLIDE_IN,
+    easing: out ? "ease-in" : "cubic-bezier(0.2, 0.8, 0.2, 1)",
+    direction: out ? "reverse" : "normal",
+    fill: out ? "forwards" : "none",
+  };
+  cover.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+  const moving = sheet.animate([{ translate: "0 100%" }, { translate: "0 0" }], timing);
+  if (!done) return;
+  moving.addEventListener("finish", done);
+  moving.addEventListener("cancel", done);
+}
+
 /** Whether the window is used by touch: no hover, and a keyboard that covers half of it. */
 export function isTouch(el: HTMLElement): boolean {
   return el.ownerDocument.defaultView?.matchMedia("(pointer: coarse)").matches === true;
@@ -121,6 +149,7 @@ export function bottomSheet(anchor: HTMLElement, o: SheetOptions): BottomSheet {
   };
   for (const name of KEYBOARD_EVENTS) win?.addEventListener(name, moved);
   place();
+  slide(el, cover, false);
   const watch = win?.setInterval(() => {
     if (!anchor.isConnected) o.onGone();
   }, GONE_CHECK);
@@ -142,8 +171,15 @@ export function bottomSheet(anchor: HTMLElement, o: SheetOptions): BottomSheet {
       // Taken away with the focus in it, a phone may leave its keyboard up.
       const focused = doc.activeElement as HTMLElement | null;
       if (focused && el.contains(focused)) focused.blur();
-      cover.remove();
-      el.remove();
+      // While it slides out, presses go to what is under it.
+      for (const x of [cover, el]) {
+        x.classList.add("is-closing");
+        x.setAttribute("inert", "");
+      }
+      slide(el, cover, true, () => {
+        cover.remove();
+        el.remove();
+      });
     },
   };
 }
@@ -155,7 +191,7 @@ export function bottomSheet(anchor: HTMLElement, o: SheetOptions): BottomSheet {
 export function sheetPicker(
   anchor: HTMLElement,
   label: string,
-  o: Omit<ChoiceOptions, "inline" | "open" | "sheet">,
+  o: Omit<ChoiceOptions, "boxed">,
 ): void {
   let closed = false;
   const close = (): void => {
@@ -173,5 +209,5 @@ export function sheetPicker(
     },
   });
   sheet.el.classList.add("hueke-sheet-picker");
-  choicePicker(sheet.el, { ...o, inline: true, open: true, sheet: true, onClose: close });
+  choicePicker(sheet.el, { ...o, boxed: true, onClose: close });
 }

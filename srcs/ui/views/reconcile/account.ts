@@ -14,7 +14,6 @@
 
 import {
   compareValues,
-  markStatus,
   type Amount,
   type Hueke,
   type Id,
@@ -23,11 +22,13 @@ import {
 } from "@hueke/hueke";
 import { t } from "../../../i18n";
 import { accountViewMeta, metaFields } from "../../../ledger/account";
-import { lastDayOf, monthOf, today } from "../../../ledger/calendar";
-import { halfWidth, readAmount, turnedNumber } from "../../../ledger/input";
-import { postingIndex } from "../../../ledger/memo";
+import { lastDayOf, monthOf, todayIn } from "../../../ledger/calendar";
+import { halfWidth, readAmount, turnedNumber, numberText } from "../../../ledger/input";
+import { postingIndex, transactionIndex } from "../../../ledger/memo";
 import { monthsOf, monthViews, type AccountMonth } from "../../../ledger/months";
-import { bankDifference, isMarkable, isZero } from "../../../ledger/reconciliation";
+import { clearPatches, isChangeable, markPatches } from "../../../ledger/periods";
+import { bankDifference, isZero } from "../../../ledger/reconciliation";
+import { targetFile } from "../../../ledger/write";
 import { runningBalances } from "../../../ledger/register";
 import { postingRows, type PostingRow } from "../../../ledger/rows";
 import { savedObject, savedText } from "../../../ledger/saved";
@@ -42,10 +43,10 @@ import {
 import { statusOf } from "../../../ledger/status";
 import { dateOf, timeOf } from "../../../ledger/timeline";
 import { accountType } from "../../../ledger/tree";
-import { activatable, clear, createDiv, createEl, createSpan } from "../../dom";
+import { activatable, clear, createDiv, createEl, createSpan, pressable } from "../../dom";
 import type { MenuItem } from "../../host";
 import { icon } from "../../icons";
-import { labelName } from "../chart";
+import { labelName, statementName } from "../names";
 import {
   amountInto,
   amountsCell,
@@ -55,13 +56,13 @@ import {
   table,
   tabStrip,
 } from "../controls";
-import { numberText } from "../balance-form";
 import { amountChip } from "../chips";
 import { transactionTitle } from "../feed";
-import { formField } from "../form-foot";
-import { commodityItems } from "../form-items";
+import { formField } from "../forms/foot";
+import { commodityItems } from "../../items";
 import { WriteFlow } from "../write";
-import { orderCell, orderFrom, type Order, type PageContext, type TabOrder } from "../page";
+import type { Order, PageContext, TabOrder } from "../context";
+import { orderCell, orderFrom } from "../timeline-state";
 import { statusIcon } from "../status";
 import { drawInSteps } from "../steps";
 import { asOfFields, type AsOf } from "./fields";
@@ -75,10 +76,6 @@ export interface ReconciliationState {
   /** The account the statement was chosen on; on another account, the default is shown. */
   readonly statementOf: string;
 }
-
-/** A statement's name: its period's, as the overview names periods, as a statement. */
-export const statementName = (label: string): string =>
-  t("statement.name", { period: labelName(label) });
 
 /** An amount as typed: its number and its commodity. */
 interface TypedAmount {
@@ -145,7 +142,7 @@ export class Reconciliation {
 
   /** The account's reconciliation as of a date, today for "", kept per ledger. */
   #shown(ledger: Hueke, account: string, at: string): Shown {
-    const until = at === "" ? today() : at;
+    const until = at === "" ? todayIn(ledger) : at;
     const key = `${account}\n${until}`;
     if (!hasBillingCycle(ledger, account))
       return { views: monthViews(ledger, key), months: monthsOf(ledger, account, until), until };
@@ -215,10 +212,13 @@ export class Reconciliation {
     const index = postingIndex(ledger);
     const pick = (ids: readonly Id[]): Posting[] => ids.flatMap((id) => index.get(id) ?? []);
     const amount = (a: Amount): string => show.amount(a, account);
+    const open = (p: PostingRow): void => {
+      c.popup({ kind: "transaction", id: p.transaction.id });
+    };
     const opens = (row: HTMLElement, p: PostingRow): void => {
       row.classList.add("hueke-link");
       row.addEventListener("click", () => {
-        c.popup({ kind: "transaction", id: p.transaction.id });
+        open(p);
       });
     };
     // What the posting is, and under it what its account's `view_meta` names, such as the bank's
@@ -227,9 +227,13 @@ export class Reconciliation {
     const what = (row: HTMLElement, p: PostingRow): void => {
       const cell = createEl(row, "td");
       const title = transactionTitle(ledger, p.transaction);
-      createDiv(cell, {
+      const name = createDiv(cell, {
         cls: title === "" ? "hueke-sub" : "",
         text: title === "" ? t("transaction.untitled") : title,
+      });
+      // The whole row takes a click; from the keyboard it is opened from its title.
+      pressable(name, () => {
+        open(p);
       });
       const fields = metaFields(p.transaction, p.posting, keys);
       if (fields.length === 0) return;
@@ -245,7 +249,8 @@ export class Reconciliation {
       createSpan(cell, { cls: "hueke-reconcile-time", text: time });
     };
     const inOrder = <T>(rows: readonly T[]): readonly T[] => (desc ? [...rows].reverse() : rows);
-    const headers = [t("col.date"), "", t("col.description"), t("col.amount")];
+    const status = { text: "", title: t("transaction.status") };
+    const headers = [t("col.date"), status, t("col.description"), t("col.amount")];
 
     const body = table(section, [...headers, t("col.running")], "hueke-reconcile-table", [3, 4]);
     const figure = (label: string, value: string, cls = ""): void => {
@@ -298,7 +303,7 @@ export class Reconciliation {
       ledger,
       pick(v.uncleared).filter((p) => !own.has(p.id)),
       "effective",
-    ).filter((p) => dateOf(p.date) <= until && isMarkable(ledger, p.transaction, p.posting));
+    ).filter((p) => dateOf(p.date) <= until && isChangeable(ledger, p.transaction));
     if (uncleared.length === 0) return;
     const heading = createEl(section, "h5", { text: t("status.pending") });
     createSpan(heading, { cls: "hueke-catalog-note", text: `(${String(uncleared.length)})` });
@@ -326,8 +331,9 @@ export class Reconciliation {
 
   /**
    * The fields over the postings: the date, the bank's balance, the books' and the difference,
-   * then the buttons for what to do about it. Typing the bank's balance changes the difference in
-   * place. It starts from what a Balance on the date asserts already, if any.
+   * then the buttons for what to do about it, one of which marks every posting of the period
+   * cleared. Typing the bank's balance changes the difference in place. It starts from what a
+   * Balance on the date asserts already, if any.
    */
   #bankFields(c: PageContext, el: HTMLElement, v: ReconcileView, period: string, asOf: AsOf): void {
     const { ledger, show } = c;
@@ -389,6 +395,25 @@ export class Reconciliation {
         },
       });
     });
+    const uncleared = v.postings.flatMap((id) => {
+      const posting = postingIndex(ledger).get(id);
+      const transaction = posting && transactionIndex(ledger).get(posting.transaction);
+      return posting &&
+        transaction &&
+        isChangeable(ledger, transaction) &&
+        statusOf(transaction, posting) === "pending"
+        ? [{ transaction, posting }]
+        : [];
+    });
+    if (uncleared.length > 0)
+      button(buttons, t("reconcile.markAll", { count: uncleared.length }), () => {
+        void this.#flow.run(
+          c,
+          () =>
+            clearPatches(ledger, targetFile(ledger, c.host.settings().transactionFile), uncleared),
+          { check: false },
+        );
+      }).disabled = this.#flow.busy;
     const follow = (): void => {
       const said = bank();
       clear(difference);
@@ -414,7 +439,7 @@ export class Reconciliation {
    */
   #mark(c: PageContext, cell: HTMLElement, p: PostingRow): void {
     const state = statusOf(p.transaction, p.posting);
-    if (!isMarkable(c.ledger, p.transaction, p.posting)) {
+    if (!isChangeable(c.ledger, p.transaction)) {
       statusIcon(cell, state);
       return;
     }
@@ -432,7 +457,14 @@ export class Reconciliation {
       e.stopPropagation();
       void this.#flow.run(
         c,
-        () => markStatus(c.ledger, { ids: [p.posting.id], status: cleared ? "none" : "cleared" }),
+        () =>
+          markPatches(
+            c.ledger,
+            targetFile(c.ledger, c.host.settings().transactionFile),
+            p.transaction,
+            p.posting,
+            cleared ? "none" : "cleared",
+          ),
         { check: false },
       );
     });
@@ -455,7 +487,7 @@ export class Reconciliation {
     const month = monthOf(until);
     const at = months.findIndex((m) => m.month === month);
     const choose = (to: AccountMonth): void => {
-      asOf.set(to.month === monthOf(today()) ? "" : (lastDayOf(to.month) ?? ""));
+      asOf.set(to.month === monthOf(todayIn(c.ledger)) ? "" : (lastDayOf(to.month) ?? ""));
     };
     periodSteps(c, head, months, at, {
       names: [t("calendar.previous"), t("calendar.pick"), t("calendar.next")],
@@ -575,10 +607,11 @@ function periodSteps<T>(
   };
   step("chevron-left", previous, periods[at - 1]);
   const shown = periods[at];
+  const name = shown === undefined ? "" : o.item(shown).title;
   const title = createEl(steps, "button", {
     cls: "hueke-menu-button",
-    text: shown === undefined ? "" : o.item(shown).title,
-    attr: { "aria-label": pick, "aria-haspopup": "menu" },
+    text: name,
+    attr: { "aria-label": name === "" ? pick : `${name}, ${pick}`, "aria-haspopup": "menu" },
   });
   icon(createSpan(title, { cls: "hueke-menu-chevron" }), "chevron-down");
   title.addEventListener("click", () => {

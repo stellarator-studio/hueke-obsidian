@@ -8,6 +8,7 @@ import {
   type Query,
   type Tag,
   type Transaction,
+  type Posting,
 } from "@hueke/hueke";
 import { groupOf } from "./groups";
 import { perLedger } from "./memo";
@@ -184,3 +185,9 @@ const tagTargets = perLedger((ledger: Hueke): ReadonlyMap<string, Id> => {
 /** Whether some transaction has the tag `key` as its primary tag. */
 export const isPrimaryTag = (ledger: Hueke, key: string): boolean =>
   tagList(ledger).some((x) => x.key === key && x.primary);
+
+/** A posting's own tags: Core gives it its transaction's too, shown once above. */
+export function ownTags(tx: Pick<Transaction, "tags">, p: Pick<Posting, "tags">): readonly Tag[] {
+  const inherited = new Set(tx.tags.map(tagKey));
+  return p.tags.filter((x) => !inherited.has(tagKey(x)));
+}

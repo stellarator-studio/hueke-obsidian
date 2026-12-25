@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addTransaction,
   check,
-  Hueke,
+  type Hueke,
   parse,
   removeTransaction,
   type TextPatch,
@@ -13,13 +13,14 @@ import { NO_FILTERS } from "../../srcs/ledger/filters";
 import { timeParts } from "../../srcs/ledger/input";
 import { entityLink, postingLink, tagLink, type PopupLink } from "../../srcs/ui/host";
 import type { LedgerSettings } from "../../srcs/ui/settings";
-import { AccountForm } from "../../srcs/ui/views/account-form";
-import { BalanceForm } from "../../srcs/ui/views/balance-form";
+import { AccountForm } from "../../srcs/ui/views/forms/account";
+import { BalanceForm } from "../../srcs/ui/views/forms/balance";
 import { addText } from "../../srcs/ui/views/chips";
+import { DeclareForm } from "../../srcs/ui/views/forms/declare";
 import { Reconciliation } from "../../srcs/ui/views/reconcile/account";
-import { TransactionForm } from "../../srcs/ui/views/form";
+import { TransactionForm } from "../../srcs/ui/views/forms/transaction";
 import { TransactionDetails } from "../../srcs/ui/views/transaction";
-import type { PageContext } from "../../srcs/ui/views/page";
+import type { PageContext } from "../../srcs/ui/views/context";
 import { WriteFlow } from "../../srcs/ui/views/write";
 import {
   after,
@@ -29,11 +30,32 @@ import {
   FakeElement,
   focused,
   ledger,
-  left,
+  ledgerOf,
   listed,
-  settle,
   surface,
 } from "../helpers";
+
+// The tests move the clock on instead of waiting; it also goes on by itself, for a write awaited.
+// `left` and `settle` below take the place of those in the helpers, which wait in real time.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const wait = async (ms: number): Promise<void> => {
+  await vi.advanceTimersByTimeAsync(ms);
+};
+
+/** Longer than typing pauses before the fields are read. */
+const paused = (): Promise<void> => wait(430);
+
+/** Longer than a form's field waits, once left, before its chip comes back. */
+const left = (): Promise<void> => wait(70);
+
+/** Lets a write under way finish: the check waits for one turn of timers first. */
+const settle = (): Promise<void> => wait(10);
 
 const MAIN = `${DECLARATIONS}
 2026-10-11 * %t_taxi "Taxi"
@@ -254,9 +276,6 @@ describe("WriteFlow guards and checks", () => {
   });
 });
 
-/** Longer than typing pauses before the fields are read. */
-const paused = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 430));
-
 /** The text field of a date, in the box it is drawn in. */
 const dateIn = (box: FakeElement): FakeElement[] =>
   box.all("hueke-date").flatMap((d) => d.tags("input"));
@@ -266,7 +285,7 @@ const dateIn = (box: FakeElement): FakeElement[] =>
  * the sign they are written with, unless the settings say otherwise.
  */
 function drawn(
-  form: TransactionForm | BalanceForm | AccountForm,
+  form: TransactionForm | BalanceForm | AccountForm | DeclareForm,
   hueke: Hueke,
   settings: Partial<LedgerSettings> = {},
   touch = false,
@@ -296,12 +315,18 @@ function drawn(
     );
     return el.all("is-editing").find((x) => !before.has(x)) ?? el;
   };
-  /** Types texts in an open list, each followed by Enter. */
+  /**
+   * Types texts in an open list, each followed by Enter. The form of a new account, which one the
+   * ledger does not have opens, is taken as written at once.
+   */
   const search = (box: FakeElement, ...values: string[]): void => {
     const input = box.one("hueke-picker-input");
     for (const v of values) {
+      const before = ctx.popups.length;
       input.value = v;
       input.fire("keydown", { key: "Enter" });
+      const asked = ctx.popups[before];
+      if (asked?.kind === "accountForm") asked.seed.created?.(asked.seed.name ?? "");
     }
   };
   const nth = (selector: string, i: number): FakeElement => {
@@ -477,8 +502,21 @@ function drawn(
     /** The chips of the postings: each one's account and amount. */
     postings: (): string[][] => el.all("hueke-form-posting").map(chipsOf),
     posting,
-    /** What a posting has besides its account and amount. */
+    /** The buttons of a posting, at the end of its first row: more fields, and taking it away. */
+    tools: (i: number): FakeElement => nth(".hueke-form-posting-head", i).one("hueke-form-tools"),
+    /** What a posting has besides its account and amount, under its line. */
     parts: (i: number): FakeElement => nth(".hueke-form-more:not(.hueke-form-adds)", i),
+    /**
+     * The chips of what a posting has besides its account and amount: its entities and ID in its
+     * first row, the others under its line, then its breakdown lines.
+     */
+    partChips: (i: number): string[] =>
+      [".hueke-form-posting-words", ".hueke-form-more:not(.hueke-form-adds)", ".hueke-form-lines"]
+        .map((selector) => nth(selector, i))
+        .flatMap(chipsOf),
+    /** The field of a posting's comments, always there under its line. */
+    note: (i: number): FakeElement =>
+      nth(".hueke-form-posting-note", i).one("hueke-form-note-text"),
     /** The row of dashed chips of a posting's fields without a value. */
     partAdds: (i: number): FakeElement => nth(".hueke-form-more", 2 * i + 1),
     /** Sets the amount of a posting. */
@@ -511,11 +549,12 @@ type Form = ReturnType<typeof drawn>;
 
 const ADD_ACCOUNT = addText(t("page.tab.account"));
 const ADD_AMOUNT = addText(t("col.amount"));
+
 /** A posting still to be filled in. */
 const BLANK = [ADD_ACCOUNT, ADD_AMOUNT];
+
 /** The ledgers here are in Taipei, which the chip says though it is not written. */
 const ADD_CLOCK = `${addText(t("form.clock"))}Taipei`;
-const ADD_COMMENT = addText(t("form.comment"));
 const ADD_ACCOUNTING = addText(t("transaction.accounting"));
 const ADD_ID = addText(t("transaction.id"));
 const ADD_META = addText(t("form.meta"));
@@ -523,8 +562,12 @@ const ADD_ENTITY = t("form.addEntity");
 const ADD_PRIMARY = t("form.addPrimary");
 const ADD_TAG = t("form.addTag");
 const NOT_CLEARED = t("status.pending");
+
 /** The names of the transaction form's fields. */
 const TIME = t("filter.time");
+
+/** A transaction's time, named apart from a Balance's. */
+const TX_TIME = t("transaction.time");
 const STATUS = t("transaction.status");
 const ID = t("transaction.id");
 const ENTITIES = t("transaction.entities");
@@ -557,11 +600,7 @@ const editing = (records: string, settings?: Partial<LedgerSettings>) =>
 
 /** A root that includes `part.hueke`, which has `part`. */
 function withPart(root: string, part = ""): Hueke {
-  const hueke = new Hueke();
-  hueke.load("main.hueke", parse("main.hueke", `${root}\ninclude "part.hueke"\n`));
-  hueke.load("part.hueke", parse("part.hueke", part));
-  hueke.init("main.hueke");
-  return hueke;
+  return ledgerOf({ "main.hueke": `${root}\ninclude "part.hueke"\n`, "part.hueke": part });
 }
 
 describe("TransactionForm", () => {
@@ -592,7 +631,7 @@ describe("TransactionForm", () => {
     form.add("Assets:Cash");
     // One more asked for, and emptied again.
     form.add("Assets:Bank");
-    form.posting(2).tags("button").at(-1)?.fire("click");
+    form.tools(2).tags("button").at(-1)?.fire("click");
     form.edit(ADD_ACCOUNT, form.last());
     await left();
     expect(form.balance()).toBe(t("form.balanced"));
@@ -658,11 +697,11 @@ describe("TransactionForm", () => {
     form.add("Expenses:Food");
     expect(form.postings()).toEqual([
       ["Assets:Cash", "-120 NTD×"],
-      ["Expenses:Food", "120 NTD"],
+      ["Expenses:Food", "120 NTD×"],
     ]);
     expect(form.posting(1).all("hueke-form-filled")).toHaveLength(1);
     form.amount(0, "-150");
-    expect(form.postings()[1]).toEqual(["Expenses:Food", "150 NTD"]);
+    expect(form.postings()[1]).toEqual(["Expenses:Food", "150 NTD×"]);
     expect(form.preview()).toMatch(/\n {4}Expenses:Food$/);
     // With two to fill in, neither can be.
     form.add("Expenses:Misc");
@@ -778,7 +817,7 @@ describe("Form titles and field names", () => {
       form.el
         .all("hueke-form-fields")
         .map((row) => row.all("hueke-form-label").map((x) => x.textContent)),
-    ).toEqual([["Time"], ["Status", "ID"], ["Entities"], ["Tags"], ["Metadata"]]);
+    ).toEqual([["Transaction time"], ["Status", "ID"], ["Entities"], ["Tags"], ["Metadata"]]);
     // Its name is also that of the group of its chips, for a screen reader.
     for (const field of form.el.all("hueke-form-field")) {
       expect(field.getAttribute("role")).toBe("group");
@@ -813,17 +852,17 @@ describe("Form titles and field names", () => {
 
   it("has the fields seldom needed only with something in them, or while filled in", async () => {
     const form = onDay(ledger(MAIN));
-    expect(form.names()).toEqual([TIME, STATUS, ENTITIES]);
+    expect(form.names()).toEqual([TX_TIME, STATUS, ENTITIES]);
     const id = form.edit(ADD_ID).tags("input")[0];
-    expect(form.names()).toEqual([TIME, STATUS, ID, ENTITIES]);
+    expect(form.names()).toEqual([TX_TIME, STATUS, ID, ENTITIES]);
     id?.fire("keydown", { key: "Escape" });
-    expect(form.names()).toEqual([TIME, STATUS, ENTITIES]);
+    expect(form.names()).toEqual([TX_TIME, STATUS, ENTITIES]);
     form.fill(ADD_ID, "t_lunch");
     await form.choose(ADD_TAG, "food");
-    expect(form.names()).toEqual([TIME, STATUS, ID, ENTITIES, TAGS]);
+    expect(form.names()).toEqual([TX_TIME, STATUS, ID, ENTITIES, TAGS]);
     form.remove("%t_lunch");
     form.remove("#food");
-    expect(form.names()).toEqual([TIME, STATUS, ENTITIES]);
+    expect(form.names()).toEqual([TX_TIME, STATUS, ENTITIES]);
   });
 
   it("names the fields of a Balance, but not its pad, which a chip starts", () => {
@@ -837,7 +876,13 @@ describe("Form titles and field names", () => {
 
   it("names the fields of an account, but not its opening balance, which a chip starts", () => {
     const form = drawn(new AccountForm({}), ledger(MAIN));
-    const names = ["Account", "Display name", "Primary commodity", "Obligation"];
+    const names = [
+      "Parent account",
+      "Name",
+      "Display name",
+      "Primary commodity",
+      "Receivable / payable",
+    ];
     expect(form.names()).toEqual(names);
     form.edit(addText(t("accountForm.opening")));
     expect(form.names()).toEqual(names);
@@ -880,9 +925,9 @@ describe("TransactionForm dashed chips", () => {
     expect(shown(form.el.one("hueke-form-title").tags("button")[0], form.adds())).toEqual(OFF);
   });
 
-  it("shows those of one posting with the button on its line", () => {
+  it("shows those of one posting with the button in its first row", () => {
     const form = onDay(ledger(MAIN));
-    const button = (i: number): FakeElement | undefined => form.posting(i).tags("button")[0];
+    const button = (i: number): FakeElement | undefined => form.tools(i).tags("button")[0];
     button(1)?.fire("click");
     expect(shown(button(0), form.partAdds(0))).toEqual(OFF);
     expect(shown(button(1), form.partAdds(1))).toEqual(ON);
@@ -979,12 +1024,65 @@ account Assets:Dollars
     form.remove("7 USD");
     expect(form.postings()).toEqual([
       ["Assets:Cash", "-5 USD×"],
-      ["Expenses:Food", "5.00 USD"],
+      ["Expenses:Food", "5.00 USD×"],
     ]);
     expect(form.balance()).toBe(t("form.balanced"));
     // Asked for again, it is in the commodity it was.
     form.edit("5.00 USD");
     expect(form.posting(1).one("hueke-form-commodity").value).toBe("USD");
+  });
+
+  describe("on an account the ledger does not have", () => {
+    /** A form whose last row asks for an account, and the form of the new one it opens. */
+    function asking(typed: string) {
+      const form = onDay(ledger(MAIN), "Assets:Cash");
+      form.amount(0, "-120");
+      const input = form.edit(ADD_ACCOUNT, form.posting(1)).one("hueke-picker-input");
+      input.value = typed;
+      input.fire("keydown", { key: "Enter" });
+      const link = form.popups[0];
+      return { form, ...(link?.kind === "accountForm" && { seed: link.seed }) };
+    }
+
+    it("opens the form of a new account, and takes the account once it is written", async () => {
+      const { form, seed } = asking("Expenses:Books");
+      if (!seed) throw new Error("no form of a new account");
+      expect(form.popups).toHaveLength(1);
+      expect(seed.name).toBe("Expenses:Books");
+      await left();
+      // Nothing is taken before: the new account's form can still be cancelled.
+      expect(form.postings()[1]).toEqual(BLANK);
+      const account = drawn(new AccountForm(seed), ledger(MAIN));
+      expect(account.preview()).toBe("account Expenses:Books");
+      await account.write();
+      await settle();
+      const written = after(account.written[0]?.edits ?? [], "main.hueke") ?? "";
+      expect(written).toContain("account Expenses:Books\n");
+      expect(form.postings()).toEqual([
+        ["Assets:Cash", "-120 NTD×"],
+        ["Expenses:Books", "120 NTD×"],
+      ]);
+      // The ledger loaded again, which has it now, leaves what is filled in.
+      form.reload(ledger(written));
+      expect(form.postings()[1]).toEqual(["Expenses:Books", "120 NTD×"]);
+    });
+
+    it("takes the name the account was written with, when it was changed in its form", async () => {
+      const { form, seed } = asking("Expenses:Bokks");
+      const account = drawn(new AccountForm(seed ?? {}), ledger(MAIN));
+      // Under the parent it was typed under: the name alone is typed again.
+      account.el.one("hueke-form-name").type("Books");
+      await account.write();
+      await settle();
+      expect(form.postings()[1]?.[0]).toBe("Expenses:Books");
+    });
+
+    it("takes one under an obligation's account as typed, without declaring it", () => {
+      const { form, seed } = asking("Assets:Receivable:lunch-1020");
+      expect(seed).toBeUndefined();
+      expect(form.popups).toEqual([]);
+      expect(form.preview()).toContain("\n    Assets:Receivable:lunch-1020");
+    });
   });
 
   it.each(["edit", "copy"] as const)(
@@ -1003,7 +1101,7 @@ account Assets:Dollars
         expect(form.balance()).toBe(t("form.balanced"));
         expect(form.postings()).toEqual([
           ["Expenses:Transport", "10 USD×"],
-          [account, "-10.00 USD"],
+          [account, "-10.00 USD×"],
         ]);
         form.amount(1, "-10");
         return form;
@@ -1029,7 +1127,7 @@ account Assets:Dollars
     Expenses:Transport  300 NTD
     Assets:Cash
 `);
-    expect(form.postings()[1]).toEqual(["Assets:Cash", "-300 NTD"]);
+    expect(form.postings()[1]).toEqual(["Assets:Cash", "-300 NTD×"]);
     expect(form.preview()).toBe(
       '2026-10-11 "Taxi"\n    Expenses:Transport  300 NTD\n    Assets:Cash',
     );
@@ -1041,12 +1139,12 @@ account Assets:Dollars
         ;; note: night fare
     Assets:Cash
 `);
-    expect(chipsOf(form.parts(0))).toEqual(["note: night fare×"]);
-    form.posting(0).tags("button").at(-1)?.fire("click");
+    expect(form.partChips(0)).toEqual(["note: night fare×"]);
+    form.tools(0).tags("button").at(-1)?.fire("click");
     expect(form.postings()).toEqual([["Assets:Cash", ADD_AMOUNT]]);
-    expect(chipsOf(form.parts(0))).toEqual([]);
+    expect(form.partChips(0)).toEqual([]);
     expect(form.preview()).toBe('2026-10-11 "Taxi"\n    Assets:Cash');
-    form.posting(0).tags("button").at(-1)?.fire("click");
+    form.tools(0).tags("button").at(-1)?.fire("click");
     expect(form.postings()).toEqual([]);
     expect(form.balance()).toBe("");
   });
@@ -1066,16 +1164,16 @@ describe("TransactionForm other fields of a posting", () => {
   const ADD_PRICE = addText(t("transaction.price"));
   const ADD_TIME = addText(t("transaction.effective"));
   const ADD_LINE = addText(t("transaction.breakdown"));
+  // Its comments are a field always there, not one of these.
   const ALL = [
     ADD_CLEARED,
     ADD_COST,
     ADD_PRICE,
     ADD_TIME,
-    ADD_ID,
     ADD_ENTITY,
+    ADD_ID,
     ADD_TAG,
     ADD_META,
-    ADD_COMMENT,
     ADD_LINE,
   ];
 
@@ -1103,7 +1201,7 @@ describe("TransactionForm other fields of a posting", () => {
   it("offers each with a dashed chip, the time not for income and expense", () => {
     const form = onDay(ledger(MAIN), "Assets:Cash");
     expect(chipsOf(form.partAdds(0))).toEqual(ALL);
-    expect(chipsOf(form.parts(0))).toEqual([]);
+    expect(form.partChips(0)).toEqual([]);
     expect(chipsOf(form.partAdds(1))).toEqual(ALL);
     const timeless = ALL.filter((x) => x !== ADD_TIME);
     form.add("Expenses:Food");
@@ -1114,7 +1212,8 @@ describe("TransactionForm other fields of a posting", () => {
     expect(chipsOf(form.partAdds(0))).toEqual(ALL);
   });
 
-  it.each<readonly [string, (form: Form) => void, string, string]>([
+  // A breakdown line with a total is two chips: its name, then its total.
+  it.each<readonly [string, (form: Form) => void, string, string | readonly string[]]>([
     [
       "cleared by itself",
       (form) => form.edit(ADD_CLEARED),
@@ -1133,9 +1232,10 @@ describe("TransactionForm other fields of a posting", () => {
       "a price in total",
       (form) => {
         const box = form.edit(ADD_PRICE, form.partAdds(0));
-        const [kind] = box.tags("select");
-        if (kind) kind.value = "total";
-        kind?.fire("change");
+        box
+          .tags("button")
+          .find((x) => x.textContent === t("form.rate.total"))
+          ?.fire("click");
         const number = box.one("hueke-form-number");
         number.type("310");
         number.fire("keydown", { key: "Enter" });
@@ -1195,7 +1295,7 @@ describe("TransactionForm other fields of a posting", () => {
         line(form.edit(ADD_LINE, form.partAdds(0)), "Fare", "3 km", "3 USD", "9 USD");
       },
       `${LINE}\n        - Fare  3 km * 3 USD = 9 USD`,
-      "Fare3 km × 3 USD = 9 USD×",
+      ["Fare3 km × 3 USD×", "9 USD×"],
     ],
     [
       "a breakdown line of an item alone",
@@ -1211,8 +1311,8 @@ describe("TransactionForm other fields of a posting", () => {
     await paused();
     expect(form.red()).toEqual([]);
     expect(first(form)).toBe(written);
-    expect(chipsOf(form.parts(0))).toEqual([chip]);
-    expect(chipsOf(form.parts(1))).toEqual([]);
+    expect(form.partChips(0)).toEqual([chip].flat());
+    expect(form.partChips(1)).toEqual([]);
   });
 
   it("writes several tags, and comments over several lines", async () => {
@@ -1221,13 +1321,13 @@ describe("TransactionForm other fields of a posting", () => {
     form.search(tags, "food", "#ride");
     tags.one("hueke-picker-input").fire("keydown", { key: "Escape" });
     await left();
-    const text = form.edit(ADD_COMMENT, form.partAdds(0)).one("hueke-form-note-text");
+    const text = form.note(0);
     text.type("by card");
     expect(first(form)).toBe(`${LINE} #food #ride  ; by card`);
     text.type("by card\nand coins");
     text.fire("keydown", { key: "Escape" });
     expect(first(form)).toBe(`${LINE} #food #ride\n        ; by card\n        ; and coins`);
-    expect(form.parts(0).one("hueke-note-block").textContent).toBe("by card\nand coins");
+    expect(text.value).toBe("by card\nand coins");
   });
 
   it("has a field of one value among the dashed chips only while it has none", () => {
@@ -1244,7 +1344,6 @@ describe("TransactionForm other fields of a posting", () => {
       ADD_ENTITY,
       ADD_TAG,
       ADD_META,
-      ADD_COMMENT,
       ADD_LINE,
     ]);
     form.remove("{30 NTD}");
@@ -1253,11 +1352,32 @@ describe("TransactionForm other fields of a posting", () => {
     expect(chipsOf(form.partAdds(1))).toEqual(ALL);
   });
 
+  it("swaps the amount with a price in total, its sign kept, and back", async () => {
+    const form = onDay(ledger(MAIN), "Assets:Stock");
+    form.amount(0, "(-10)", "USD");
+    form.add("Assets:Cash");
+    form.fill(ADD_PRICE, "31.5", form.partAdds(0));
+    const swap = (): void => {
+      form.el.all("hueke-rate-swap")[0]?.fire("click");
+    };
+    swap();
+    await paused();
+    expect(form.postings()[0]).toEqual(["Assets:Stock", "-315 NTD×"]);
+    expect(form.partChips(0)).toEqual(["@@ 10 USD×"]);
+    swap();
+    expect(form.postings()[0]).toEqual(["Assets:Stock", "-10 USD×"]);
+    expect(form.partChips(0)).toEqual(["@@ 315 NTD×"]);
+    // With a cost too, the other would no longer fit: nothing is swapped.
+    form.fill(ADD_COST, "30 NTD", form.partAdds(0));
+    swap();
+    expect(form.postings()[0]).toEqual(["Assets:Stock", "-10 USD×"]);
+  });
+
   it("counts a price in the balance", () => {
     const form = stock();
     form.fill(ADD_PRICE, "30", form.partAdds(0));
     expect(form.balance()).toBe(t("form.balanced"));
-    expect(form.postings()[1]).toEqual(["Assets:Cash", "-300 NTD"]);
+    expect(form.postings()[1]).toEqual(["Assets:Cash", "-300 NTD×"]);
   });
 
   it("says under the posting what Core cannot read in one, or what it needs", async () => {
@@ -1309,7 +1429,7 @@ describe("TransactionForm changing one field of a transaction that has all", () 
     const form = opened();
     expect(form.title().value).toBe("Taxi");
     expect(form.comments().value).toBe("night\nthe ride home");
-    expect(form.field(TIME, ACCOUNTING, ID, ENTITIES, TAGS, META)).toEqual([
+    expect(form.field(TX_TIME, ACCOUNTING, ID, ENTITIES, TAGS, META)).toEqual([
       "09:00 Tokyo×",
       ADD_CLOCK,
       "%t_taxi×",
@@ -1323,19 +1443,21 @@ describe("TransactionForm changing one field of a transaction that has all", () 
       ["Assets:Stock", "10 USD×"],
       ["Assets:Cash", "-300 NTD×"],
     ]);
-    expect(chipsOf(form.parts(0))).toEqual([
+    expect(form.partChips(0)).toEqual([
+      "@AMY",
+      "%p1×",
       `${t("status.cleared")}×`,
       "{30 NTD}×",
       "@ 31 NTD×",
       "2026-10-12 09:30 Tokyo×",
-      "%p1×",
-      "@AMY",
       "#ride×",
       "receipt: 12×",
-      "Fare3 km × 3 USD = 9 USD×",
-      "Tip = 1 USD×",
+      "Fare3 km × 3 USD×",
+      "9 USD×",
+      "Tip×",
+      "1 USD×",
     ]);
-    expect(form.parts(0).one("hueke-note-block").textContent).toBe("by card\nand coins");
+    expect(form.note(0).value).toBe("by card\nand coins");
     expect(spaces(form.preview())).toBe(spaces(RICH));
   });
 
@@ -1461,9 +1583,7 @@ describe("TransactionForm changing one field of a transaction that has all", () 
     [
       "its comments",
       (form) => {
-        const note = form.parts(0).one("hueke-note-block");
-        note.fire("click");
-        form.parts(0).one("hueke-form-note-text").type("by card\nand notes");
+        form.note(0).type("by card\nand notes");
       },
       "; and coins",
       "; and notes",
@@ -1479,7 +1599,7 @@ describe("TransactionForm changing one field of a transaction that has all", () 
     [
       "a breakdown line, whose comment stays",
       (form) => {
-        form.edit("Fare3 km × 3 USD = 9 USD").tags("input")[1]?.type("4 km");
+        form.edit("Fare3 km × 3 USD").tags("input")[1]?.type("4 km");
       },
       "3 km",
       "4 km",
@@ -1487,7 +1607,7 @@ describe("TransactionForm changing one field of a transaction that has all", () 
     [
       "a breakdown line, taken away",
       (form) => {
-        form.remove("Tip = 1 USD");
+        form.remove("Tip");
       },
       "\n        - Tip  = 1 USD",
       "",
@@ -1512,7 +1632,7 @@ describe("TransactionForm changing one field of a transaction that has all", () 
 
   it("writes a posting taken away without any of it, and the other as it was", () => {
     const form = opened();
-    form.posting(0).tags("button").at(-1)?.fire("click");
+    form.tools(0).tags("button").at(-1)?.fire("click");
     expect(form.preview()).toBe(`${HEADER}\n    Assets:Cash  -300 NTD`);
   });
 });
@@ -1524,7 +1644,7 @@ describe("TransactionForm with the signs of income and expense turned", () => {
     const form = onDay(ledger(MAIN), "Assets:Cash", TURNED);
     form.add("Expenses:Food", "-120");
     expect(form.postings()).toEqual([
-      ["Assets:Cash", "-120 NTD"],
+      ["Assets:Cash", "-120 NTD×"],
       ["Expenses:Food", "-120 NTD×"],
     ]);
     expect(form.balance()).toBe(t("form.balanced"));
@@ -1532,7 +1652,7 @@ describe("TransactionForm with the signs of income and expense turned", () => {
     // What Core fills in is shown so too.
     form.remove("-120 NTD", form.posting(1));
     form.amount(0, "-150");
-    expect(form.postings()[1]).toEqual(["Expenses:Food", "-150 NTD"]);
+    expect(form.postings()[1]).toEqual(["Expenses:Food", "-150 NTD×"]);
     expect(form.preview()).toBe("2026-10-20\n    Assets:Cash  -150 NTD\n    Expenses:Food");
   });
 
@@ -1550,7 +1670,7 @@ account Assets:Dollars
     const written = form.preview();
     form.search(form.edit("Expenses:Books"), "Assets:Dollars");
     expect(form.postings()[0]).toEqual(["Assets:Dollars", "10 USD×"]);
-    expect(chipsOf(form.parts(0))).toEqual(["Novel2 × 4 USD = 8 USD×"]);
+    expect(form.partChips(0)).toEqual(["Novel2 × 4 USD×", "8 USD×"]);
     expect(form.preview()).toBe(written.replace("Expenses:Books", "Assets:Dollars"));
     form.search(form.edit("Assets:Dollars"), "Expenses:Food");
     expect(form.postings()[0]).toEqual(["Expenses:Food", "-10 USD×"]);
@@ -1564,13 +1684,15 @@ account Assets:Dollars
     Assets:Cash`;
     const form = editing(`${written}\n`, TURNED);
     expect(form.postings()[0]).toEqual(["Expenses:Books", "-10 USD×"]);
-    expect(chipsOf(form.parts(0))).toEqual([
+    expect(form.partChips(0)).toEqual([
       "@ 30 NTD×",
-      "Novel2 × -4 USD = -8 USD×",
-      "Bag = -2 USD×",
+      "Novel2 × -4 USD×",
+      "-8 USD×",
+      "Bag×",
+      "-2 USD×",
     ]);
     expect(form.preview()).toBe(written);
-    const box = form.edit("Bag = -2 USD");
+    const box = form.edit("Bag");
     box.tags("input")[3]?.type("-3 USD");
     expect(form.preview()).toBe(written.replace("= 2 USD", "= 3 USD"));
   });
@@ -1720,7 +1842,7 @@ describe("TransactionForm foot", () => {
     // A time Core cannot read is told under it, but not why there is nothing to write.
     form.dates()[0]?.type("someday");
     await paused();
-    expect(form.problem(TIME)).not.toBe("");
+    expect(form.problem(TX_TIME)).not.toBe("");
     expect(form.refused()).toBe("");
     expect(form.button().disabled).toBe(true);
     form.dates()[0]?.type("2026-10-20");
@@ -1820,7 +1942,7 @@ describe("TransactionForm time", () => {
 
   it("starts a new transaction at the time of day now", () => {
     const form = drawn(new TransactionForm({ mode: "new", day: "2026-10-20" }), ledger(MAIN));
-    const [clock, ...others] = form.field(TIME);
+    const [clock, ...others] = form.field(TX_TIME);
     expect(clock).toMatch(/^\d{2}:\d{2} Taipei×$/);
     expect(others).toEqual([ADD_ACCOUNTING]);
     expect(first(form)).toBe(`2026-10-20T${clock?.slice(0, 5) ?? ""}`);
@@ -1835,28 +1957,28 @@ describe("TransactionForm time", () => {
   ])("reads the time of day %s as %s", (typed, read) => {
     const form = onDay(ledger(MAIN), "Assets:Cash");
     form.fill(ADD_CLOCK, typed);
-    expect(form.field(TIME)[0]).toBe(`${read} Taipei×`);
+    expect(form.field(TX_TIME)[0]).toBe(`${read} Taipei×`);
     expect(first(form)).toBe(`2026-10-20T${read}`);
   });
 
   it.each(["2530", "9:75", "noon"])("leaves %s as typed, and says why under it", async (typed) => {
     const form = onDay(ledger(MAIN), "Assets:Cash");
     form.fill(ADD_CLOCK, typed);
-    expect(form.field(TIME)[0]).toBe(`${typed} Taipei×`);
+    expect(form.field(TX_TIME)[0]).toBe(`${typed} Taipei×`);
     await paused();
-    expect(form.problem(TIME)).toContain(typed);
+    expect(form.problem(TX_TIME)).toContain(typed);
     expect(form.red()).toHaveLength(1);
   });
 
   it("writes the date alone without a time of day, which can be added back", () => {
     const form = onDay(ledger(MAIN));
-    expect(form.field(TIME)[0]).toBe(ADD_CLOCK);
+    expect(form.field(TX_TIME)[0]).toBe(ADD_CLOCK);
     expect(first(form)).toBe("2026-10-20");
     form.fill(ADD_CLOCK, "18:30");
     expect(first(form)).toBe("2026-10-20T18:30");
     // Emptied, it is a dashed chip again.
     form.fill("18:30 Taipei", "");
-    expect(form.field(TIME)[0]).toBe(ADD_CLOCK);
+    expect(form.field(TX_TIME)[0]).toBe(ADD_CLOCK);
     expect(first(form)).toBe("2026-10-20");
   });
 
@@ -1865,10 +1987,10 @@ describe("TransactionForm time", () => {
     form.fill(ADD_CLOCK, "930");
     expect(first(form)).toBe("2026-10-20T09:30");
     zone(form, "09:30 Taipei", "Tokyo");
-    expect(form.field(TIME)[0]).toBe("09:30 Tokyo×");
+    expect(form.field(TX_TIME)[0]).toBe("09:30 Tokyo×");
     expect(first(form)).toBe("2026-10-20T09:30[Asia/Tokyo]");
     form.fill("09:30 Tokyo", "");
-    expect(form.field(TIME)[0]).toBe("Tokyo×");
+    expect(form.field(TX_TIME)[0]).toBe("Tokyo×");
     expect(first(form)).toBe("2026-10-20[Asia/Tokyo]");
     form.fill("Tokyo", "10");
     zone(form, "10:00 Tokyo", "Taipei");
@@ -1891,7 +2013,7 @@ describe("TransactionForm time", () => {
     form.fill(ADD_CLOCK, "930");
     zone(form, "09:30 Taipei", "Mars/Olympus");
     await paused();
-    expect(form.problem(TIME)).toContain("Mars/Olympus");
+    expect(form.problem(TX_TIME)).toContain("Mars/Olympus");
   });
 
   it("takes a time typed whole in the date as it is", () => {
@@ -1910,15 +2032,15 @@ describe("TransactionForm time", () => {
   ])("splits the time %s of a transaction changed, and keeps it as written", (time, date, chip) => {
     const form = at(time);
     expect(form.dates()[0]?.value).toBe(date);
-    expect(form.field(TIME)[0]).toBe(chip);
+    expect(form.field(TX_TIME)[0]).toBe(chip);
     expect(first(form)).toBe(`${time} "Taxi"`);
   });
 
   it("adds an accounting time as a field of its own, and takes it away with its ×", async () => {
     const form = onDay(ledger(MAIN));
     form.edit(ADD_ACCOUNTING);
-    expect(form.names()).toEqual([TIME, ACCOUNTING, STATUS, ENTITIES]);
-    expect(form.field(TIME)).toEqual([ADD_CLOCK]);
+    expect(form.names()).toEqual([TX_TIME, ACCOUNTING, STATUS, ENTITIES]);
+    expect(form.field(TX_TIME)).toEqual([ADD_CLOCK]);
     const input = form.dates()[1];
     // Asked for, it opens its picker too.
     expect(focused(form.el)).toBe(input);
@@ -1932,14 +2054,14 @@ describe("TransactionForm time", () => {
     expect(first(form)).toBe("2026-10-20=2026-11");
     form.without(ACCOUNTING);
     expect(first(form)).toBe("2026-10-20");
-    expect(form.names()).toEqual([TIME, STATUS, ENTITIES]);
-    expect(form.field(TIME)).toEqual([ADD_CLOCK, ADD_ACCOUNTING]);
+    expect(form.names()).toEqual([TX_TIME, STATUS, ENTITIES]);
+    expect(form.field(TX_TIME)).toEqual([ADD_CLOCK, ADD_ACCOUNTING]);
   });
 
   it("writes an accounting time with a time of day and a zone, apart from the effective one", async () => {
     const form = at("2026-10-12T09:00=2026-10-13T08:00[Asia/Tokyo]");
     expect(form.dates().map((x) => x.value)).toEqual(["2026-10-12", "2026-10-13"]);
-    expect(form.field(TIME)).toEqual(["09:00 Taipei×"]);
+    expect(form.field(TX_TIME)).toEqual(["09:00 Taipei×"]);
     expect(form.field(ACCOUNTING)).toEqual(["08:00 Tokyo×"]);
     expect(first(form)).toBe('2026-10-12T09:00=2026-10-13T08:00[Asia/Tokyo] "Taxi"');
     form.fill("08:00 Tokyo", "1830");
@@ -1952,7 +2074,7 @@ describe("TransactionForm time", () => {
     form.dates()[1]?.type("2026-13");
     await paused();
     expect(form.problem(ACCOUNTING)).not.toBe("");
-    expect(form.problem(TIME)).toBe("");
+    expect(form.problem(TX_TIME)).toBe("");
   });
 
   it("keeps the status and the effective time as the accounting time comes and goes", () => {
@@ -1961,7 +2083,7 @@ describe("TransactionForm time", () => {
     form.menu(NOT_CLEARED, t("status.cleared"));
     form.edit(ADD_ACCOUNTING);
     expect(form.dates()[0]?.value).toBe("2026-10-20");
-    expect(form.field(TIME)[0]).toBe("09:30 Taipei×");
+    expect(form.field(TX_TIME)[0]).toBe("09:30 Taipei×");
     expect(form.field(STATUS)).toEqual([t("status.cleared")]);
     form.without(ACCOUNTING);
     expect(first(form)).toBe("2026-10-20T09:30 *");
@@ -2206,7 +2328,7 @@ ${BODY}
 `),
     );
     const { key, value } = form.meta(ADD_META);
-    expect(listed(key)).toEqual(["plate(3)", "km(1)"]);
+    expect(listed(key)).toEqual(["plate(3)", "km(1)", "document"]);
     key.parent?.all("hueke-picker-row")[0]?.fire("click");
     expect(key.value).toBe("plate");
     expect(focused(form.el)).toBe(value);
@@ -2672,7 +2794,7 @@ describe("Forms saying what cannot be read", () => {
     Bank:Savings
 `);
     const form = drawn(new TransactionForm({ mode: "edit", id: "~1" }), hueke);
-    expect(form.postings().map((p) => p[1])).toEqual(["300 NTD×", "180 元×", "-480 NTD"]);
+    expect(form.postings().map((p) => p[1])).toEqual(["300 NTD×", "180 元×", "-480 NTD×"]);
     expect(form.red()).toEqual([]);
     form.amount(0, "350元");
     form.amount(2, "-530", "元");
@@ -2705,17 +2827,41 @@ describe("Forms saying what cannot be read", () => {
     expect(form.red()).toEqual([]);
   });
 
-  it("says it under the primary commodity of an account", async () => {
-    const form = drawn(new AccountForm({}), ledger(MAIN));
+  it("says it in the list of an account's primary commodity, which takes none such", async () => {
+    const form = drawn(new AccountForm({ parent: "Assets" }), ledger(MAIN));
     const field = t("accountInfo.primary");
-    form.el.one("hueke-form-name").type("Assets:Savings");
-    form.fill(addText(field), "a b");
+    form.el.one("hueke-form-name").type("Savings");
+    const box = form.edit(addText(field));
+    form.search(box, "a b");
+    expect(box.one("hueke-picker-problem").textContent).not.toBe("");
+    form.search(box, "USD");
     await paused();
-    expect(form.problem(field)).not.toBe("");
-    expect(form.red()).toHaveLength(1);
-    form.fill("a b", "USD");
-    await paused();
+    expect(form.field(field)).toEqual(["USD×"]);
     expect(form.red()).toEqual([]);
+  });
+
+  it("lists the accounts there are once a new account's name is typed, not before", () => {
+    const form = drawn(new AccountForm({ parent: "Assets" }), ledger(MAIN));
+    const input = form.el.one("hueke-form-name");
+    const drop = form.el.one("hueke-picker-drop");
+    const rows = (): (string | undefined)[] =>
+      form.el.all("hueke-picker-row").map((r) => r.dataset.id);
+    expect(focused(form.el)).toBe(input);
+    input.fire("click");
+    expect(drop.hidden).toBe(true);
+    input.type("cash");
+    expect(drop.hidden).toBe(false);
+    // Those under the parent, named from it.
+    expect(rows()).toEqual(["Cash"]);
+    // Escape closes the list, not the dialog, and what was typed stays.
+    input.fire("keydown", { key: "Escape" });
+    expect(drop.hidden).toBe(true);
+    expect(input.value).toBe("cash");
+    input.type("Cash");
+    expect(drop.hidden).toBe(true);
+    input.type("cash");
+    form.el.one("hueke-picker-row").fire("click");
+    expect(input.value).toBe("Cash");
   });
 
   it("says nothing of a Balance the rest of the ledger would break", async () => {
@@ -2808,9 +2954,12 @@ describe("TransactionForm on a touch screen", () => {
     form.comment("night");
     expect(body.all("hueke-sheet")).toEqual([]);
     expect(form.preview()).toContain('"Taxi"  ; night');
+    // A posting's comments too, as the transaction's are.
+    form.note(0).focus();
+    form.note(0).type("by card");
+    expect(body.all("hueke-sheet")).toEqual([]);
     for (const [chip, title] of [
       [ADD_ID, ID],
-      [ADD_COMMENT, t("form.comment")],
       [addText(t("transaction.cost")), t("transaction.cost")],
       [addText(t("transaction.effective")), t("transaction.effective")],
       [addText(t("transaction.breakdown")), t("transaction.breakdown")],
@@ -2837,7 +2986,7 @@ describe("TransactionForm on a touch screen", () => {
       shut();
       expect(body.all("hueke-sheet")).toEqual([]);
       expect(form.names()).not.toContain(ACCOUNTING);
-      expect(form.field(TIME)).toContain(ADD_ACCOUNTING);
+      expect(form.field(TX_TIME)).toContain(ADD_ACCOUNTING);
       expect(line()).toBe("2026-10-20");
     }
     form.edit(ADD_ACCOUNTING);
@@ -2893,9 +3042,10 @@ describe("AccountForm", () => {
   it("starts under the account it is given, and previews the declaration", () => {
     const form = drawn(new AccountForm({ parent: "Assets" }), ledger(PLAIN));
     const name = form.el.one("hueke-form-name");
-    expect(name.value).toBe("Assets:");
+    expect(form.field(t("accountForm.parent"))).toEqual(["Assets×"]);
+    expect(name.value).toBe("");
     expect(focused(form.el)).toBe(name);
-    name.type("Assets:Savings");
+    name.type("Savings");
     form.fill(addText(t("entity.displayName")), "Savings");
     form.fill(addText(t("accountInfo.primary")), "USD");
     form.menu(addText(t("accountInfo.obligation")), t("accountInfo.obligation.receivable"));
@@ -2910,11 +3060,20 @@ describe("AccountForm", () => {
     expect(form.hint()).toBe("");
   });
 
+  it("starts with the name it is given, such as one typed where an account is chosen", () => {
+    const form = drawn(new AccountForm({ name: "Assets:Savings" }), ledger(PLAIN));
+    // Split at the deepest account the ledger has.
+    expect(form.field(t("accountForm.parent"))).toEqual(["Assets×"]);
+    expect(form.el.one("hueke-form-name").value).toBe("Savings");
+    expect(form.preview()).toBe("account Assets:Savings");
+    expect(form.button().disabled).toBe(false);
+  });
+
   it("writes nothing until the account has a name", () => {
     const form = drawn(new AccountForm({ parent: "Assets" }), ledger(PLAIN));
     expect(form.button().disabled).toBe(true);
     expect(form.flow()).toBe("");
-    form.el.one("hueke-form-name").type("Assets:Savings");
+    form.el.one("hueke-form-name").type("Savings");
     expect(form.button().disabled).toBe(false);
     form.el.one("hueke-form-name").type("");
     expect(form.button().disabled).toBe(true);
@@ -2923,7 +3082,7 @@ describe("AccountForm", () => {
 
   it("adds an opening Balance once asked for, padded from the account chosen", () => {
     const form = drawn(new AccountForm({ parent: "Assets" }), ledger(PLAIN));
-    form.el.one("hueke-form-name").type("Assets:Savings");
+    form.el.one("hueke-form-name").type("Savings");
     expect(form.dates()).toEqual([]);
     form.edit(ADD_OPENING);
     expect(form.dates().map((x) => x.value)).toEqual([today()]);
@@ -2945,7 +3104,8 @@ describe("AccountForm", () => {
     form.remove(t("accountForm.opening"));
     expect(form.dates()).toEqual([]);
     expect(form.preview()).toBe("account Assets:Savings");
-    expect(form.more()).toEqual([ADD_OPENING]);
+    // Offered again, after the billing cycle.
+    expect(chipsOf(form.el).slice(-2)).toEqual([addText(t("accountInfo.statement")), ADD_OPENING]);
   });
 
   it("writes the records to the root", async () => {
@@ -2980,8 +3140,291 @@ describe("AccountForm", () => {
 
   it("says when the account is there already", () => {
     const form = drawn(new AccountForm({ parent: "Assets" }), ledger(PLAIN));
-    form.el.one("hueke-form-name").type("Assets:Cash");
+    form.el.one("hueke-form-name").type("Cash");
     expect(form.hint()).toBe(t("accountForm.exists", { name: "Assets:Cash" }));
+  });
+
+  it("declares an account the ledger only uses, under the one above it", () => {
+    const deep = PLAIN.replace("Expenses:Food ", "Expenses:Food:Lunch ");
+    for (const [text, parent, name] of [
+      [PLAIN, "Expenses", "Food"],
+      [deep, "Expenses:Food", "Lunch"],
+    ] as const) {
+      const form = drawn(new AccountForm({ name: `${parent}:${name}` }), ledger(text));
+      expect(form.field(t("accountForm.parent"))).toEqual([`${parent}×`]);
+      expect(form.el.one("hueke-form-name").value).toBe(name);
+      expect(form.hint()).toBe("");
+      expect(form.preview()).toBe(`account ${parent}:${name}`);
+    }
+  });
+});
+
+describe("AccountForm billing cycle", () => {
+  const CYCLE = t("accountInfo.statement");
+  const FIRST = t("accountForm.cycle.first");
+  const EVERY = t("ruleForm.every");
+  const DUE = t("statement.col.due");
+
+  /** The form of a new card with its billing cycle asked for, closing on the 25th. */
+  function card(name = "Card") {
+    const form = drawn(new AccountForm({ parent: "Liabilities" }), ledger(DECLARATIONS));
+    form.el.one("hueke-form-name").type(name);
+    form.edit(addText(CYCLE));
+    const count = (label: string): FakeElement => {
+      const found = form.el
+        .all("hueke-form-count")
+        .find((x) => x.getAttribute("aria-label") === label);
+      if (!found) throw new Error(`no field ${label}`);
+      return found;
+    };
+    return { form, count };
+  }
+
+  const dated = (form: Form): void => {
+    form.dates()[0]?.type("2026-10-25");
+  };
+
+  it("starts today, each month, named as the account, with nothing due", () => {
+    const { form } = card();
+    expect(form.dates().map((x) => x.value)).toEqual([today()]);
+    expect(form.field(t("transaction.id"))).toEqual(["%Card×"]);
+    dated(form);
+    expect(form.preview()).toBe(
+      [
+        "account Liabilities:Card %Card",
+        "    statement",
+        "        from 2026-10-25",
+        "        every 1 month",
+      ].join("\n"),
+    );
+  });
+
+  it("writes how it repeats, and when it is due", () => {
+    const { form, count } = card();
+    dated(form);
+    count(EVERY).type("2");
+    form.menu(t("cycle.unit.month"), t("cycle.unit.week"));
+    form.menu(t("accountForm.due.none"), t("accountForm.due.days"));
+    count(t("accountForm.due.days")).type("16");
+    expect(form.preview()).toContain("        every 2 week\n        due +16 days");
+    form.menu(t("accountForm.due.days"), t("accountForm.due.month"));
+    count(t("accountForm.due.month")).type("10");
+    expect(form.preview()).toContain("        due next-month 10");
+    form.menu(t("accountForm.due.month"), t("accountForm.due.none"));
+    expect(form.preview()).not.toContain("due");
+  });
+
+  it("waits for what is empty, and says what Core cannot read", async () => {
+    const { form, count } = card();
+    dated(form);
+    form.menu(t("accountForm.due.none"), t("accountForm.due.month"));
+    await paused();
+    expect(form.button().disabled).toBe(true);
+    expect(form.red()).toEqual([]);
+    count(t("accountForm.due.month")).type("32");
+    await paused();
+    expect(form.red()).toHaveLength(1);
+    count(t("accountForm.due.month")).type("31");
+    await paused();
+    expect(form.red()).toEqual([]);
+    expect(form.button().disabled).toBe(false);
+  });
+
+  it("goes as a whole with its ×, the ID with it", () => {
+    const { form } = card();
+    form.remove(CYCLE);
+    expect(form.dates()).toEqual([]);
+    expect(form.preview()).toBe("account Liabilities:Card");
+    expect(form.names()).not.toContain(FIRST);
+    expect(form.names()).not.toContain(DUE);
+  });
+
+  it("writes an account that Core gives the cycle", async () => {
+    const { form, count } = card();
+    dated(form);
+    form.menu(t("accountForm.due.none"), t("accountForm.due.days"));
+    count(t("accountForm.due.days")).type("16");
+    await form.write();
+    const text = after(form.written[0]?.edits ?? [], "main.hueke") ?? "";
+    const next = ledger(text);
+    expect(check(next).filter((d) => d.severity === "error")).toEqual([]);
+    const account = next.accounts.find((a) => a.id === "Liabilities:Card");
+    expect(account?.anchor).toBe("Card");
+    expect(account?.statement).toBeDefined();
+  });
+});
+
+describe("DeclareForm", () => {
+  const CODE = t("declare.code");
+  const NAME = t("entity.displayName");
+  const PRECISION = t("commodity.precision");
+  const ALIAS = t("commodity.aliases");
+  const USED = `${DECLARATIONS}
+entity amy
+    display-name Amy
+
+2026-10-11 * "Lunch" @NAT
+    Expenses:Food    1200 JPY
+    Assets:Cash
+`;
+  const commodity = (id?: string): DeclareForm =>
+    new DeclareForm({ kind: "commodity", ...(id !== undefined && { id }) });
+  const entity = (id?: string): DeclareForm =>
+    new DeclareForm({ kind: "entity", ...(id !== undefined && { id }) });
+
+  it("waits for an ID, with the cursor in it", async () => {
+    const form = drawn(commodity(), ledger(USED));
+    expect(form.heading()[1]).toBe(`(${t("declare.commodity")})`);
+    expect(focused(form.el)).toBe(form.el.one("hueke-form-name"));
+    await paused();
+    expect(form.button().disabled).toBe(true);
+    form.el.one("hueke-form-name").type("EUR");
+    await paused();
+    expect(form.button().disabled).toBe(false);
+    expect(form.preview()).toBe("commodity EUR");
+  });
+
+  it("writes what a commodity has, its alias before or after the number", () => {
+    const form = drawn(commodity("JPY"), ledger(USED));
+    form.fill(addText(NAME), "Yen");
+    form.fill(addText(PRECISION), "０");
+    form.fill(addText(ALIAS), "¥");
+    expect(form.preview()).toBe(
+      "commodity JPY\n    display-name Yen\n    precision 0\n    alias ¥ prefix",
+    );
+    form.menu(t("declare.prefix"), t("declare.suffix"));
+    form.edit(addText(t("commodity.item.value")));
+    expect(form.preview()).toBe(
+      "commodity JPY\n    display-name Yen\n    item\n    precision 0\n    alias ¥ suffix",
+    );
+  });
+
+  it("says under the field what Core cannot read", async () => {
+    const form = drawn(commodity("JPY"), ledger(USED));
+    form.fill(addText(PRECISION), "two");
+    await paused();
+    expect(form.problem(PRECISION)).not.toBe("");
+    expect(form.problem(CODE)).toBe("");
+    form.remove("two");
+    form.el.one("hueke-form-name").type("1 2");
+    await paused();
+    expect(form.problem(CODE)).not.toBe("");
+    expect(form.problem(PRECISION)).toBe("");
+  });
+
+  it("asks of an entity only its ID, typed with or without @, and its name", () => {
+    const form = drawn(entity(), ledger(USED));
+    form.el.one("hueke-form-name").type("@bob");
+    form.fill(addText(NAME), "Bob");
+    expect(form.preview()).toBe("entity bob\n    display-name Bob");
+    expect(form.names()).not.toContain(PRECISION);
+  });
+
+  it("asks of a metadata key its type, and of a choice what it is among", async () => {
+    const TYPE = t("metadataInfo.type");
+    const CHOICES = t("metadataInfo.choices");
+    const form = drawn(new DeclareForm({ kind: "metadata", id: "channel" }), ledger(USED));
+    form.fill(addText(NAME), "Channel used");
+    expect(form.preview()).toBe("metadata channel\n    display-name Channel used");
+    form.menu(t("metadataInfo.type.text"), t("metadataInfo.type.choice"));
+    await paused();
+    // A choice among nothing cannot be written.
+    expect(form.button().disabled).toBe(true);
+    form.search(form.edit(addText(CHOICES)), "ATM", "Online; app");
+    await paused();
+    expect(form.button().disabled).toBe(false);
+    expect(form.preview()).toBe(
+      'metadata channel\n    display-name Channel used\n    type choice\n    choice ATM\n    choice "Online; app"',
+    );
+    // Of another type there is nothing to choose from.
+    form.menu(t("metadataInfo.type.choice"), t("metadataInfo.type.date"));
+    expect(form.preview()).toBe("metadata channel\n    display-name Channel used\n    type date");
+    expect(form.names()).toContain(TYPE);
+  });
+
+  it("starts a built-in metadata key on the type it has", () => {
+    const form = drawn(new DeclareForm({ kind: "metadata", id: "document" }), ledger(USED));
+    expect(form.preview()).toBe("metadata document\n    type file");
+  });
+
+  it("says one is there only when it is declared, not when it is used", () => {
+    const hint = (form: DeclareForm): string => drawn(form, ledger(USED)).hint();
+    expect(hint(commodity("JPY"))).toBe("");
+    expect(hint(commodity("NTD"))).toBe(t("accountForm.exists", { name: "NTD" }));
+    expect(hint(entity("NAT"))).toBe("");
+    expect(hint(entity("amy"))).toBe(t("accountForm.exists", { name: "amy" }));
+  });
+
+  it("writes to the root, whatever the file for new records", async () => {
+    const form = drawn(entity("NAT"), withPart(USED), { transactionFile: "part.hueke" });
+    form.fill(addText(NAME), "Nat");
+    await form.write();
+    expect(form.written[0]?.edits.map((e) => e.path)).toEqual(["main.hueke"]);
+    expect(after(form.written[0]?.edits ?? [], "main.hueke")).toContain(
+      "\nentity NAT\n    display-name Nat\n",
+    );
+  });
+});
+
+describe("TransactionForm refund", () => {
+  const LUNCHES = `${MAIN}
+2026-10-20 * "Lunch" @NAT #trip
+    Expenses:Food    120 NTD ; noodles
+    Assets:Cash     -120 NTD
+`;
+  /** The form that refunds a transaction, by its description, on a day written for it. */
+  function refunding(description: string, settings: Partial<LedgerSettings> = {}) {
+    const hueke = ledger(LUNCHES);
+    const id = hueke.transactions.find((x) => x.description === description)?.id ?? "";
+    const form = drawn(new TransactionForm({ mode: "refund", id }), hueke, settings);
+    return form;
+  }
+  const NAMED = t("form.refund.names", { id: "t_20261020" });
+
+  it("starts today as the original turned, with its entities and tags, and names it", () => {
+    const form = refunding("Lunch");
+    expect(form.heading()[1]).toBe(`(${t("form.refund")})`);
+    expect(form.dates()[0]?.value).toBe(today());
+    form.dates()[0]?.type("2026-10-25");
+    expect(form.preview()).toMatch(/^2026-10-25\S* "Lunch" @NAT #trip #refund:t_20261020\n/);
+    expect(form.preview()).toMatch(/Expenses:Food +-120 NTD\n +Assets:Cash +120 NTD$/);
+    expect(form.hint()).toBe(NAMED);
+  });
+
+  it("gives the original its ID in the same write", async () => {
+    const form = refunding("Lunch");
+    await form.write();
+    expect(form.written).toHaveLength(1);
+    const text = after(form.written[0]?.edits ?? [], "main.hueke") ?? "";
+    expect(text).toContain('2026-10-20 * %t_20261020 "Lunch" @NAT #trip\n');
+    expect(text).toContain("#refund:t_20261020\n");
+    expect(check(ledger(text)).filter((d) => d.severity === "error")).toEqual([]);
+  });
+
+  it("gives it none once the refund's tag is taken away", async () => {
+    const form = refunding("Lunch");
+    form.remove("#refund:t_20261020");
+    expect(form.hint()).toBe("");
+    await form.write();
+    const text = after(form.written[0]?.edits ?? [], "main.hueke") ?? "";
+    expect(text).not.toContain("t_20261020");
+  });
+
+  it.each([false, true])("fills in what is left of one refunded in part; flipped: %s", (flip) => {
+    const form = refunding("Taxi", { flipIncomeExpense: flip });
+    expect(form.hint()).toBe("");
+    // The amounts are the ledger's in the text, however the page shows them.
+    expect(form.preview()).toMatch(/Expenses:Transport +-200 NTD\n +Assets:Cash$/);
+    expect(form.preview()).toContain("#refund:t_taxi");
+  });
+
+  it("refuses when the original has changed since", async () => {
+    const form = refunding("Lunch");
+    form.reload(ledger(LUNCHES.replace("120 NTD ; noodles", "120 NTD ; rice")));
+    form.press();
+    await settle();
+    expect(form.written).toEqual([]);
+    expect(form.flow()).toContain(t("form.stale"));
   });
 });
 
@@ -3183,18 +3626,23 @@ describe("TransactionDetails actions", () => {
     expect(open.popups).toEqual([{ kind: "form", seed: { mode: "edit", id: "t_lunch" } }]);
   });
 
-  it("has in its menu a copy as a new one first, then its occurrence, then removing it", () => {
+  it("has in its menu a copy and a refund first, then its occurrence, then removing it", () => {
     const popup = popupOf("t_lunch", ledger(RECORDS));
     popup.action(t("transaction.more")).fire("click");
     expect(popup.menus.at(-1)?.map((m) => [m.title, m.checked])).toEqual([
       [t("form.copy"), false],
+      [t("form.refund"), false],
       [t("transaction.occurrence.occurred"), true],
       [t("transaction.occurrence.planned"), false],
       [t("transaction.occurrence.cancelled"), false],
       [t("transaction.remove"), false],
     ]);
     popup.choose(t("form.copy"));
-    expect(popup.popups).toEqual([{ kind: "form", seed: { mode: "copy", id: "t_lunch" } }]);
+    popup.choose(t("form.refund"));
+    expect(popup.popups).toEqual([
+      { kind: "form", seed: { mode: "copy", id: "t_lunch" } },
+      { kind: "form", seed: { mode: "refund", id: "t_lunch" } },
+    ]);
     // The occurrence it has already changes nothing.
     popup.choose(t("transaction.occurrence.occurred"));
     expect(popup.written).toEqual([]);
@@ -3371,15 +3819,17 @@ describe("TransactionDetails laid out as the form", () => {
   it("has the fields of the form in its order, then the postings, then the rest of it", () => {
     const { el } = laidOut("t_taxi");
     expect(fields(el)).toEqual([
-      [`${TIME} 2026-10-12 09:00Tokyo`, `${ACCOUNTING} 2026-11`],
+      [`${TX_TIME} 2026-10-12 09:00Tokyo`, `${ACCOUNTING} 2026-11`],
       [`${STATUS} Cleared`, `${ID} %t_taxi`],
       [`${ENTITIES} @NAT`],
       [`${TAGS} ^trip#food#refund:t_old`],
       [`${META} plateABC`],
     ]);
-    // The description is the dialog's title; the comments come first, as they explain it.
-    expect(el.one("hueke-form").firstElementChild?.className).toBe("hueke-note-block");
-    expect(el.all("hueke-note-block")[0]?.textContent).toBe("night\nthe ride home");
+    // The description and the comments come first, where the form has them.
+    const head = el.one("hueke-form").firstElementChild;
+    expect(head?.className).toBe("hueke-form-head");
+    expect(head?.one("hueke-read-title").textContent).toBe('Taxi "late"');
+    expect(head?.one("hueke-read-comment").textContent).toBe("night\nthe ride home");
     expect(el.tags("h4").map((x) => x.textContent)).toEqual([
       t("transaction.postings"),
       t("transaction.other"),
@@ -3397,7 +3847,7 @@ describe("TransactionDetails laid out as the form", () => {
     }
     const { el } = laidOut("t_old");
     expect(fields(el)).toEqual([
-      [`${TIME} 2026-10-01`],
+      [`${TX_TIME} 2026-10-01`],
       [`${STATUS} ${NOT_CLEARED}`, `${ID} %t_old`],
     ]);
     expect(others(el).map(([name]) => name)).toEqual([t("transaction.source")]);

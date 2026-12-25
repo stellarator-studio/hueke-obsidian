@@ -8,31 +8,36 @@
 import {
   ItemView,
   Menu,
+  Platform,
   setIcon,
   type ViewCreator,
   type ViewStateResult,
   type WorkspaceLeaf,
 } from "obsidian";
-import type { MenuItem } from "../ui/host";
+import { activatable, pressable } from "../ui/dom";
+import type { MenuEntry } from "../ui/host";
 import type { LedgerPanel } from "../ui/panel";
 
 /** The sections a panel's groups of menu entries go into, in order; more groups share the last. */
 const MENU_SECTIONS = ["view", "system"] as const;
 
+/** The same on a phone, where what the page does comes before its tabs. */
+const PHONE_MENU_SECTIONS = ["action", ...MENU_SECTIONS] as const;
+
 /**
  * The sections of a menu of the panel's own, such as a button's, which has no entries of
  * Obsidian's: more groups, each set apart, in the order Obsidian sorts these sections.
  */
-export const OWN_MENU_SECTIONS = ["open", "action", "view", "system"] as const;
+const OWN_MENU_SECTIONS = ["open", "action", "view", "system"] as const;
 
 /**
  * Adds a panel's entries to a menu. Obsidian sorts a menu by section and draws a separator only
  * between sections; one added with `addSeparator` is dropped. So each group of entries is a
  * section of its own, in the order of the sections of a view's menu: `system` right after `view`.
  */
-export function addEntries(
+function addEntries(
   menu: Menu,
-  entries: readonly MenuItem[],
+  entries: readonly MenuEntry[],
   sections: readonly string[] = MENU_SECTIONS,
 ): void {
   const groups: (string | undefined)[] = [];
@@ -42,7 +47,7 @@ export function addEntries(
     menu.addItem((item) =>
       item
         .setTitle(entryTitle(entry))
-        .setIcon(entry.icon)
+        .setIcon(entry.icon ?? null)
         .setChecked(entry.checked)
         .setSection(section ?? "view")
         .onClick(entry.onClick),
@@ -50,11 +55,26 @@ export function addEntries(
   }
 }
 
+/** Opens a menu of entries under an element. */
+export function showMenuUnder(
+  el: HTMLElement,
+  entries: readonly MenuEntry[],
+  sections: readonly string[] = OWN_MENU_SECTIONS,
+): void {
+  const menu = new Menu();
+  // On a phone, drawn by Obsidian rather than the system, whose menu has plain text alone: a note
+  // would run on from its title, at its size.
+  if (Platform.isPhone) menu.setUseNativeMenu(false);
+  addEntries(menu, entries, sections);
+  const rect = el.getBoundingClientRect();
+  menu.showAtPosition({ x: rect.left, y: rect.bottom });
+}
+
 /**
  * An entry's title, with its note in a span the styles put on a line of its own, smaller and
  * fainter.
  */
-function entryTitle(entry: MenuItem): string | DocumentFragment {
+function entryTitle(entry: MenuEntry): string | DocumentFragment {
   if (entry.note === undefined) return entry.title;
   const title = createFragment();
   title.append(entry.title, " ");
@@ -144,15 +164,16 @@ export abstract class PanelView extends ItemView {
         if (entries) {
           // A part with a menu opens it under itself.
           crumb.addClass("hueke-title-link");
-          crumb.addEventListener("click", () => {
-            const menu = new Menu();
-            addEntries(menu, entries(), OWN_MENU_SECTIONS);
-            const rect = crumb.getBoundingClientRect();
-            menu.showAtPosition({ x: rect.left, y: rect.bottom });
-          });
+          activatable(
+            crumb,
+            () => {
+              showMenuUnder(crumb, entries());
+            },
+            "button",
+          );
         } else if (onClick) {
           crumb.addClass("hueke-title-link");
-          crumb.addEventListener("click", onClick);
+          activatable(crumb, onClick, "button");
         }
         if (part.title !== undefined) crumb.setAttribute("aria-label", part.title);
         parentEl.createSpan({ cls: "view-header-breadcrumb-separator", text: "/" });
@@ -161,7 +182,12 @@ export abstract class PanelView extends ItemView {
     const titleEl = this.containerEl.querySelector(".view-header-title");
     if (titleEl?.instanceOf(HTMLElement)) {
       titleEl.setText(this.getDisplayText());
-      titleEl.toggleClass("hueke-title-menu", this.panel.titleMenu().length > 0);
+      const opens = this.panel.titleMenu().length > 0;
+      titleEl.toggleClass("hueke-title-menu", opens);
+      // Reached with the Tab key only while it opens something.
+      titleEl.setAttribute("tabindex", opens ? "0" : "-1");
+      if (opens) titleEl.setAttribute("role", "button");
+      else titleEl.removeAttribute("role");
     }
     (this.leaf as WorkspaceLeaf & { updateHeader?: () => void }).updateHeader?.();
 
@@ -175,10 +201,7 @@ export abstract class PanelView extends ItemView {
           return;
         }
         // A button with a menu opens it under itself.
-        const menu = new Menu();
-        addEntries(menu, entries(), OWN_MENU_SECTIONS);
-        const rect = button.getBoundingClientRect();
-        menu.showAtPosition({ x: rect.left, y: rect.bottom });
+        showMenuUnder(button, entries());
       });
       button.toggleClass("is-active", entry.checked);
       return button;
@@ -191,16 +214,10 @@ export abstract class PanelView extends ItemView {
   }
 
   /** Opens the panel's title menu under the title, if it has one. */
-  #openTitleMenu(e: MouseEvent): void {
+  #openTitleMenu(titleEl: HTMLElement): void {
     const entries = this.panel.titleMenu();
     if (entries.length === 0) return;
-    const menu = new Menu();
-    addEntries(menu, entries);
-    const title = e.currentTarget as HTMLElement | null;
-    if (title) {
-      const rect = title.getBoundingClientRect();
-      menu.showAtPosition({ x: rect.left, y: rect.bottom });
-    } else menu.showAtMouseEvent(e);
+    showMenuUnder(titleEl, entries, MENU_SECTIONS);
   }
 
   override getIcon(): string {
@@ -239,12 +256,16 @@ export abstract class PanelView extends ItemView {
       ? this.containerEl.insertBefore(createDiv({ cls: "hueke-header" }), this.contentEl)
       : undefined;
     this.register(this.panel.mount(this.contentEl, header));
-    this.#drawHeader();
     const titleEl = this.containerEl.querySelector(".view-header-title");
-    if (titleEl?.instanceOf(HTMLElement))
-      this.registerDomEvent(titleEl, "click", (e) => {
-        this.#openTitleMenu(e);
-      });
+    if (titleEl?.instanceOf(HTMLElement)) {
+      const open = (): void => {
+        this.#openTitleMenu(titleEl);
+      };
+      this.registerDomEvent(titleEl, "click", open);
+      pressable(titleEl, open, "button");
+    }
+    // After the title takes its keys, as drawing says whether it is one to press.
+    this.#drawHeader();
     if (header)
       this.register(() => {
         header.remove();
@@ -253,7 +274,9 @@ export abstract class PanelView extends ItemView {
   }
 
   override onPaneMenu(menu: Menu, source: string): void {
-    addEntries(menu, this.panel.menu());
+    // Left to the system on a phone: its ⋯ button asks for the entries ahead of a press, and a menu
+    // Obsidian draws itself would open each time.
+    addEntries(menu, this.panel.menu(), Platform.isPhone ? PHONE_MENU_SECTIONS : MENU_SECTIONS);
     super.onPaneMenu(menu, source);
   }
 }

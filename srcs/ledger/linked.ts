@@ -7,6 +7,7 @@
 // a query per tag took most of a second on a ledger of thousands of transactions.
 
 import {
+  compareTime,
   compareText,
   timeOnAxis,
   type Amount,
@@ -20,7 +21,7 @@ import { pairedConverted, shownTransaction } from "./groups";
 import { perLedger, recordOf } from "./memo";
 import { obligationOf } from "./navigation";
 import { flatPostings, runningBalances } from "./register";
-import { compareTimes, postingRows } from "./rows";
+import { postingRows } from "./rows";
 import { anchorOfKey, primaryOfKey, tagKey, tagList, tagTarget, type TagEntry } from "./tags";
 import type { FeedItem, Time } from "./timeline";
 
@@ -221,7 +222,7 @@ export function subjectRecords(ledger: Hueke, s: LinkedSubject): SubjectRecords 
   const items = [...first, ...members]
     .map((x, i) => ({ x, i, time: timeOf(x), named: day.has(x) }))
     .sort((a, b) => {
-      if (!a.named && !b.named) return compareTimes(a.time, b.time) || a.i - b.i;
+      if (!a.named && !b.named) return compareTime(a.time, b.time) || a.i - b.i;
       const byDay = compareText(a.time.localDate, b.time.localDate);
       if (byDay !== 0) return byDay;
       return a.named === b.named ? a.i - b.i : a.named ? -1 : 1;

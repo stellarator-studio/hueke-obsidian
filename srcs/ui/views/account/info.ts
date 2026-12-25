@@ -3,26 +3,26 @@
 // commodity's dialog. An account with a billing cycle also shows the cycle as written, and its
 // statements, each of which opens in the account tab's reconcile mode.
 
-import type { AccountType, BillingCycle, Due } from "@hueke/hueke";
-import { t, type MessageKey } from "../../../i18n";
+import type { BillingCycle, Due } from "@hueke/hueke";
+import { t } from "../../../i18n";
 import { accountDetails } from "../../../ledger/account";
-import { today } from "../../../ledger/calendar";
-import { placeOf, placeText } from "../../../ledger/place";
+import { todayIn } from "../../../ledger/calendar";
+import { placeOf } from "../../../ledger/place";
 import { statementsOf, viewsAt } from "../../../ledger/statements";
 import { activatable, createDiv, createEl, createSpan } from "../../dom";
 import { accountLink, statementLink } from "../../host";
-import { amountText, diagnosticLine, factList, linkTo, table } from "../controls";
-import type { PageContext, PopupContent } from "../page";
-import { statementName } from "../reconcile/account";
-
-const TYPES: Readonly<Record<AccountType, MessageKey>> = {
-  asset: "accountInfo.type.asset",
-  liability: "accountInfo.type.liability",
-  equity: "accountInfo.type.equity",
-  income: "accountInfo.type.income",
-  expense: "accountInfo.type.expense",
-  shared: "accountInfo.type.shared",
-};
+import {
+  amountText,
+  declaredFact,
+  diagnosticLine,
+  dialogHeading,
+  factList,
+  linkTo,
+  table,
+} from "../controls";
+import { metadataFact } from "../metadata";
+import type { PageContext, PopupContent } from "../context";
+import { statementName, ACCOUNT_TYPES } from "../names";
 
 export class AccountInfo implements PopupContent {
   constructor(readonly id: string) {}
@@ -32,9 +32,7 @@ export class AccountInfo implements PopupContent {
   }
 
   heading(_c: PageContext, el: HTMLElement): void {
-    el.textContent = "";
-    createSpan(el, { cls: "hueke-dialog-context", text: `${this.title()} |` });
-    createSpan(el, { cls: "hueke-dialog-subject", text: this.id });
+    dialogHeading(el, this.title(), this.id);
   }
 
   render(c: PageContext, el: HTMLElement): void {
@@ -48,15 +46,19 @@ export class AccountInfo implements PopupContent {
       createDiv(el, { cls: "hueke-account-name", text: account.displayName });
 
     const fact = factList(createEl(el, "dl", { cls: "hueke-facts" }));
-    if (details.place) {
-      const place = details.place;
-      fact(t("accountInfo.declared"), undefined, (dd) => {
-        linkTo(createSpan(dd, { text: placeText(place) }), c.host, place);
-      });
-    } else fact(t("accountInfo.declared"), t("accountInfo.undeclared"));
+    declaredFact(
+      fact,
+      c.host,
+      t("accountInfo.declared"),
+      details.place,
+      t("accountInfo.undeclared"),
+      () => {
+        c.popup({ kind: "accountForm", seed: { name: this.id } });
+      },
+    );
     fact(
       t("accountInfo.type"),
-      t(account.type === undefined ? "accountInfo.type.unknown" : TYPES[account.type]),
+      t(account.type === undefined ? "accountInfo.type.unknown" : ACCOUNT_TYPES[account.type]),
     );
     if (account.anchor !== undefined) fact(t("accountInfo.anchor"), `%${account.anchor}`);
     if (account.obligation !== undefined)
@@ -76,11 +78,7 @@ export class AccountInfo implements PopupContent {
         });
       });
     if (details.viewMeta.length > 0) fact(t("accountInfo.viewMeta"), details.viewMeta.join(", "));
-    const meta = Object.entries(account.meta);
-    if (meta.length > 0)
-      fact(t("accountInfo.metadata"), undefined, (dd) => {
-        for (const [key, value] of meta) createDiv(dd, { text: `${key}: ${value}` });
-      });
+    metadataFact(c, fact, t("accountInfo.metadata"), account.meta);
 
     const billing = account.statement;
     if (billing)
@@ -142,7 +140,7 @@ function cycleLines(c: PageContext, el: HTMLElement, billing: BillingCycle): voi
  * opens the statement in the account tab's reconcile mode.
  */
 function statementTable(c: PageContext, el: HTMLElement, account: string): void {
-  const statements = statementsOf(viewsAt(c.ledger, `${account}\n${today()}`));
+  const statements = statementsOf(viewsAt(c.ledger, `${account}\n${todayIn(c.ledger)}`));
   if (statements.length === 0) return;
   createEl(el, "h5", { text: t("accountInfo.statements") });
   const body = table(

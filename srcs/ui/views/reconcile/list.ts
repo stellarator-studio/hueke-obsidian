@@ -5,15 +5,15 @@
 
 import type { Amount, Hueke } from "@hueke/hueke";
 import { t } from "../../../i18n";
-import { today } from "../../../ledger/calendar";
+import { todayIn } from "../../../ledger/calendar";
 import { accountBalances } from "../../../ledger/dashboard";
 import { NO_FILTERS } from "../../../ledger/filters";
 import { standings, type Standing, type StandingState } from "../../../ledger/reconciliation";
-import { accountType } from "../../../ledger/tree";
+import { accountMarker } from "../../../ledger/tree";
 import { activatable, createDiv, createEl, createSpan } from "../../dom";
 import { amountText } from "../controls";
-import type { PageContext } from "../page";
-import { statementName } from "./account";
+import type { PageContext } from "../context";
+import { statementName } from "../names";
 import { asOfFields, type AsOf } from "./fields";
 
 const GROUPS: readonly StandingState[] = ["todo", "done", "never"];
@@ -29,7 +29,7 @@ export class ReconcileList {
   ): void {
     const { ledger } = c;
     asOfFields(c, el, o);
-    const at = o.at === "" ? today() : o.at;
+    const at = o.at === "" ? todayIn(ledger) : o.at;
     // Core reads the date first, so one it cannot read is told instead of matching nothing.
     const books = balancesAt(ledger, at);
     const all = standings(ledger, at);
@@ -84,7 +84,7 @@ function accountRow(
   const text = createDiv(row, { cls: "hueke-reconcile-what" });
   const name = createDiv(text, { cls: "hueke-reconcile-name" });
   createSpan(name, {
-    cls: `hueke-tree-marker hueke-type-${accountType(c.ledger, s.account) ?? "none"}`,
+    cls: `hueke-tree-marker hueke-type-${accountMarker(c.ledger, s.account)}`,
   });
   createSpan(name, { text: s.account });
   const note = createDiv(text, { cls: "hueke-reconcile-note" });

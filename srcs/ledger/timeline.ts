@@ -2,6 +2,7 @@
 // matched transactions and postings on one timeline.
 
 import {
+  compareTime,
   timeOnAxis,
   timeText,
   type Axis,
@@ -10,7 +11,7 @@ import {
   type Transaction,
 } from "@hueke/hueke";
 import { shownPosting, shownTime, shownTransaction, withPayment } from "./groups";
-import { compareTimes, postingRows, type PostingRow } from "./rows";
+import { postingRows, type PostingRow } from "./rows";
 
 export interface Day<T> {
   readonly date: string; // a local date, "2026-10-12"
@@ -60,6 +61,16 @@ export const withoutZones = (literal: string): string => literal.replace(/\[[^\]
 /** A zone as its chip names it: the last part of its IANA name, "Tokyo", "New York". */
 export const zoneName = (zone: string): string =>
   zone.slice(zone.lastIndexOf("/") + 1).replace(/_/g, " ");
+
+/** The time zones the platform knows, or none where it cannot list them. */
+export function knownTimeZones(): readonly string[] {
+  const intl = Intl as { supportedValuesOf?: (key: string) => string[] };
+  try {
+    return intl.supportedValuesOf?.("timeZone") ?? [];
+  } catch {
+    return [];
+  }
+}
 
 /** Rows by date, in their order; consecutive rows of one date share a day. */
 export function byDate<T extends { readonly date: string } = PostingRow>(
@@ -155,7 +166,7 @@ export function feed(
   }
   // After the items of the same time, as a transaction Core generated or wrote later would be.
   for (const { item, time } of moved) {
-    const at = times.findIndex((t) => compareTimes(t, time) > 0);
+    const at = times.findIndex((t) => compareTime(t, time) > 0);
     if (at < 0) {
       items.push(item);
       times.push(time);

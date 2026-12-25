@@ -188,6 +188,13 @@
     background: color-mix(in srgb, var(--interactive-accent) 45%, transparent);
   }
 
+  /* Nothing written yet: periods to come. */
+  .hueke-dot.is-to-come {
+    background: none;
+    box-shadow: none;
+    border: 1.5px dashed var(--text-faint);
+  }
+
   .hueke-dot-1 {
     width: 22px;
     height: 22px;
@@ -247,6 +254,40 @@
   justify-content: center;
 }
 
+/* Above the grid: how much is waiting, in one line that opens the rows. */
+.hueke-todo {
+  margin-bottom: var(--size-4-2);
+}
+
+.hueke-todo-line {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.hueke-todo-line:hover {
+  background: var(--background-modifier-hover);
+}
+
+.hueke-todo-name {
+  font-weight: var(--font-semibold);
+}
+
+.hueke-todo-line.is-quiet {
+  color: var(--text-muted);
+}
+
+.hueke-todo-chevron {
+  display: flex;
+  margin-inline-start: auto;
+  color: var(--text-muted);
+}
+
 /* What is waiting: what it is over its day, the amount in the cards' type, and the button that
    says it occurred. */
 .hueke-todo-row {
@@ -290,6 +331,10 @@
 }
 
 .hueke-todo-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--size-4-2);
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
   font-variant-numeric: tabular-nums;

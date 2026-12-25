@@ -42,23 +42,6 @@ export function toggleField(
   });
 }
 
-export function selectField(
-  parent: HTMLElement,
-  label: string,
-  value: string,
-  options: readonly (readonly [string, string])[],
-  onChange: (value: string) => void,
-): void {
-  const field = createEl(parent, "label", { cls: "hueke-field" });
-  createSpan(field, { text: label });
-  const select = createEl(field, "select", { cls: "dropdown" });
-  for (const [v, text] of options) createEl(select, "option", { value: v, text });
-  select.value = value;
-  select.addEventListener("change", () => {
-    onChange(select.value);
-  });
-}
-
 /**
  * A row of tabs, `[value, text]` each, the `current` one marked; clicking another runs `choose`
  * with its value.
@@ -212,6 +195,38 @@ export function factList(
   };
 }
 
+/** A dialog's title: what it is of, small and faint, then its subject. */
+export function dialogHeading(el: HTMLElement, what: string, subject: string): void {
+  el.textContent = "";
+  createSpan(el, { cls: "hueke-dialog-context", text: `${what} |` });
+  createSpan(el, { cls: "hueke-dialog-subject", text: subject });
+}
+
+type Fact = ReturnType<typeof factList>;
+
+/**
+ * Where something is declared, which opens the file there; without a place, `undeclared`, and what
+ * `declare` does, such as opening the form that declares it.
+ */
+export function declaredFact(
+  fact: Fact,
+  host: Host,
+  label: string,
+  place: Place | undefined,
+  undeclared: string,
+  declare: () => void,
+): void {
+  if (place)
+    fact(label, undefined, (dd) => {
+      linkTo(createSpan(dd, { text: placeText(place) }), host, place);
+    });
+  else
+    fact(label, undefined, (dd) => {
+      dd.append(`${undeclared} · `);
+      activatable(createSpan(dd, { cls: "hueke-link", text: t("declare.add") }), declare);
+    });
+}
+
 /** A time zone as a chip, `Tokyo`, with its full name as the tooltip. */
 export function zoneChip(parent: HTMLElement, zone: string): HTMLElement {
   return createSpan(parent, {
@@ -252,10 +267,7 @@ export function entityChip(parent: HTMLElement, e: ChipEntity): HTMLElement {
   if (!open) return chip;
   chip.classList.add("hueke-link");
   // A chip on a card or a row opens the entity, not what it is on.
-  chip.addEventListener("click", (ev) => {
-    ev.stopPropagation();
-    open();
-  });
+  activatable(chip, open, "link", { inside: true });
   return chip;
 }
 
@@ -264,7 +276,7 @@ export function linkTo(e: HTMLElement, host: Host, place: Place | undefined): vo
   if (!place) return;
   e.classList.add("hueke-link");
   e.setAttribute("title", placeText(place));
-  e.addEventListener("click", () => {
+  activatable(e, () => {
     host.reveal(place);
   });
 }

@@ -5,9 +5,6 @@
 
 import { compareText, type PriceEntry } from "@hueke/hueke";
 
-/** When the reference rates are of, roughly. */
-export const REFERENCE_DATE = "2025-06";
-
 /** Units of each currency one US dollar buys, roughly. */
 const PER_DOLLAR: Readonly<Record<string, string>> = {
   AUD: "1.53",
@@ -59,9 +56,4 @@ export function isReference(
   return (
     !fallback.some((e) => pairOf(e) === pair) && REFERENCE_RATES.some((e) => pairOf(e) === pair)
   );
-}
-
-/** The reference rates that price a commodity directly: of the dollar, or the dollar in it. */
-export function referenceRows(commodity: string): PriceEntry[] {
-  return REFERENCE_RATES.filter((e) => e.commodity === commodity || e.quote === commodity);
 }

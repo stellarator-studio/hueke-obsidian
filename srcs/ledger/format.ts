@@ -2,7 +2,7 @@
 // "Output") so a number reads the same in the terminal and in Obsidian. Nothing here changes what
 // the API computed.
 
-import type { Hueke, Id } from "@hueke/hueke";
+import { valueText, type Amount, type Hueke, type Id } from "@hueke/hueke";
 import { accountIndex, commodityIndex, entityIndex } from "./memo";
 
 /** Each commodity's precision, the places its amounts are padded to; 0 for one not listed. */
@@ -11,25 +11,50 @@ export function precisionOf(ledger: Hueke): (commodity: string) => number {
   return (commodity) => commodities.get(commodity)?.precision ?? 0;
 }
 
+/** The places past a commodity's precision that a unit price worked out is written with, at most. */
+const UNIT_PRICE_PLACES = 4;
+
+/** The most places a unit price is written with, however small. */
+const UNIT_PRICE_MOST = 12;
+
+/**
+ * A unit price without its commodity, with more places than an amount: it is multiplied by a
+ * quantity, so `0.21` for `0.2164` would not give the value beside it. One too small for those
+ * places gets enough to show its first digits, rather than `0`.
+ */
+export function roundedUnitPrice(ledger: Hueke, a: Amount): string {
+  let places = precisionOf(ledger)(a.commodity) + UNIT_PRICE_PLACES;
+  if (roundedValue(a.value, places) === "0") {
+    while (places < UNIT_PRICE_MOST && roundedValue(a.value, places) === "0") places++;
+    places += 2;
+  }
+  return valueText(ledger)({ ...a, value: roundedValue(a.value, places) });
+}
+
+/** What a thrown value says, for a message. */
+export const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/** An exact value, a decimal or a fraction, as whole numbers: its sign apart, not reduced. */
+function ratioOf(value: string): { negative: boolean; numerator: bigint; denominator: bigint } {
+  const negative = value.startsWith("-");
+  const unsigned = negative ? value.slice(1) : value;
+  const [over = "", under] = unsigned.split("/");
+  if (under !== undefined) return { negative, numerator: BigInt(over), denominator: BigInt(under) };
+  const [whole = "0", fraction = ""] = unsigned.split(".");
+  return {
+    negative,
+    numerator: BigInt(`${whole}${fraction}` || "0"),
+    denominator: BigInt(10) ** BigInt(fraction.length),
+  };
+}
+
 /**
  * An exact value, a decimal or a fraction such as `"-1000/3"`, rounded to `places` decimal
  * places, halves away from zero, as a decimal without trailing zeros. For display only, as the
  * presenter writes every amount: the arithmetic is on whole numbers, never floating point.
  */
 export function roundedValue(value: string, places: number): string {
-  const negative = value.startsWith("-");
-  const unsigned = negative ? value.slice(1) : value;
-  const slash = unsigned.indexOf("/");
-  let numerator: bigint;
-  let denominator: bigint;
-  if (slash >= 0) {
-    numerator = BigInt(unsigned.slice(0, slash));
-    denominator = BigInt(unsigned.slice(slash + 1));
-  } else {
-    const [whole = "0", fraction = ""] = unsigned.split(".");
-    numerator = BigInt(`${whole}${fraction}` || "0");
-    denominator = BigInt(10) ** BigInt(fraction.length);
-  }
+  const { negative, numerator, denominator } = ratioOf(value);
   const scaled = numerator * BigInt(10) ** BigInt(places);
   let units = scaled / denominator;
   if ((scaled % denominator) * BigInt(2) >= denominator) units += BigInt(1);
@@ -64,19 +89,8 @@ export function mixedParts(value: string): { whole: string; rest: string } | und
  * `maxDenominator`, undefined when the denominator is above it.
  */
 export function reducedFraction(value: string, maxDenominator?: number): string | undefined {
-  const negative = value.startsWith("-");
-  const unsigned = negative ? value.slice(1) : value;
-  const slash = unsigned.indexOf("/");
-  let numerator: bigint;
-  let denominator: bigint;
-  if (slash >= 0) {
-    numerator = BigInt(unsigned.slice(0, slash));
-    denominator = BigInt(unsigned.slice(slash + 1));
-  } else {
-    const [whole = "0", fraction = ""] = unsigned.split(".");
-    numerator = BigInt(`${whole}${fraction}` || "0");
-    denominator = BigInt(10) ** BigInt(fraction.length);
-  }
+  const { negative, ...ratio } = ratioOf(value);
+  let { numerator, denominator } = ratio;
   let a = numerator;
   let b = denominator;
   while (b !== BigInt(0)) [a, b] = [b, a % b];
@@ -104,11 +118,29 @@ export function shownName(
   };
 }
 
+/** How a list shows an account or a commodity, by its display name when it has one. */
+export interface ListedName {
+  /** Its display name, else the last segment of its ID. */
+  readonly label: string;
+  /** The last segment of its ID, where the label shows another name. */
+  readonly written?: string;
+  /** Its whole ID, followed by ` · ` and its display name when it has one. */
+  readonly title: string;
+}
+
+export function listedName(id: Id, displayName: string | undefined): ListedName {
+  const segment = id.slice(id.lastIndexOf(":") + 1);
+  if (displayName === undefined) return { label: segment, title: id };
+  return {
+    label: displayName,
+    ...(displayName !== segment && { written: segment }),
+    title: `${id} · ${displayName}`,
+  };
+}
+
 /**
  * A commodity as a list names it: its code, followed by ` · ` and its display name when it has
  * one, as `TWSE:0050 · Yuanta Taiwan 50`.
  */
-export function commodityTitle(ledger: Hueke, id: string): string {
-  const name = commodityIndex(ledger).get(id)?.displayName;
-  return name === undefined ? id : `${id} · ${name}`;
-}
+export const commodityTitle = (ledger: Hueke, id: Id): string =>
+  listedName(id, commodityIndex(ledger).get(id)?.displayName).title;

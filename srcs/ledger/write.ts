@@ -34,11 +34,26 @@ export function fileEdits(ledger: Hueke, patches: readonly TextPatch[]): FileEdi
   }));
 }
 
+/** The ledger loaded again with the edits applied: every module it read, those edited with theirs. */
+export function ledgerWith(ledger: Hueke, edits: readonly FileEdit[], strict = false): Hueke {
+  const trial = new Hueke({
+    ...(strict && { strict: true }),
+    ...(ledger.today !== undefined && { now: ledger.today }),
+  });
+  const edited = new Map(edits.map((e) => [e.path, e]));
+  for (const [path, module] of ledger.data) {
+    const edit = edited.get(path);
+    const text = edit && applyPatches(module.text, edit.base, edit.patches);
+    trial.load(path, text === undefined ? module : parse(path, text));
+  }
+  trial.init(ledger.root);
+  return trial;
+}
+
 /**
  * The errors and warnings that loading the ledger with the edits applied would report and the
  * ledger does not: each kept once for every time the ledger lacks it, by severity, code and
- * message, since places move. Every module the ledger read is loaded again, the edited ones with
- * their new text.
+ * message, since places move.
  */
 export function newProblems(
   ledger: Hueke,
@@ -46,18 +61,7 @@ export function newProblems(
   before: readonly Diagnostic[],
   strict: boolean,
 ): Diagnostic[] {
-  const trial = new Hueke(strict ? { strict: true } : {});
-  const edited = new Map(edits.map((e) => [e.path, e]));
-  for (const [path, module] of ledger.data) {
-    const edit = edited.get(path);
-    if (!edit) {
-      trial.load(path, module);
-      continue;
-    }
-    const text = applyPatches(module.text, edit.base, edit.patches);
-    trial.load(path, text === undefined ? module : parse(path, text));
-  }
-  trial.init(ledger.root);
+  const trial = ledgerWith(ledger, edits, strict);
   const key = (d: Diagnostic): string => `${d.severity}\n${d.code}\n${d.message}`;
   const known = new Map<string, number>();
   for (const d of before) known.set(key(d), (known.get(key(d)) ?? 0) + 1);

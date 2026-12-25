@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { daysCovered, definedAnchor, isEvent, membersOf } from "../../srcs/ledger/events";
-import { DECLARATIONS, ledger } from "../helpers";
+import { DECLARATIONS, ledger, transactionOf } from "../helpers";
 
 const hueke = ledger(`${DECLARATIONS}
 account-root Expenses expense
@@ -32,11 +32,7 @@ account-root Income income
 2026-10-14 "Day off"
 `);
 
-const named = (description: string) => {
-  const tx = hueke.transactions.find((x) => x.description === description);
-  if (!tx) throw new Error(description);
-  return tx;
-};
+const named = (description: string) => transactionOf(hueke, description);
 
 describe("isEvent", () => {
   it("is a transaction with no postings", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { statusOf } from "../../srcs/ledger/status";
-import { DECLARATIONS, ledger } from "../helpers";
+import { DECLARATIONS, ledger, transactionOf } from "../helpers";
 
 const hueke = ledger(`${DECLARATIONS}
 2026-10-01 * "Cleared"
@@ -19,11 +19,7 @@ const hueke = ledger(`${DECLARATIONS}
     Expenses:Food    100 NTD
     Assets:Cash
 `);
-const tx = (description: string) => {
-  const found = hueke.transactions.find((t) => t.description === description);
-  if (!found) throw new Error(description);
-  return found;
-};
+const tx = (description: string) => transactionOf(hueke, description);
 
 describe("statusOf", () => {
   it("gives a transaction's state from its occurrence, then its status", () => {

@@ -5,12 +5,16 @@
 
 import type { Diagnostic, TextPatch } from "@hueke/hueke";
 import { t } from "../../i18n";
+import { messageOf } from "../../ledger/format";
 import { fileEdits, newProblems, type FileEdit } from "../../ledger/write";
 import { createDiv } from "../dom";
-import type { PageContext } from "./page";
+import type { PageContext } from "./context";
 
-export interface WriteOptions {
-  /** Whether to check first: false for a change of marks alone, which Core keeps valid. */
+interface WriteOptions {
+  /**
+   * Whether to check first: false for a change of marks alone, which Core keeps valid, for a
+   * setting, whose diagnostics are on its row, and for a price.
+   */
   readonly check: boolean;
   /** Runs once the patches are written, such as closing the dialog. */
   onWritten?(): void;
@@ -68,6 +72,7 @@ export class WriteFlow {
     if (!patches) return;
     if (patches.length === 0) {
       options.onWritten?.();
+      c.redraw();
       return;
     }
     const edits = fileEdits(c.ledger, patches);
@@ -114,7 +119,7 @@ export class WriteFlow {
       return ("source" in made ? [made] : made).filter((p) => p.text !== p.expect);
     } catch (e) {
       this.problems = undefined;
-      this.message = e instanceof Error ? e.message : String(e);
+      this.message = messageOf(e);
       c.redraw();
       return undefined;
     }
@@ -130,9 +135,7 @@ export class WriteFlow {
       return newProblems(c.ledger, edits, c.diagnostics, c.host.settings().strict);
     } catch (e) {
       this.#failed = true;
-      this.message = t("write.checkFailed", {
-        message: e instanceof Error ? e.message : String(e),
-      });
+      this.message = t("write.checkFailed", { message: messageOf(e) });
       return [];
     } finally {
       this.busy = false;
