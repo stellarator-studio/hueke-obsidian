@@ -15,7 +15,7 @@ import {
   totalsByCommodity,
   type BreakdownName,
 } from "../../../ledger/breakdowns";
-import { filtered, list, type Filters } from "../../../ledger/filters";
+import { countsInStatus, filtered, list, type Filters } from "../../../ledger/filters";
 import { postingReferences } from "../../../ledger/notes";
 import { byDate, newestFirst, timeOf, zonesOf } from "../../../ledger/timeline";
 import { shownAccount } from "../../../ledger/navigation";
@@ -53,7 +53,9 @@ export function breakdownLines(
   const chosen = list(filters.commodity);
   const lines: Dated[] = filtered(c.ledger, filters)
     .breakdownLines()
-    .filter((r) => lineInCommodities(r.line, chosen))
+    .filter(
+      (r) => lineInCommodities(r.line, chosen) && countsInStatus(c.ledger, filters, r.transaction),
+    )
     .map((row) => ({
       date: timeText(timeOnAxis(row.transaction, row.posting, axis), c.ledger.settings.timezone),
       row,

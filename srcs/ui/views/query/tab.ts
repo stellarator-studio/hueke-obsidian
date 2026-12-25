@@ -45,6 +45,7 @@ const CONDITIONS: readonly Condition[] = [
   "axis",
   "who",
   "tag",
+  "status",
   "breakdown",
   "all",
   "names",

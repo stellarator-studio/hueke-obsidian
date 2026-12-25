@@ -280,6 +280,7 @@ export const en = {
   "filter.who": "Entity",
   "filter.involves": "Only transactions with all of them",
   "filter.tag": "Tag",
+  "filter.status.any": "Any",
   "filter.all": "Settled obligations",
   "filter.names": "Display names",
   "filter.time": "Time",

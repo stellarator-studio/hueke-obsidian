@@ -271,6 +271,7 @@ export const hak: Messages = {
   "filter.who": "對象",
   "filter.involves": "淨愛全部都有个交易",
   "filter.tag": "標籤",
+  "filter.status.any": "全部",
   "filter.all": "包含結清个",
   "filter.names": "顯示名稱",
   "filter.time": "時間",

@@ -422,6 +422,7 @@ export const nan: Bilingual = {
   "filter.who": { hani: "對象", latn: "Tuì-siōng" },
   "filter.involves": { hani: "干焦攏有的交易", latn: "Kan-na lóng ū ê kau-i̍k" },
   "filter.tag": { hani: "標籤", latn: "Phiau-tsiam" },
+  "filter.status.any": { hani: "全部", latn: "Tsuân-pōo" },
   "filter.all": { hani: "包含結清的", latn: "Pau-hâm kiat-tshing ê" },
   "filter.names": { hani: "顯示名稱", latn: "Hián-sī bîng-tshing" },
   "filter.time": { hani: "時間", latn: "Sî-kan" },

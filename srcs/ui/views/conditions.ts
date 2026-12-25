@@ -9,6 +9,7 @@ import { t } from "../../i18n";
 import { accountsWithoutObligations, catalog, type AccountNode } from "../../ledger/catalog";
 import {
   AXES,
+  STATUSES,
   isSet,
   lines,
   list,
@@ -286,6 +287,19 @@ export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
           { label: textOfKey, key: keyOfTag },
         );
         break;
+      case "status":
+        menuField(fields, p.host, {
+          choices: [
+            { value: "", title: t("filter.status.any") },
+            ...STATUSES.map((s) => ({ value: s, title: t(`status.${s}`) })),
+          ],
+          value: draft.status,
+          field: t("transaction.status"),
+          onChange: (status) => {
+            draft = { ...draft, status };
+          },
+        });
+        break;
       case "breakdown":
         picker(
           t("filter.breakdown"),
@@ -366,6 +380,8 @@ function chipText(ledger: Hueke, f: Filters, c: Condition): string {
       return `${t("filter.who")}: ${f.who}`;
     case "tag":
       return `${t("filter.tag")}: ${list(f.tag).map(keyOfTag).map(textOfKey).join(", ")}`;
+    case "status":
+      return `${t("transaction.status")}: ${f.status === "" ? "" : t(`status.${f.status}`)}`;
     case "breakdown":
       return `${t("filter.breakdown")}: ${lines(f.breakdown).join(", ")}`;
     case "involves":

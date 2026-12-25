@@ -137,7 +137,7 @@ Hueke posts the periods up to today in the ledger's time zone; the ledger loads 
 
 #### Query
 
-What happened under a set of conditions. Accounts, entities, tags (a tag also finds the transactions whose primary tag has its name) and breakdown names are conditions like any other, to combine freely, and commodities can be required together, as for exchanges; without any condition it does not search.
+What happened under a set of conditions. Accounts, entities, tags (a tag also finds the transactions whose primary tag has its name) and breakdown names are conditions like any other, to combine freely, and commodities can be required together, as for exchanges; without any condition it does not search. A status is a condition too: not cleared, cleared, planned or cancelled.
 
 - The pinned title is the subject: one account's breadcrumb, which moves up and down the account tree; else the one entity, tag or breakdown name; else, with no account, the top of the breadcrumb, to choose one.
 - It lists what it finds, without totals: an entity's declaration or the record that defines a tag, then a timeline.

@@ -282,6 +282,7 @@ export const es: Messages = {
   "filter.who": "Entidad",
   "filter.involves": "Solo transacciones con todas",
   "filter.tag": "Etiqueta",
+  "filter.status.any": "Cualquiera",
   "filter.all": "Obligaciones saldadas",
   "filter.names": "Nombres para mostrar",
   "filter.time": "Tiempo",
