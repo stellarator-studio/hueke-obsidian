@@ -3,7 +3,7 @@ import { t } from "../../srcs/i18n";
 import { NO_TIME, type TimeParts } from "../../srcs/ledger/input";
 import { addText, clockChip } from "../../srcs/ui/views/chips";
 import { clockWheel } from "../../srcs/ui/views/pickers/clock";
-import { timeChip, timeField } from "../../srcs/ui/views/time-field";
+import { timeChip, timeField } from "../../srcs/ui/views/forms/time-field";
 import {
   chipsOf,
   DECLARATIONS,

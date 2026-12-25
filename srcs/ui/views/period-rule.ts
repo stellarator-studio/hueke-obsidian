@@ -1,4 +1,4 @@
-// What the rule of a period says, over the form of its transaction (form.ts): the schedule or
+// What the rule of a period says, over the form of its transaction (forms/transaction.ts): the schedule or
 // installment plan, its day, accounts and amounts; and what the form holds instead, each with the
 // way back to the rule's. Laid out by form.css.
 

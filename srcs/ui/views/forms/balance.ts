@@ -6,17 +6,17 @@
 // docs/core/balance.md, "Writing a Balance"), with a preview of the text.
 
 import { addBalance, serialize, type BalanceData } from "@hueke/hueke";
-import { t } from "../../i18n";
-import { commodityItems } from "../items";
-import { todayIn } from "../../ledger/calendar";
-import { halfWidth, numberText, turnedNumber } from "../../ledger/input";
-import { targetFile } from "../../ledger/write";
-import { negate } from "../../ledger/display";
-import { shownAccount } from "../../ledger/navigation";
-import { clear, createDiv, createSpan } from "../dom";
-import type { BalanceSeed } from "../host";
-import { addChip, addText, amountChip, chipField, valueChip } from "./chips";
-import { amountText } from "./controls";
+import { t } from "../../../i18n";
+import { commodityItems } from "../../items";
+import { todayIn } from "../../../ledger/calendar";
+import { halfWidth, numberText, turnedNumber } from "../../../ledger/input";
+import { targetFile } from "../../../ledger/write";
+import { negate } from "../../../ledger/display";
+import { shownAccount } from "../../../ledger/navigation";
+import { clear, createDiv, createSpan } from "../../dom";
+import type { BalanceSeed } from "../../host";
+import { addChip, addText, amountChip, chipField, valueChip } from "../chips";
+import { amountText } from "../controls";
 import {
   accountProblem,
   amountProblem,
@@ -25,10 +25,10 @@ import {
   formHeading,
   formRow,
   recordProblem,
-} from "./form-foot";
-import { accountChoice, padAccountChip } from "./form-fields";
-import type { PageContext, PopupContent } from "./context";
-import { dateField } from "./pickers/date";
+} from "./foot";
+import { accountChoice, padAccountChip } from "./fields";
+import type { PageContext, PopupContent } from "../context";
+import { dateField } from "../pickers/date";
 
 export class BalanceForm implements PopupContent {
   #ready = false;

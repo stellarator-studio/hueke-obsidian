@@ -5,7 +5,7 @@
 import { t } from "../../../i18n";
 import { datesWithTransactions, lastDayOf, quickTimes, todayIn } from "../../../ledger/calendar";
 import { createDiv } from "../../dom";
-import { formField, formRow } from "../form-foot";
+import { formField, formRow } from "../forms/foot";
 import type { PageContext } from "../context";
 import { dateField } from "../pickers/date";
 

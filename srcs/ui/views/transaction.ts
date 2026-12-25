@@ -5,7 +5,7 @@
 // another scope, opens the linked records in a dialog above; a statement's closing transaction and
 // a payment for a statement open the statement in the reconcile tab. An event, with no postings,
 // says so, with how many records carry the tag it defines, which open the query tab on it. It is
-// laid out as the transaction form (form.ts), to read only.
+// laid out as the transaction form (forms/transaction.ts), to read only.
 
 import {
   removeTransaction,

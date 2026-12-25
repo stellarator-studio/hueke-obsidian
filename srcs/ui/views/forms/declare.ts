@@ -11,19 +11,19 @@ import {
   type MetadataType,
   type PropertyLine,
 } from "@hueke/hueke";
-import { t } from "../../i18n";
-import { halfWidth } from "../../ledger/input";
-import { property } from "../../ledger/lines";
-import { entityIndex } from "../../ledger/memo";
-import { builtinType, METADATA_TYPES } from "../../ledger/metadata";
-import { createDiv, createEl } from "../dom";
-import type { DeclareSeed } from "../host";
-import { icon } from "../icons";
-import { addText, chipField, flagChip, menuChip, textChip } from "./chips";
-import { FormFoot, formField, formHeading, formRow, recordProblem, type Field } from "./form-foot";
-import { metaValueItems, type PickerItem } from "../items";
-import { TYPE_NAMES } from "./metadata-info";
-import type { PageContext, PopupContent } from "./context";
+import { t } from "../../../i18n";
+import { halfWidth } from "../../../ledger/input";
+import { property } from "../../../ledger/lines";
+import { entityIndex } from "../../../ledger/memo";
+import { builtinType, METADATA_TYPES } from "../../../ledger/metadata";
+import { createDiv, createEl } from "../../dom";
+import type { DeclareSeed } from "../../host";
+import { icon } from "../../icons";
+import { addText, chipField, flagChip, menuChip, textChip } from "../chips";
+import { FormFoot, formField, formHeading, formRow, recordProblem, type Field } from "./foot";
+import { metaValueItems, type PickerItem } from "../../items";
+import { TYPE_NAMES } from "../metadata-info";
+import type { PageContext, PopupContent } from "../context";
 
 /** What each kind is called, and what its ID is. */
 const HEADINGS = {

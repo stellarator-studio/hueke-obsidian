@@ -58,7 +58,7 @@ import {
 } from "../controls";
 import { amountChip } from "../chips";
 import { transactionTitle } from "../feed";
-import { formField } from "../form-foot";
+import { formField } from "../forms/foot";
 import { commodityItems } from "../../items";
 import { WriteFlow } from "../write";
 import type { Order, PageContext, TabOrder } from "../context";

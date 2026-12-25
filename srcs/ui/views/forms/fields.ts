@@ -1,14 +1,14 @@
 // Fields the forms share: an account, or a new one, and the unit of a step.
 
-import { t } from "../../i18n";
-import { halfWidth } from "../../ledger/input";
-import { isBelow, obligationAccounts } from "../../ledger/navigation";
-import { accountMarker } from "../../ledger/tree";
-import type { Host } from "../host";
-import { accountItems } from "../items";
-import { addText, chipField, menuChip, type ChipFieldOptions } from "./chips";
-import type { PageContext } from "./context";
-import { accountProblem } from "./form-foot";
+import { t } from "../../../i18n";
+import { halfWidth } from "../../../ledger/input";
+import { isBelow, obligationAccounts } from "../../../ledger/navigation";
+import { accountMarker } from "../../../ledger/tree";
+import type { Host } from "../../host";
+import { accountItems } from "../../items";
+import { addText, chipField, menuChip, type ChipFieldOptions } from "../chips";
+import type { PageContext } from "../context";
+import { accountProblem } from "./foot";
 
 /**
  * How a form's account is chosen, `field` being its name: a level of accounts at a time, or a new

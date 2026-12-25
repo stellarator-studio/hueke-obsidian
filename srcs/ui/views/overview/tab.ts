@@ -21,7 +21,7 @@ import {
   type Amount,
   type Hueke,
 } from "@hueke/hueke";
-import { t } from "../../i18n";
+import { t } from "../../../i18n";
 import {
   periodDays,
   periodEnd,
@@ -33,9 +33,9 @@ import {
   type Period,
   type PeriodLength,
   type PeriodTotals,
-} from "../../ledger/buckets";
-import { accountLink, entityLink, reconcileLink, tagLink, type Host } from "../host";
-import { leftToReconcile } from "../../ledger/reconciliation";
+} from "../../../ledger/buckets";
+import { accountLink, entityLink, reconcileLink, tagLink, type Host } from "../../host";
+import { leftToReconcile } from "../../../ledger/reconciliation";
 import {
   accountChanges,
   accountingRange,
@@ -48,8 +48,8 @@ import {
   mainCommodity,
   rootTotals,
   type Share,
-} from "../../ledger/dashboard";
-import { filtersFrom, list, NO_FILTERS, type Filters } from "../../ledger/filters";
+} from "../../../ledger/dashboard";
+import { filtersFrom, list, NO_FILTERS, type Filters } from "../../../ledger/filters";
 import {
   chartCommodities,
   heldCommodities,
@@ -58,28 +58,29 @@ import {
   sheetCommodities,
   sheetPostings,
   worthByCommodity,
-} from "../../ledger/trend";
-import { asList, asWritten, convertedTo, leftOut, type Measure } from "../../ledger/convert";
-import { reportCommodity } from "../../ledger/valuation";
-import { withReference } from "../../ledger/rates";
-import { comboChart, periodAxis } from "./charts/bars";
-import { ratioText } from "./charts/numbers";
-import { periodName } from "./names";
-import { commodityWorth, shareDonut, sheetPartsTreemap, sheetTreemap } from "./shares";
-import { amountInto, amountText, iconButton, tabStrip, toggleField } from "./controls";
-import { amountTone, tonedText, toneClasses } from "./figures";
-import { keyOfPrimary, tagList } from "../../ledger/tags";
-import type { HeaderSlots, PageContext, PageTab, TabConditions } from "./context";
+} from "../../../ledger/trend";
+import { asList, asWritten, convertedTo, leftOut, type Measure } from "../../../ledger/convert";
+import { reportCommodity } from "../../../ledger/valuation";
+import { withReference } from "../../../ledger/rates";
+import { comboChart, periodAxis } from "../charts/bars";
+import { ratioText } from "../charts/numbers";
+import { periodName } from "../names";
+import { commodityWorth, sheetPartsTreemap, sheetTreemap } from "./shares";
+import { shareDonut } from "../share-donut";
+import { amountInto, amountText, iconButton, tabStrip, toggleField } from "../controls";
+import { amountTone, tonedText, toneClasses } from "../figures";
+import { keyOfPrimary, tagList } from "../../../ledger/tags";
+import type { HeaderSlots, PageContext, PageTab, TabConditions } from "../context";
 import { ReportsTab, type ReportsState } from "./reports";
-import { balanceTree, OPEN_DEPTH } from "./tree";
-import { activatable, createDiv, createEl, createSpan } from "../dom";
-import { finder } from "./pickers/finder";
-import type { PickerItem } from "../items";
-import { commodityIndex } from "../../ledger/memo";
-import { accountName } from "../../ledger/navigation";
-import { icon } from "../icons";
-import { todayIn } from "../../ledger/calendar";
-import { savedObject, savedText } from "../../ledger/saved";
+import { balanceTree, OPEN_DEPTH } from "../tree";
+import { activatable, createDiv, createEl, createSpan } from "../../dom";
+import { finder } from "../pickers/finder";
+import type { PickerItem } from "../../items";
+import { commodityIndex } from "../../../ledger/memo";
+import { accountName } from "../../../ledger/navigation";
+import { icon } from "../../icons";
+import { todayIn } from "../../../ledger/calendar";
+import { savedObject, savedText } from "../../../ledger/saved";
 
 const VIEW_NAMES = {
   chart: "overview.view.chart",

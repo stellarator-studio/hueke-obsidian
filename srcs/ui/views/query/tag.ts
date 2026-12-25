@@ -14,7 +14,7 @@ import { isPrimaryTag, primaryOfKey, tagTarget, textOfKey } from "../../../ledge
 import { createDiv, createEl, createSpan } from "../../dom";
 import { accountLink } from "../../host";
 import { factList, tabStrip } from "../controls";
-import { shareDonut } from "../shares";
+import { shareDonut } from "../share-donut";
 import { eventCard, transactionCard, type Period } from "../feed";
 import type { PageContext } from "../context";
 import { timeline } from "../timeline";

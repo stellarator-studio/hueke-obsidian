@@ -28,7 +28,7 @@ import { isLedgerPath, LedgerStore } from "../ledger/store";
 import { deviceSettingsFrom, renamedPaths, savedApart } from "../ui/settings";
 import { CATALOG_VIEW, CatalogView } from "../ui/views/catalog";
 import { ModuleReader } from "../ui/views/module";
-import { openNewLedger } from "../ui/views/new-ledger";
+import { openNewLedger } from "../ui/views/forms/new-ledger";
 import { ICONS, LEDGER_VIEW, LedgerPage, pageState, savedLedger } from "../ui/views/page";
 import { writeAgentFiles } from "./agents";
 import { openDialog } from "./dialog";

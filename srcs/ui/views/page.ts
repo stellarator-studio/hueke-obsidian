@@ -34,18 +34,18 @@ import { LinkedRecords } from "./linked";
 import { LedgerOptions } from "./options";
 import { isSet, NO_FILTERS } from "../../ledger/filters";
 import { savedObject } from "../../ledger/saved";
-import { OverviewTab } from "./overview";
+import { OverviewTab } from "./overview/tab";
 import { PlanningTab } from "./planning";
 import { QueryTab } from "./query/tab";
 import { ReconcileTab } from "./reconcile/tab";
 import { TransactionDetails } from "./transaction";
-import { TransactionForm } from "./form";
-import { RuleForm } from "./rule-form";
-import { BalanceForm } from "./balance-form";
-import { AccountForm } from "./account-form";
-import { DeclareForm } from "./declare-form";
+import { TransactionForm } from "./forms/transaction";
+import { RuleForm } from "./forms/rule";
+import { BalanceForm } from "./forms/balance";
+import { AccountForm } from "./forms/account";
+import { DeclareForm } from "./forms/declare";
 import { LedgerManager } from "./manage-ledgers";
-import { openNewLedger } from "./new-ledger";
+import { openNewLedger } from "./forms/new-ledger";
 
 // The page was once called the dashboard; the type stays so saved layouts still open it.
 export const LEDGER_VIEW = "hueke-dashboard";
@@ -65,6 +65,7 @@ const TABS: readonly Tab[] = [
   "query",
   "diagnostics",
 ];
+
 /** The icon of each tab, in the menus and on the command that opens it. */
 export const ICONS: Readonly<Record<Tab, string>> = {
   calendar: "calendar-days",
@@ -75,6 +76,7 @@ export const ICONS: Readonly<Record<Tab, string>> = {
   query: "search",
   diagnostics: "alert-triangle",
 };
+
 /**
  * The group of each tab in the menu: the steps of the bookkeeping, and what looks things up. The
  * diagnostics are in neither: the settings menu, the status bar and a command open them.

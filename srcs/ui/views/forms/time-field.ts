@@ -3,7 +3,7 @@
 // posting's own.
 
 import type { Hueke } from "@hueke/hueke";
-import { t } from "../../i18n";
+import { t } from "../../../i18n";
 import {
   halfWidth,
   NO_TIME,
@@ -11,11 +11,11 @@ import {
   timeText,
   zoneNow,
   type TimeParts,
-} from "../../ledger/input";
-import { perLedger } from "../../ledger/memo";
-import { knownTimeZones, zoneName } from "../../ledger/timeline";
-import { createDiv, createSpan } from "../dom";
-import { icon } from "../icons";
+} from "../../../ledger/input";
+import { perLedger } from "../../../ledger/memo";
+import { knownTimeZones, zoneName } from "../../../ledger/timeline";
+import { createDiv, createSpan } from "../../dom";
+import { icon } from "../../icons";
 import {
   addChip,
   addText,
@@ -28,10 +28,10 @@ import {
   type AddPlace,
   type InnerPlace,
   type Place,
-} from "./chips";
-import { dateField } from "./pickers/date";
-import { zoneItems, type PickerItem } from "../items";
-import { isTouch } from "./pickers/sheet";
+} from "../chips";
+import { dateField } from "../pickers/date";
+import { zoneItems, type PickerItem } from "../../items";
+import { isTouch } from "../pickers/sheet";
 
 interface TimeFieldOptions {
   readonly value: TimeParts;

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { t } from "../../srcs/i18n";
 import { transactionIndex } from "../../srcs/ledger/memo";
 import { markPatches } from "../../srcs/ledger/periods";
-import { TransactionForm } from "../../srcs/ui/views/form";
+import { TransactionForm } from "../../srcs/ui/views/forms/transaction";
 import { documentItems, metaKeyItems } from "../../srcs/ui/items";
 import { TransactionDetails } from "../../srcs/ui/views/transaction";
 import {

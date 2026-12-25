@@ -4,9 +4,9 @@
 // "Save".
 
 import type { Amount } from "@hueke/hueke";
-import { t } from "../../i18n";
-import { NO_FILTERS, type Condition, type Filters } from "../../ledger/filters";
-import { shownName } from "../../ledger/format";
+import { t } from "../../../i18n";
+import { NO_FILTERS, type Condition, type Filters } from "../../../ledger/filters";
+import { shownName } from "../../../ledger/format";
 import {
   GROUP_KEYS,
   newReport,
@@ -15,15 +15,15 @@ import {
   type Measure,
   type ReportDefinition,
   type ReportResult,
-} from "../../ledger/reports";
-import { metadataName } from "../../ledger/metadata";
-import { savedObject, savedText } from "../../ledger/saved";
-import type { Host } from "../host";
-import { barChart } from "./charts/bars";
-import { menuField } from "./chips";
-import { amountText, button, table, textField } from "./controls";
-import type { PageContext, PageTab, TabConditions } from "./context";
-import { createDiv, createEl } from "../dom";
+} from "../../../ledger/reports";
+import { metadataName } from "../../../ledger/metadata";
+import { savedObject, savedText } from "../../../ledger/saved";
+import type { Host } from "../../host";
+import { barChart } from "../charts/bars";
+import { menuField } from "../chips";
+import { amountText, button, table, textField } from "../controls";
+import type { PageContext, PageTab, TabConditions } from "../context";
+import { createDiv, createEl } from "../../dom";
 
 const NONE = "";
 const OTHER = "meta:";

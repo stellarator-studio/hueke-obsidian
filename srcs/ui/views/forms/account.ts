@@ -15,18 +15,18 @@ import {
   type ItemData,
   type PropertyLine,
 } from "@hueke/hueke";
-import { t, type MessageKey } from "../../i18n";
-import { accountDetails } from "../../ledger/account";
-import { todayIn } from "../../ledger/calendar";
-import { halfWidth, turnedNumber } from "../../ledger/input";
-import { property } from "../../ledger/lines";
-import { isBelow, shownAccount } from "../../ledger/navigation";
-import { accountMarker } from "../../ledger/tree";
-import { reportCommodity } from "../../ledger/valuation";
-import { clear, createDiv, createEl } from "../dom";
-import type { AccountSeed } from "../host";
-import { padAccountChip, unitChip, type CycleUnit } from "./form-fields";
-import { addChip, addText, amountChip, chipField, menuChip, textChip, valueChip } from "./chips";
+import { t, type MessageKey } from "../../../i18n";
+import { accountDetails } from "../../../ledger/account";
+import { todayIn } from "../../../ledger/calendar";
+import { halfWidth, turnedNumber } from "../../../ledger/input";
+import { property } from "../../../ledger/lines";
+import { isBelow, shownAccount } from "../../../ledger/navigation";
+import { accountMarker } from "../../../ledger/tree";
+import { reportCommodity } from "../../../ledger/valuation";
+import { clear, createDiv, createEl } from "../../dom";
+import type { AccountSeed } from "../../host";
+import { padAccountChip, unitChip, type CycleUnit } from "./fields";
+import { addChip, addText, amountChip, chipField, menuChip, textChip, valueChip } from "../chips";
 import {
   accountProblem,
   amountProblem,
@@ -37,11 +37,11 @@ import {
   problemLine,
   recordProblem,
   type Field,
-} from "./form-foot";
-import { commodityItems, parentItems, type PickerItem } from "../items";
-import type { PageContext, PopupContent } from "./context";
-import { dateField } from "./pickers/date";
-import { suggestInput } from "./pickers/suggest";
+} from "./foot";
+import { commodityItems, parentItems, type PickerItem } from "../../items";
+import type { PageContext, PopupContent } from "../context";
+import { dateField } from "../pickers/date";
+import { suggestInput } from "../pickers/suggest";
 
 /** When a statement is due: never, some days after it closes, or on a day of the month after. */
 const DUES = ["none", "days", "month"] as const;

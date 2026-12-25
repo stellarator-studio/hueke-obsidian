@@ -5,7 +5,7 @@ import { Hueke, parse } from "@hueke/hueke";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../srcs/i18n";
 import { PlanningTab } from "../../srcs/ui/views/planning";
-import { TransactionForm } from "../../srcs/ui/views/form";
+import { TransactionForm } from "../../srcs/ui/views/forms/transaction";
 import { after, contextOf, DECLARATIONS, settle, surface, type FakeElement } from "../helpers";
 
 const TODAY = "2026-12-10";

@@ -1,4 +1,4 @@
-// What the details of a record share, laid out as its form (form-foot.ts) but only to read: its
+// What the details of a record share, laid out as its form (forms/foot.ts) but only to read: its
 // fields in the form's order, each under its name, only those with something in them; times,
 // comments, entities and tags, where it is written, and names with their values one after the other.
 
@@ -6,7 +6,7 @@ import type { Hueke, Reference, Tag } from "@hueke/hueke";
 import { timeZones, withoutZones, type Time } from "../../ledger/timeline";
 import { activatable, createDiv, createSpan } from "../dom";
 import { entityChip, zoneChip } from "./controls";
-import { formField, formRow } from "./form-foot";
+import { formField, formRow } from "./forms/foot";
 import { t } from "../../i18n";
 import { type Place, placeText } from "../../ledger/place";
 import { icon } from "../icons";

@@ -8,7 +8,7 @@ import {
   type LedgerSettings,
   type SettingField,
 } from "../ui/settings";
-import { openNewLedger } from "../ui/views/new-ledger";
+import { openNewLedger } from "../ui/views/forms/new-ledger";
 import type HuekePlugin from "./main";
 
 /**

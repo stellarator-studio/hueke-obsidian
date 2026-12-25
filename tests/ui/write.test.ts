@@ -13,12 +13,12 @@ import { NO_FILTERS } from "../../srcs/ledger/filters";
 import { timeParts } from "../../srcs/ledger/input";
 import { entityLink, postingLink, tagLink, type PopupLink } from "../../srcs/ui/host";
 import type { LedgerSettings } from "../../srcs/ui/settings";
-import { AccountForm } from "../../srcs/ui/views/account-form";
-import { BalanceForm } from "../../srcs/ui/views/balance-form";
+import { AccountForm } from "../../srcs/ui/views/forms/account";
+import { BalanceForm } from "../../srcs/ui/views/forms/balance";
 import { addText } from "../../srcs/ui/views/chips";
-import { DeclareForm } from "../../srcs/ui/views/declare-form";
+import { DeclareForm } from "../../srcs/ui/views/forms/declare";
 import { Reconciliation } from "../../srcs/ui/views/reconcile/account";
-import { TransactionForm } from "../../srcs/ui/views/form";
+import { TransactionForm } from "../../srcs/ui/views/forms/transaction";
 import { TransactionDetails } from "../../srcs/ui/views/transaction";
 import type { PageContext } from "../../srcs/ui/views/context";
 import { WriteFlow } from "../../srcs/ui/views/write";
@@ -47,10 +47,13 @@ afterEach(() => {
 const wait = async (ms: number): Promise<void> => {
   await vi.advanceTimersByTimeAsync(ms);
 };
+
 /** Longer than typing pauses before the fields are read. */
 const paused = (): Promise<void> => wait(430);
+
 /** Longer than a form's field waits, once left, before its chip comes back. */
 const left = (): Promise<void> => wait(70);
+
 /** Lets a write under way finish: the check waits for one turn of timers first. */
 const settle = (): Promise<void> => wait(10);
 
@@ -546,8 +549,10 @@ type Form = ReturnType<typeof drawn>;
 
 const ADD_ACCOUNT = addText(t("page.tab.account"));
 const ADD_AMOUNT = addText(t("col.amount"));
+
 /** A posting still to be filled in. */
 const BLANK = [ADD_ACCOUNT, ADD_AMOUNT];
+
 /** The ledgers here are in Taipei, which the chip says though it is not written. */
 const ADD_CLOCK = `${addText(t("form.clock"))}Taipei`;
 const ADD_ACCOUNTING = addText(t("transaction.accounting"));
@@ -557,8 +562,10 @@ const ADD_ENTITY = t("form.addEntity");
 const ADD_PRIMARY = t("form.addPrimary");
 const ADD_TAG = t("form.addTag");
 const NOT_CLEARED = t("status.pending");
+
 /** The names of the transaction form's fields. */
 const TIME = t("filter.time");
+
 /** A transaction's time, named apart from a Balance's. */
 const TX_TIME = t("transaction.time");
 const STATUS = t("transaction.status");

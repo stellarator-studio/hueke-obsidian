@@ -5,7 +5,7 @@ import { Hueke, parse } from "@hueke/hueke";
 import { describe, expect, it } from "vitest";
 import { t } from "../../srcs/i18n";
 import { transactionIndex } from "../../srcs/ledger/memo";
-import { TransactionForm } from "../../srcs/ui/views/form";
+import { TransactionForm } from "../../srcs/ui/views/forms/transaction";
 import { transactionCard } from "../../srcs/ui/views/feed";
 import { TransactionDetails } from "../../srcs/ui/views/transaction";
 import { after, contextOf, DECLARATIONS, settle, surface, type FakeElement } from "../helpers";

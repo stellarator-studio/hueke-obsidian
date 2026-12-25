@@ -26,7 +26,7 @@ import {
   type Transaction,
   type TransactionData,
 } from "@hueke/hueke";
-import { t, type MessageKey } from "../../i18n";
+import { t, type MessageKey } from "../../../i18n";
 import {
   editedLines,
   isBlankLine,
@@ -36,21 +36,21 @@ import {
   turnedLine,
   type LineInput,
   type LineParts,
-} from "../../ledger/breakdown-lines";
-import { today } from "../../ledger/calendar";
-import { movedDocument } from "../../ledger/documents";
-import { isFileKey, metadataKey, metadataName, misfit } from "../../ledger/metadata";
-import { transactionIndex } from "../../ledger/memo";
-import { pastDescriptions, pastFor } from "../../ledger/past";
+} from "../../../ledger/breakdown-lines";
+import { today } from "../../../ledger/calendar";
+import { movedDocument } from "../../../ledger/documents";
+import { isFileKey, metadataKey, metadataName, misfit } from "../../../ledger/metadata";
+import { transactionIndex } from "../../../ledger/memo";
+import { pastDescriptions, pastFor } from "../../../ledger/past";
 import {
   periodRecord,
   plannedPeriod,
   recordOf,
   rulePeriod,
   type RulePeriod,
-} from "../../ledger/periods";
-import { namingPatch, refundAnchor, refundPostings, refundWord } from "../../ledger/refunds";
-import { reportCommodity } from "../../ledger/valuation";
+} from "../../../ledger/periods";
+import { namingPatch, refundAnchor, refundPostings, refundWord } from "../../../ledger/refunds";
+import { reportCommodity } from "../../../ledger/valuation";
 import {
   amountParts,
   balanceOf,
@@ -67,16 +67,16 @@ import {
   type TimeParts,
   type Weighed,
   numberText,
-} from "../../ledger/input";
-import { rateText, referenceLabel, referenceText } from "../../ledger/notes";
-import { isFundingAccount } from "../../ledger/sides";
+} from "../../../ledger/input";
+import { rateText, referenceLabel, referenceText } from "../../../ledger/notes";
+import { isFundingAccount } from "../../../ledger/sides";
 import {
   commentText,
   editedNotes,
   isBlankMeta,
   metasOf,
   type Meta,
-} from "../../ledger/record-notes";
+} from "../../../ledger/record-notes";
 import {
   editedNames,
   isPlainTag,
@@ -87,12 +87,12 @@ import {
   wordsRecord,
   type Names,
   type Words,
-} from "../../ledger/record-words";
-import type { StatusKind } from "../../ledger/status";
-import { accountType } from "../../ledger/tree";
-import { targetFile } from "../../ledger/write";
-import { clear, createDiv, createEl } from "../dom";
-import type { FormSeed } from "../host";
+} from "../../../ledger/record-words";
+import type { StatusKind } from "../../../ledger/status";
+import { accountType } from "../../../ledger/tree";
+import { targetFile } from "../../../ledger/write";
+import { clear, createDiv, createEl } from "../../dom";
+import type { FormSeed } from "../../host";
 import {
   addText,
   amountChip,
@@ -108,7 +108,7 @@ import {
   type AmountPlace,
   type FilledAmount,
   type Rate,
-} from "./chips";
+} from "../chips";
 import {
   entityItems,
   commodityItems,
@@ -119,8 +119,8 @@ import {
   pastItems,
   tagNameItems,
   type PickerItem,
-} from "../items";
-import { entityChip, iconButton } from "./controls";
+} from "../../items";
+import { entityChip, iconButton } from "../controls";
 import {
   accountProblem,
   amountProblem,
@@ -131,13 +131,13 @@ import {
   formRow,
   problemLine,
   type Field,
-} from "./form-foot";
-import { accountChoice } from "./form-fields";
-import type { PageContext, PopupContent } from "./context";
-import { isTouch } from "./pickers/sheet";
-import { ruleBlock, ruleNote, type RuleChange } from "./period-rule";
-import { suggestInput } from "./pickers/suggest";
-import { statusIcon } from "./status";
+} from "./foot";
+import { accountChoice } from "./fields";
+import type { PageContext, PopupContent } from "../context";
+import { isTouch } from "../pickers/sheet";
+import { ruleBlock, ruleNote, type RuleChange } from "../period-rule";
+import { suggestInput } from "../pickers/suggest";
+import { statusIcon } from "../status";
 import { timeChip, timeField } from "./time-field";
 
 /** A header mark: none, cleared, planned or cancelled. */

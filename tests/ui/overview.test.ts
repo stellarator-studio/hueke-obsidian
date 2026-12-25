@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OverviewTab } from "../../srcs/ui/views/overview";
+import { OverviewTab } from "../../srcs/ui/views/overview/tab";
 import { hostOf } from "../helpers";
 
 /** The view a state saved before opens on, as it is saved again. */

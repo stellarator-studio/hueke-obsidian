@@ -4,16 +4,16 @@
 // the buttons.
 
 import type { Hueke, TextPatch } from "@hueke/hueke";
-import { t } from "../../i18n";
-import { messageOf } from "../../ledger/format";
-import { inputProblem } from "../../ledger/input";
-import { activatable, createDiv, createEl, createSpan } from "../dom";
-import { icon } from "../icons";
-import { button, dialogHeading } from "./controls";
-import { highlighted } from "./ledger-text";
-import type { PageContext } from "./context";
-import { isTouch } from "./pickers/sheet";
-import { WriteFlow } from "./write";
+import { t } from "../../../i18n";
+import { messageOf } from "../../../ledger/format";
+import { inputProblem } from "../../../ledger/input";
+import { activatable, createDiv, createEl, createSpan } from "../../dom";
+import { icon } from "../../icons";
+import { button, dialogHeading } from "../controls";
+import { highlighted } from "../ledger-text";
+import type { PageContext } from "../context";
+import { isTouch } from "../pickers/sheet";
+import { WriteFlow } from "../write";
 
 interface FootOptions {
   /** The module written to; none for a change, which stays in its own. */

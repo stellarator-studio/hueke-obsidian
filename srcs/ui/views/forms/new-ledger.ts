@@ -2,8 +2,8 @@
 // the device's unless another is chosen, and its account roots the built-in ones unless named.
 
 import type { AccountType } from "@hueke/hueke";
-import { locale, t } from "../../i18n";
-import { messageOf } from "../../ledger/format";
+import { locale, t } from "../../../i18n";
+import { messageOf } from "../../../ledger/format";
 import {
   builtinRoots,
   deviceZone,
@@ -16,15 +16,15 @@ import {
   usualPath,
   withRootsIn,
   type RootNames,
-} from "../../ledger/new";
-import { createDiv, createEl, createSpan } from "../dom";
-import type { Host } from "../host";
-import { hiddenWith } from "../settings";
-import { ACCOUNT_TYPES } from "./names";
-import { settingChip } from "./chips";
-import { button } from "./controls";
-import { formField, type Field } from "./form-foot";
-import { zoneItems } from "../items";
+} from "../../../ledger/new";
+import { createDiv, createEl, createSpan } from "../../dom";
+import type { Host } from "../../host";
+import { hiddenWith } from "../../settings";
+import { ACCOUNT_TYPES } from "../names";
+import { settingChip } from "../chips";
+import { button } from "../controls";
+import { formField, type Field } from "./foot";
+import { zoneItems } from "../../items";
 
 /**
  * Creates a ledger at the path typed, and adds it to the ledger scope when the scope does not

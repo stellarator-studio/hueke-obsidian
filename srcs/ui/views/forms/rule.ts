@@ -4,13 +4,13 @@
 // worked out in ledger/rule-edit.ts.
 
 import type { Hueke, PropertyLine } from "@hueke/hueke";
-import { t, type MessageKey } from "../../i18n";
-import { monthOf, shiftMonth, todayIn } from "../../ledger/calendar";
-import { halfWidth, turnedNumber } from "../../ledger/input";
-import { property } from "../../ledger/lines";
-import { findRule, periodRows, type AnyRule } from "../../ledger/period-list";
-import { referenceLabel, referenceText } from "../../ledger/notes";
-import { referenceOf, wordsIn } from "../../ledger/record-words";
+import { t, type MessageKey } from "../../../i18n";
+import { monthOf, shiftMonth, todayIn } from "../../../ledger/calendar";
+import { halfWidth, turnedNumber } from "../../../ledger/input";
+import { property } from "../../../ledger/lines";
+import { findRule, periodRows, type AnyRule } from "../../../ledger/period-list";
+import { referenceLabel, referenceText } from "../../../ledger/notes";
+import { referenceOf, wordsIn } from "../../../ledger/record-words";
 import {
   addedRule,
   changeable,
@@ -27,14 +27,14 @@ import {
   type RuleDraft,
   type RuleEdit,
   type TemplateLine,
-} from "../../ledger/rule-edit";
-import { billingAccounts } from "../../ledger/statements";
-import { reportCommodity } from "../../ledger/valuation";
-import { clear, createDiv, createEl, createSpan } from "../dom";
-import type { RuleSeed } from "../host";
-import { addChip, addText, amountChip, chipField, menuChip, valueChip } from "./chips";
-import { entityItems, commodityItems, isPlain, tagNameItems } from "../items";
-import { button, entityChip, iconButton } from "./controls";
+} from "../../../ledger/rule-edit";
+import { billingAccounts } from "../../../ledger/statements";
+import { reportCommodity } from "../../../ledger/valuation";
+import { clear, createDiv, createEl, createSpan } from "../../dom";
+import type { RuleSeed } from "../../host";
+import { addChip, addText, amountChip, chipField, menuChip, valueChip } from "../chips";
+import { entityItems, commodityItems, isPlain, tagNameItems } from "../../items";
+import { button, entityChip, iconButton } from "../controls";
 import {
   accountProblem,
   amountProblem,
@@ -43,11 +43,11 @@ import {
   formHeading,
   formRow,
   recordProblem,
-} from "./form-foot";
-import { accountChoice, unitChip } from "./form-fields";
-import type { PageContext, PopupContent } from "./context";
-import { dateField } from "./pickers/date";
-import { exceptionText } from "./rule-facts";
+} from "./foot";
+import { accountChoice, unitChip } from "./fields";
+import type { PageContext, PopupContent } from "../context";
+import { dateField } from "../pickers/date";
+import { exceptionText } from "../rule-facts";
 
 /** How many of the coming periods a change can be chosen to start from. */
 const CHOICES = 12;

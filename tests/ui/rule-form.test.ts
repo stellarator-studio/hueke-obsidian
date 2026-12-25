@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../srcs/i18n";
 import type { RuleSeed } from "../../srcs/ui/host";
 import { PlanningTab } from "../../srcs/ui/views/planning";
-import { RuleForm } from "../../srcs/ui/views/rule-form";
+import { RuleForm } from "../../srcs/ui/views/forms/rule";
 import { after, contextOf, DECLARATIONS, settle, surface, type FakeElement } from "../helpers";
 
 const TODAY = "2026-12-10";
