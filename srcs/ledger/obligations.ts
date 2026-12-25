@@ -5,7 +5,9 @@
 import {
   compareTime,
   compareText,
+  negateValue,
   obligations,
+  sumValues,
   timeOnAxis,
   type Amount,
   type Hueke,
@@ -43,6 +45,32 @@ export function obligationRows(ledger: Hueke, c: ObligationConditions): Obligati
     c.entities.flatMap((entity) => obligations(ledger, { ...base, entity }).map(key)),
   );
   return rows.filter((r) => kept.has(key(r)));
+}
+
+/** What writes off the rest of an obligation in one commodity, so that it is settled. */
+export interface WriteOff {
+  readonly account: Id;
+  /** What is moved off the obligation, in the ledger's signs: what it holds, turned. */
+  readonly amount: Amount;
+  /** Today, or the day of its last posting when that is later. */
+  readonly day: string;
+}
+
+/** The write-off of one of `obligationRows`, worked out over all its postings. */
+export function writeOffOf(ledger: Hueke, r: ObligationProgress, today: string): WriteOff {
+  const index = postingIndex(ledger);
+  const postings = r.postings
+    .flatMap((id) => index.get(id) ?? [])
+    .filter((p) => p.amount.commodity === r.commodity);
+  const days = postingRows(ledger, postings, "effective").map((x) => rowTime(x).localEnd);
+  return {
+    account: r.account,
+    amount: {
+      value: negateValue(sumValues(postings.map((p) => p.amount.value))),
+      commodity: r.commodity,
+    },
+    day: days.reduce((a, b) => (b > a ? b : a), today),
+  };
 }
 
 /** One obligation, as a row under its entity. */

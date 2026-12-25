@@ -399,6 +399,10 @@ export const en = {
   "obligation.settled": "Settled",
   "obligation.open": "Open",
   "obligation.lastRepaid": "Last repaid",
+  "obligation.writeOff": "Write off",
+  "obligation.writeOff.to": "Moved to",
+  "obligation.writeOff.desc":
+    "What is left will not be repaid: it moves to this account, such as an expense or an income, and nothing is left open.",
   "obligations.empty": "No open obligations.",
   "obligations.noEntity": "(no entity)",
 

@@ -402,6 +402,10 @@ export const es: Messages = {
   "obligation.settled": "Saldada",
   "obligation.open": "Abierta",
   "obligation.lastRepaid": "Último pago",
+  "obligation.writeOff": "Dar por saldada",
+  "obligation.writeOff.to": "Pasa a",
+  "obligation.writeOff.desc":
+    "Lo pendiente ya no se va a pagar: pasa a esta cuenta, por ejemplo de gastos o de ingresos, y la obligación queda saldada.",
   "obligations.empty": "No hay obligaciones abiertas.",
   "obligations.noEntity": "(sin entidad)",
 

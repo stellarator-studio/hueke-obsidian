@@ -110,6 +110,11 @@ export interface BalanceSeed {
   readonly account: string;
   readonly day: string;
   readonly amount: Amount;
+  /**
+   * To write off the rest of an obligation, the account: what is moved off it, in the ledger's
+   * signs, to reach `amount`, zero.
+   */
+  readonly writeOff?: Amount;
 }
 
 /**

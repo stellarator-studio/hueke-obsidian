@@ -562,6 +562,12 @@ export const nan: Bilingual = {
   "obligation.settled": { hani: "結清矣", latn: "Kiat-tshing--ah" },
   "obligation.open": { hani: "猶未結清", latn: "Iáu-buē kiat-tshing" },
   "obligation.lastRepaid": { hani: "上尾一擺還", latn: "Siōng-bué tsi̍t pái hîng" },
+  "obligation.writeOff": { hani: "直接結清", latn: "Ti̍t-tsiap kiat-tshing" },
+  "obligation.writeOff.to": { hani: "轉去", latn: "Tsuán khì" },
+  "obligation.writeOff.desc": {
+    hani: "猶欠的袂還矣：轉去這个口座，親像支出抑是收入，這筆就結清矣。",
+    latn: "Iáu khiàm ê bē hîng--ah: tsuán khì tsit ê kháu-tsō, tshin-tshiūnn tsi-tshut ia̍h-sī siu-ji̍p, tsit pit tō kiat-tshing--ah.",
+  },
   "obligations.empty": {
     hani: "無猶未結清的應收應付。",
     latn: "Bô iáu-buē kiat-tshing ê ìng-siu ìng-hù.",

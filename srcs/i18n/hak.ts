@@ -390,6 +390,9 @@ export const hak: Messages = {
   "obligation.settled": "結清了",
   "obligation.open": "還吂結清",
   "obligation.lastRepaid": "最尾一擺還",
+  "obligation.writeOff": "直接結清",
+  "obligation.writeOff.to": "轉到",
+  "obligation.writeOff.desc": "還欠个毋會還了：轉到這隻帳戶，像支出抑係收入，這筆就結清了。",
   "obligations.empty": "無還吂結清个應收應付。",
   "obligations.noEntity": "（無對象）",
 

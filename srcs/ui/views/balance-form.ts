@@ -1,5 +1,7 @@
 // The form of a Balance assertion, in a dialog over the page, such as from an account's
 // reconciliation: the day, the account, the amount, and whether a pad makes the account reach it.
+// To write off the rest of an obligation, only the day and the account it moves to are asked: the
+// Balance is zero, and its pad writes the amount, as Core asks of an obligation's.
 // It gives Core the Balance as written and writes the patch Core makes (hueke
 // docs/core/balance.md, "Writing a Balance"), with a preview of the text.
 
@@ -8,9 +10,12 @@ import { t } from "../../i18n";
 import { todayIn } from "../../ledger/calendar";
 import { halfWidth, turnedNumber } from "../../ledger/input";
 import { targetFile } from "../../ledger/write";
-import { clear, createDiv } from "../dom";
+import { negate } from "../../ledger/display";
+import { shownAccount } from "../../ledger/navigation";
+import { clear, createDiv, createSpan } from "../dom";
 import type { BalanceSeed } from "../host";
 import { addChip, addText, amountChip, chipField, valueChip } from "./chips";
+import { amountText } from "./controls";
 import {
   accountProblem,
   amountProblem,
@@ -39,7 +44,7 @@ export class BalanceForm implements PopupContent {
   constructor(readonly seed: BalanceSeed) {}
 
   title(): string {
-    return t("form.balance");
+    return t(this.seed.writeOff ? "obligation.writeOff" : "form.balance");
   }
 
   heading(_c: PageContext, el: HTMLElement): void {
@@ -73,26 +78,14 @@ export class BalanceForm implements PopupContent {
       },
     });
     date.setAttribute("aria-label", t("transaction.effective"));
-    chipField(account.row, {
-      ...accountChoice(c, t("page.tab.account")),
-      selected: this.#account === "" ? [] : [this.#account],
-      fixed: true,
-      onChange: (selected) => {
-        this.#account = selected[0] ?? "";
-        this.#foot.changed();
-      },
-    });
-    amountChip(amount.row, {
-      number: this.#number,
-      commodity: this.#commodity,
-      commodities: () => commodityItems(c.ledger),
-      onChange: (number, commodity) => {
-        this.#number = number;
-        this.#commodity = commodity;
-        this.#foot.changed();
-      },
-    });
-    this.#drawPad(c, createDiv(form, { cls: "hueke-form-body" }));
+    const { writeOff } = this.seed;
+    if (writeOff) {
+      // Not to change; and an obligation's own name is never shown.
+      createSpan(account.row, { text: shownAccount(ledger, this.seed.account) });
+      amountText(amount.row, c.show, negate(writeOff), this.seed.account, { cls: "hueke-amount" });
+    } else this.#drawBalanced(c, account.row, amount.row);
+    if (writeOff) this.#drawTarget(c, form);
+    else this.#drawPad(c, createDiv(form, { cls: "hueke-form-body" }));
     this.#foot.draw(c, form, {
       file: this.#file,
       onFile: (file) => {
@@ -110,6 +103,39 @@ export class BalanceForm implements PopupContent {
       text: () => serialize(c.ledger, this.#draft(c)),
       patch: () => addBalance(c.ledger, { source: this.#file, balance: this.#draft(c) }),
     });
+  }
+
+  /** The account and the amount asserted, to choose and to type. */
+  #drawBalanced(c: PageContext, account: HTMLElement, amount: HTMLElement): void {
+    chipField(account, {
+      ...accountChoice(c, t("page.tab.account")),
+      selected: this.#account === "" ? [] : [this.#account],
+      fixed: true,
+      onChange: (selected) => {
+        this.#account = selected[0] ?? "";
+        this.#foot.changed();
+      },
+    });
+    amountChip(amount, {
+      number: this.#number,
+      commodity: this.#commodity,
+      commodities: () => commodityItems(c.ledger),
+      onChange: (number, commodity) => {
+        this.#number = number;
+        this.#commodity = commodity;
+        this.#foot.changed();
+      },
+    });
+  }
+
+  /** For a write-off: the account what is left moves to, and what that does. */
+  #drawTarget(c: PageContext, form: HTMLElement): void {
+    const target = formField(formRow(form), t("obligation.writeOff.to"));
+    padAccountChip(target.row, c, this.#padAccount, (account) => {
+      this.#padAccount = account;
+      this.#foot.changed();
+    });
+    createDiv(form, { cls: "hueke-form-kept", text: t("obligation.writeOff.desc") });
   }
 
   /** The pad, a chip until asked for: then the account it pads from, and what it does. */
@@ -150,12 +176,19 @@ export class BalanceForm implements PopupContent {
     const number = this.#written(c);
     const commodity = this.#commodity.trim();
     const padAccount = this.#padAccount.trim();
+    const { writeOff } = this.seed;
+    const pad = {
+      ...(writeOff && {
+        amount: `${numberText(writeOff.value, c.ledger)} ${writeOff.commodity}`,
+      }),
+      ...(padAccount !== "" && { account: padAccount }),
+    };
     return {
       kind: "balance",
       time: this.#time,
       account: this.#account.trim(),
       amount: commodity === "" ? number : `${number} ${commodity}`,
-      ...(this.#pad && { pad: padAccount === "" ? {} : { account: padAccount } }),
+      ...((this.#pad || writeOff) && { pad }),
       lines: [],
     };
   }
