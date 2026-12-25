@@ -267,6 +267,22 @@ describe("LedgerStore loads a ledger asked for", () => {
     expect(store.roots.get("trip.hueke")?.transactions).toBe(2);
   });
 
+  it("ends a reload that a newer one took over from only with the newer one", async () => {
+    const texts = { "main.hueke": `${DECLARATIONS}${DAYS}` };
+    const { store } = await loaded(texts, ["main.hueke"]);
+    texts["main.hueke"] += DINNER;
+    const count = (): number | undefined =>
+      store.ledgers.get("main.hueke")?.ledger.transactions.length;
+    const counts: (number | undefined)[] = [];
+    // The first waits for what it wrote; another change starts the others meanwhile.
+    const first = store.reload().then(() => counts.push(count()));
+    const others = [store.reload(), store.reload()];
+    await first;
+    expect(counts).toEqual([2]);
+    await Promise.all(others);
+    expect(count()).toBe(2);
+  });
+
   it("puts a ledger that fails to load in the failures, and tries it again once its files change", async () => {
     failing.root = "trip.hueke";
     try {

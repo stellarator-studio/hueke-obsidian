@@ -78,6 +78,8 @@ export class LedgerStore {
   #running = false;
   #timer: number | undefined;
   #generation = 0;
+  /** The reload started last, which takes over from any before it. */
+  #latest: Promise<void> = Promise.resolve();
   readonly #listeners = new Set<() => void>();
 
   constructor(
@@ -138,8 +140,19 @@ export class LedgerStore {
    * Reads the ledger files again: parses what changed, finds the roots, and loads the ledgers
    * asked for whose files changed. A ledger none of whose files changed is kept, unless `fresh`,
    * as when the user asks to reload.
+   *
+   * A reload started while one runs takes over from it: the promise of either ends with the last
+   * one, so whoever waits for it finds the files as they were when asking, or newer.
    */
-  async reload(fresh = false): Promise<void> {
+  reload(fresh = false): Promise<void> {
+    const run: Promise<void> = this.#reload(fresh).then(() =>
+      this.#latest === run ? undefined : this.#latest,
+    );
+    this.#latest = run;
+    return run;
+  }
+
+  async #reload(fresh: boolean): Promise<void> {
     window.clearTimeout(this.#timer);
     const generation = ++this.#generation;
     this.#running = true;
