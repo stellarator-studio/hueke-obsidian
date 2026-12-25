@@ -9,8 +9,6 @@ import {
   FileView,
   getLanguage,
   MarkdownView,
-  normalizePath,
-  Notice,
   Platform,
   Plugin,
   requireApiVersion,
@@ -20,8 +18,6 @@ import {
   type WorkspaceLeaf,
 } from "obsidian";
 import { chooseLanguage, setPlatformLanguage, t, type MessageKey } from "../i18n";
-import { applyPatches } from "../ledger/patch";
-import type { FileEdit } from "../ledger/write";
 import type { Place } from "../ledger/place";
 import { activatable } from "../ui/dom";
 import { ledgerEditor } from "../ui/editor";
@@ -39,9 +35,7 @@ import { openDialog } from "./dialog";
 import { hideTooltip, showTooltip } from "./tooltip";
 import { DEFAULT_SETTINGS, HuekeSettingTab, settingsFrom, type HuekeSettings } from "./settings";
 import { panelViews, PanelView, showMenuUnder } from "./view";
-
-/** How long the notice of a write, with its undo button, stays, in milliseconds. */
-const UNDO_NOTICE_MS = 10_000;
+import { vaultWriter } from "./write";
 
 /** The key of the device's own settings in the storage Obsidian keeps for the vault on it. */
 const DEVICE_KEY = "hueke-device";
@@ -114,8 +108,7 @@ export default class HuekePlugin extends Plugin {
       },
       showTooltip,
       openDialog: (dialog) => openDialog(this.app, dialog),
-      applyEdits: (edits, done) => this.#applyEdits(edits, done),
-      createFile: (path, text) => this.#createFile(path, text),
+      ...vaultWriter(vault, () => this.store.reload()),
     };
 
     // Before the views, which tell it of the ledger chosen in them.
@@ -473,116 +466,6 @@ export default class HuekePlugin extends Plugin {
     } catch (error) {
       console.error("Hueke: the instructions for AI agents were not written", error);
     }
-  }
-
-  /** Creates a file and the folders it is in, then reloads, as a write does. */
-  async #createFile(path: string, text: string): Promise<"created" | "exists"> {
-    const { vault } = this.app;
-    const at = normalizePath(path);
-    // Asked of the disk: on one that ignores case, a name that differs only in it is the same file.
-    if (await vault.adapter.exists(at)) return "exists";
-    const folder = at.slice(0, Math.max(at.lastIndexOf("/"), 0));
-    if (folder !== "" && !(await vault.adapter.exists(folder))) await vault.createFolder(folder);
-    await vault.create(at, text);
-    await this.store.reload();
-    return "created";
-  }
-
-  /**
-   * Applies Core's patches to several files as one write: each file's text is read and checked
-   * first, and only when none has changed are they written, each again against its text at that
-   * moment. Then the ledgers reload at once, and a notice says what was written, with a button
-   * that puts each file back as it was, while it is still as written. The ledgers do not wait for
-   * the files to settle, so the next change is made on the new text.
-   */
-  async #applyEdits(edits: readonly FileEdit[], done: string): Promise<"applied" | "changed"> {
-    const { vault } = this.app;
-    const files = edits.map((e) => ({ edit: e, file: vault.getFileByPath(e.path) }));
-    const ready: { file: TFile; edit: FileEdit; after: string }[] = [];
-    for (const { edit, file } of files) {
-      const text = file ? await vault.read(file) : undefined;
-      const after = text === undefined ? undefined : applyPatches(text, edit.base, edit.patches);
-      if (!file || after === undefined) {
-        await this.store.reload();
-        return "changed";
-      }
-      ready.push({ file, edit, after });
-    }
-    const written: { file: TFile; before: string; after: string }[] = [];
-    for (const { file, edit, after } of ready) {
-      if (!(await this.#replace(file, edit.base, after))) break;
-      written.push({ file, before: edit.base, after });
-    }
-    if (written.length < ready.length) {
-      // A file changed between the check and the write, or could not be written: what was
-      // written is put back before the ledgers reload.
-      await this.#restore(written);
-      return "changed";
-    }
-    await this.store.reload();
-    this.#undoNotice(done, written);
-    return "applied";
-  }
-
-  /**
-   * Writes a text over the one a file is expected to have; false when the file has another, or
-   * could not be written, unless the text got there all the same.
-   */
-  async #replace(file: TFile, before: string, after: string): Promise<boolean> {
-    const found: string[] = [];
-    try {
-      await this.app.vault.process(file, (text) => {
-        found.push(text);
-        return text === before ? after : text;
-      });
-      return found.at(-1) === before;
-    } catch {
-      return this.#reads(file, after);
-    }
-  }
-
-  /** Whether a file has a text now; not when it cannot be read, as once it is deleted. */
-  async #reads(file: TFile, text: string): Promise<boolean> {
-    try {
-      return (await this.app.vault.read(file)) === text;
-    } catch {
-      return false;
-    }
-  }
-
-  /** A notice of a write, with a button that undoes it. */
-  #undoNotice(
-    done: string,
-    written: readonly { file: TFile; before: string; after: string }[],
-  ): void {
-    const fragment = createFragment();
-    fragment.createSpan({ text: done });
-    const undo = fragment.createEl("button", { cls: "hueke-undo", text: t("write.undo") });
-    const notice = new Notice(fragment, UNDO_NOTICE_MS);
-    undo.addEventListener("click", (e) => {
-      e.stopPropagation();
-      notice.hide();
-      void this.#restore(written).then((all) => {
-        new Notice(t(all ? "write.undone" : "write.undoChanged"));
-      });
-    });
-  }
-
-  /**
-   * Puts files back as they were before a write, each only while it is still as written; true
-   * when every one was.
-   */
-  async #restore(
-    written: readonly { file: TFile; before: string; after: string }[],
-  ): Promise<boolean> {
-    // Every file is read first: they are put back only when all are still as written.
-    const now = await Promise.all(written.map(({ file, after }) => this.#reads(file, after)));
-    let all = now.every((same) => same);
-    if (all)
-      for (const { file, before, after } of written)
-        all = (await this.#replace(file, after, before)) && all;
-    await this.store.reload();
-    return all;
   }
 
   /**
