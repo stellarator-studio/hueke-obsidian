@@ -536,6 +536,13 @@
   display: none;
 }
 
+/* What can be done with a card's record, under it, in line with the amounts. */
+.hueke-card-action {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 var(--size-4-2);
+}
+
 @supports (color: hsl(from red h s l)) {
   .hueke-chip.hueke-entity.is-named {
     --hueke-entity-mark: hsl(from var(--hueke-entity) h 100% 26%);

@@ -51,6 +51,7 @@ import {
   type FeedItem,
   type Time,
 } from "../../ledger/timeline";
+import type { UnwrittenPeriod } from "../../ledger/period-list";
 import { isPosted, ruleOf, type Rule } from "../../ledger/periods";
 import { obligationOf, shownAccount } from "../../ledger/navigation";
 import {
@@ -95,7 +96,10 @@ const MAX_LINES = 4;
  * linked records are shown, do not open them again. An event, with no postings, is an event card.
  * On a transaction converted from a group ledger, its shared account has the chip "Shared"; an
  * actual payment and the transaction it pays are one card. Its time is `at`, the time a timeline
- * dates it by on its axis, else its effective time.
+ * dates it by on its axis, else its effective time. With `unwritten`, it is what is planned for a
+ * period of a rule nothing is written for: its chip is dashed, one overdue says so and is not
+ * faint, and it opens what `unwritten` says, as it is no transaction of the ledger. Returns the
+ * card's item on the timeline.
  */
 export function transactionCard(
   c: PageContext,
@@ -103,13 +107,12 @@ export function transactionCard(
   written: Transaction,
   current?: LinkedSubject,
   at?: Time,
-): void {
+  unwritten?: Pick<UnwrittenPeriod, "rule" | "overdue" | "posts"> & { readonly onOpen: () => void },
+): HTMLElement {
   // An actual payment and its converted transaction are one card, with the postings of both.
   const tx = withPayment(c.ledger, shownTransaction(c.ledger, written));
-  if (isEvent(tx)) {
-    eventCard(c, line, tx, { ...(current && { current }), ...(at && { at }) });
-    return;
-  }
+  if (isEvent(tx))
+    return eventCard(c, line, tx, { ...(current && { current }), ...(at && { at }) });
   const { ledger } = c;
   // The time the timeline dates it by, on its axis; its effective time elsewhere. Over several
   // days, its days, as a day's list of all-day transactions cannot tell them.
@@ -119,23 +122,29 @@ export function transactionCard(
   const whole = withoutPair(ledger, tx, linkedSubject(ledger, tx));
   const top = headline(ledger, tx.postings);
   const figure = figureOf(c, top);
-  card(line, {
+  return card(line, {
     ...statusMark(tx),
-    ...periodKind(ledger, tx),
+    ...(unwritten
+      ? { kind: periodChip(unwritten.rule.kind, tx.id, true) }
+      : periodKind(ledger, tx)),
+    ...(unwritten?.overdue && { due: { text: t("period.overdue"), overdue: true } }),
+    ...(unwritten?.posts && { due: { text: t("period.posted"), overdue: false } }),
     ...(time !== undefined && { time }),
     ...(zone !== undefined && { zone }),
     ...primaryChip(tx),
     ...(whole.obligations.length === 0 && subjectMark(c, whole, current)),
     title: transactionTitle(ledger, tx),
-    cls: occurrenceClass(tx),
+    cls: unwritten?.overdue ? "" : occurrenceClass(tx),
     note: transactionNotes(ledger, tx).join(" · "),
     entities: entityChips(c, tx.refs),
     ...(figure && { figure, total: true as const }),
     ...postingLines(c, tx, top, current),
     tags: tagChips(c, tx.tags),
-    onOpen: () => {
-      c.popup({ kind: "transaction", id: tx.id });
-    },
+    onOpen:
+      unwritten?.onOpen ??
+      (() => {
+        c.popup({ kind: "transaction", id: tx.id });
+      }),
   });
 }
 
@@ -288,7 +297,7 @@ export function eventCard(
     /** The time the timeline dates it by; its effective time by default. */
     readonly at?: Time;
   } = {},
-): void {
+): HTMLElement {
   const { ledger, show } = c;
   const anchor = definedAnchor(tx);
   // An event's anchor groups as a primary tag of its name: `tag:trip`, or `shared:trip`.
@@ -302,7 +311,7 @@ export function eventCard(
   const when = spanText(shownAt);
   const zone = timeZones(ledger, shownAt)[0];
   const whole = linkedSubject(ledger, tx);
-  card(line, {
+  return card(line, {
     kind: { text: t("event.kind"), cls: "hueke-kind-event" },
     ...(when !== undefined && { time: when }),
     ...(zone !== undefined && { zone }),

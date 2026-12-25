@@ -39,7 +39,7 @@ import { timeline } from "./timeline";
 import { isEvent } from "../../ledger/events";
 import { accountName } from "../../ledger/navigation";
 import { timeOf } from "../../ledger/timeline";
-import { unwrittenPeriods } from "../../ledger/period-list";
+import { unwrittenPeriods, type UnwrittenPeriod } from "../../ledger/period-list";
 import { statementMarks, type StatementMark } from "../../ledger/statements";
 import { activatable, clear, createDiv, createEl, createSpan } from "../dom";
 import { statementLink } from "../host";
@@ -49,8 +49,8 @@ import { iconButton } from "./controls";
 import { monthChooser } from "./pickers/date";
 import { floating } from "./pickers/floating";
 import { savedObject, savedText } from "../../ledger/saved";
-import { ruleName } from "./rule";
-import { periodRow, TodoList } from "./todo";
+import { recordButton, ruleName } from "./rule";
+import { TodoList } from "./todo";
 
 /**
  * The lines a day's cell has room for under its number: lanes of bars, then transactions, then
@@ -422,7 +422,7 @@ export class CalendarTab implements PageTab<CalendarState> {
           transactionCard(c, box, tx);
         }),
         ...due.map((p) => () => {
-          periodRow(c, box, p);
+          periodCard(c, box, p);
         }),
         ...dayAssertions.map((a) => () => {
           assertionCard(c, box, a);
@@ -465,6 +465,21 @@ function statementEntry(c: PageContext, el: HTMLElement, m: StatementMark): void
     const future = m.closes > todayIn(c.ledger);
     c.open(statementLink(m.account.id, m.label, ...(future ? [m.closes] : [])));
   });
+}
+
+/**
+ * A period nothing is written for in the chosen day's list, as a transaction's card; it opens its
+ * rule in the planning tab. Unless it posts itself, the button that records it is under the card,
+ * so that the amounts of all cards line up.
+ */
+function periodCard(c: PageContext, el: HTMLElement, p: UnwrittenPeriod): void {
+  const item = transactionCard(c, el, p.transaction, undefined, undefined, {
+    ...p,
+    onOpen: () => {
+      c.open({ tab: "planning", rule: p.rule.record.id });
+    },
+  });
+  if (!p.posts) recordButton(c, createDiv(item, { cls: "hueke-card-action" }), p.transaction);
 }
 
 /**

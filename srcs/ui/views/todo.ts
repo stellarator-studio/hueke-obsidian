@@ -28,11 +28,10 @@ import { WriteFlow } from "./write";
 const MAX_ROWS = 5;
 
 /**
- * A period with no transaction, here and in the calendar's list of a day: its day, its rule, what
- * it comes to, and unless it posts itself, the button that records it. It opens its rule in the
- * planning tab.
+ * A period with no transaction: its day, its rule, what it comes to, and unless it posts itself,
+ * the button that records it. It opens its rule in the planning tab.
  */
-export function periodRow(c: PageContext, el: HTMLElement, p: UnwrittenPeriod): void {
+function periodRow(c: PageContext, el: HTMLElement, p: UnwrittenPeriod): void {
   const { rule, posts, transaction } = p;
   const row = createDiv(el, { cls: "hueke-todo-row" });
   const open = createDiv(row, { cls: "hueke-todo-open hueke-link" });

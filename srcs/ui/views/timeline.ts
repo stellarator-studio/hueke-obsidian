@@ -256,6 +256,8 @@ export interface Card {
   readonly status?: StatusKind;
   /** Drawn after the state. */
   readonly kind?: CardKind;
+  /** What else to say of the state, after the kind, such as that a period is overdue. */
+  readonly due?: { readonly text: string; readonly overdue: boolean };
   readonly time?: string; // time of day, "12:30"
   /** The time's zone, as a chip before the time, when it is not the ledger's. */
   readonly zone?: string;
@@ -327,6 +329,7 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
   const when = createDiv(meta, { cls: "hueke-card-when" });
   if (c.status) statusIcon(when, c.status);
   if (c.kind) kindChip(when, c.kind);
+  if (c.due) createSpan(when, { cls: c.due.overdue ? "hueke-error" : "", text: c.due.text });
   if (c.zone !== undefined) zoneChip(when, c.zone);
   if (c.time !== undefined) createSpan(when, { cls: "hueke-card-time", text: c.time });
   for (const e of c.entities ?? []) entityChip(when, e);
