@@ -1,9 +1,11 @@
 // What the account dialog shows about one account: Core's account as it is (hueke
 // docs/core/accounts.md), where it is declared, the metadata keys its postings show, and the
-// diagnostics on its declaration. Also the metadata a posting card shows for those keys.
+// diagnostics on its declaration. Also the metadata a posting card shows for those keys,
+// and how often each account is written.
 
 import type { Account, Diagnostic, Hueke, Posting, Transaction } from "@hueke/hueke";
-import { accountIndex } from "./memo";
+import { accountIndex, perLedger } from "./memo";
+import { byUse, writtenCounts } from "./order";
 import { accountPlace, diagnosticsAt, type Place } from "./place";
 
 /**
@@ -86,3 +88,18 @@ export function metaFields(
     return value === undefined ? [] : [{ key, value }];
   });
 }
+
+/** The ledger's accounts, with how many postings are written on each, those used most first. */
+export const accountsByUse = perLedger(
+  (ledger: Hueke): readonly { readonly account: Account; readonly count: number }[] => {
+    const counts = writtenCounts(
+      ledger,
+      () => [],
+      (p) => [p.account],
+    );
+    return byUse(
+      ledger.accounts.map((account) => ({ account, count: counts.get(account.id) ?? 0 })),
+      (x) => x.account.id,
+    );
+  },
+);

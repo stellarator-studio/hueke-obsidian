@@ -10,13 +10,13 @@ import {
   type Diagnostic,
   type GroupRow,
   type GroupLedger,
-  type Hueke,
+  Hueke,
   type Id,
   type ModuleData,
   type Posting,
   type Transaction,
 } from "@hueke/hueke";
-import { perLedger, transactionIndex } from "./memo";
+import { perLedger, perLedgerKey, transactionIndex } from "./memo";
 
 type Time = Transaction["effective"];
 
@@ -181,3 +181,19 @@ export function pairedPostings(
   }
   return out;
 }
+
+/**
+ * The ledger whose names the module at `source` is written with: this one for its own modules; for
+ * a group ledger's, that group ledger by itself, as its accounts and entities are its own.
+ * Undefined for a module of neither.
+ */
+export const ledgerOfModule = perLedgerKey((ledger: Hueke, source: string): Hueke | undefined => {
+  if (ledger.modules.includes(source)) return ledger;
+  for (const { path } of ledger.groups) {
+    const own = new Hueke();
+    for (const [at, module] of ledger.data) own.load(at, module);
+    own.init(path);
+    if (own.modules.includes(source)) return own;
+  }
+  return undefined;
+});

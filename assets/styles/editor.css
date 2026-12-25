@@ -93,3 +93,10 @@
 .hueke-diag-info {
   text-decoration-color: var(--text-faint);
 }
+
+/* A name listed while typing: as a picker's row, in Obsidian's popup. */
+.suggestion-item.hueke-completion {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+}

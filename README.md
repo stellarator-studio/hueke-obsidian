@@ -24,6 +24,7 @@ The plugin works on desktop and mobile.
 ### Editor
 
 - Opens `.hueke` files in the editor with syntax highlighting, and underlines the ledger's diagnostics.
+- Lists the ledger's names while one is typed: accounts, commodities, entities after `@`, tags after `#` and `^`, and metadata keys and values after `;;`, those used most first.
 - The files open in their reading view (a setting: reading view, source mode, or Obsidian's default). Editing is in source mode, except with Obsidian's default, so Live Preview does not draw `#tag` and `- ` lines as Markdown.
 - A file's reading view lists the file itself, apart from the ledger page: the file's place in its ledger (which file includes it, what it includes), the ledger settings (the root file lists every setting in effect, written or by default), and every directive in written order, one line each, filtered by kind. A line opens its text, colored as in the editor, with its diagnostics; Balance assertions show whether they hold, and a transaction, account or commodity opens its dialog. On a phone the file's name is its title, as a note's is.
 

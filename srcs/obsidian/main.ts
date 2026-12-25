@@ -34,6 +34,7 @@ import { writeAgentFiles } from "./agents";
 import { openDialog } from "./dialog";
 import { hideTooltip, showTooltip } from "./tooltip";
 import { DEFAULT_SETTINGS, HuekeSettingTab, settingsFrom, type HuekeSettings } from "./settings";
+import { registerLedgerSuggest } from "./suggest";
 import { panelViews, PanelView, showMenuUnder } from "./view";
 import { vaultWriter } from "./write";
 
@@ -210,6 +211,7 @@ export default class HuekePlugin extends Plugin {
       // Another plugin already handles .hueke files.
     }
     this.registerEditorExtension(ledgerEditor(this.store, pathOf));
+    registerLedgerSuggest(this, this.host);
     this.registerEvent(
       this.app.workspace.on("file-open", (file) => {
         // A tab that showed a ledger file's reading view may now show another file.

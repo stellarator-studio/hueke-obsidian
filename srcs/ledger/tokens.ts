@@ -23,42 +23,49 @@ interface Token {
   readonly type: TokenType;
 }
 
-/** Keywords that start a declaration, a property or a Balance. */
-const KEYWORDS = new Set([
-  "absorb",
+/** Keywords that start a declaration, which opens a block as a date does. */
+export const DECLARATIONS: ReadonlySet<string> = new Set([
   "account",
   "account-root",
+  "budget",
+  "commodity",
+  "entity",
+  "include",
+  "installment",
+  "metadata",
+  "module",
+  "option",
+  "rule",
+  "schedule",
+]);
+
+/** Keywords that start a declaration, a property or a Balance. */
+const KEYWORDS: ReadonlySet<string> = new Set([
+  ...DECLARATIONS,
+  "absorb",
   "active",
   "alias",
   "allow",
   "balance",
-  "budget",
   "cap",
   "cap-group",
   "choice",
-  "commodity",
   "count",
   "deny",
   "display-name",
   "due",
-  "entity",
   "every",
   "fee",
   "first-period",
   "follows",
   "format",
   "from",
-  "include",
-  "installment",
   "into",
   "item",
   "map",
-  "metadata",
   "method",
   "minimum",
-  "module",
   "obligation",
-  "option",
   "override",
   "pad",
   "pad-account",
@@ -69,8 +76,6 @@ const KEYWORDS = new Set([
   "principal",
   "rate",
   "rounding",
-  "rule",
-  "schedule",
   "self",
   "share",
   "skip",
@@ -83,9 +88,14 @@ const KEYWORDS = new Set([
 ]);
 
 const TIME = /^\d{4}(?:-[\dWQH]|\b)[^\s;]*/;
+/** The key of a metadata, as a part of a pattern. */
+export const META_KEY = String.raw`\p{L}[\p{L}\p{Nd}_-]*`;
 /** `;;`, then the key of a metadata. */
-const META = /^(;;\s*)(\p{L}[\p{L}\p{Nd}_-]*):(?=\s|$)/u;
+const META = new RegExp(`^(;;\\s*)(${META_KEY}):(?=\\s|$)`, "u");
 const NUMBER = /^[-+]?(?:\d[\d,._']*|\(.*?\))/;
+
+/** Whether a word starts a declaration, a property or a Balance. */
+export const isKeyword = (word: string): boolean => KEYWORDS.has(word);
 
 export function tokens(line: string): Token[] {
   const out: Token[] = [];
