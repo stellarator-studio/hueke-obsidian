@@ -7,7 +7,7 @@ Obsidian plugin for [Hueke](https://github.com/stellarator-studio/hueke), double
 
 ## Installation
 
-Hueke is not in Obsidian's community plugin list yet. To install it by hand, download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/stellarator-studio/hueke-obsidian/releases/latest) into `.obsidian/plugins/hueke/` in the vault, then enable "Hueke" under Settings → Community plugins.
+In Obsidian, search for "Hueke" under Settings → Community plugins → Browse, install it and enable it. To install it by hand instead, download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/stellarator-studio/hueke-obsidian/releases/latest) into `.obsidian/plugins/hueke/` in the vault, then enable "Hueke" under Settings → Community plugins.
 
 The plugin works on desktop and mobile.
 
