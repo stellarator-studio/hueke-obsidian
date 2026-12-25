@@ -510,10 +510,10 @@ export class LedgerPage extends LedgerPanel {
    * checked, with its size under it; choosing another clears every tab's conditions and keeps the
    * tab shown; then creating one, and managing them all. How the page shows: the tab's order of
    * dates if it has one, decimals or fractions, hiding amounts, checked while on, and the
-   * platform's settings for the rest. The ledger's own settings, once it is loaded: its time zone
-   * and first day of the week, each opening the dialog of the settings its root file writes, and
-   * that dialog. Last, the diagnostics, with how many there are, and reloading. Outside the
-   * ledgers, a value is written on the entry's own line.
+   * platform's settings for the rest. The ledger's own settings, once it is loaded: the dialog of
+   * those its root file writes, with its time zone and first day of the week under it. Last, the
+   * diagnostics, with how many there are, and reloading. Elsewhere than on the ledgers and their
+   * settings, a value is written on the entry's own line.
    */
   protected settingsMenu(entry: LedgerEntry | undefined): readonly MenuItem[] {
     const choice = this.ledgerChoice();
@@ -531,7 +531,10 @@ export class LedgerPage extends LedgerPanel {
       checked: more.checked ?? false,
       onClick,
       group,
-      ...(more.note !== undefined && { note: more.note, inline: group !== "ledgers" }),
+      ...(more.note !== undefined && {
+        note: more.note,
+        inline: group !== "ledgers" && group !== "ledger",
+      }),
     });
 
     // The one shown, then those shown last, then the others by path.
@@ -631,17 +634,20 @@ export class LedgerPage extends LedgerPanel {
     if (!entry) return [...ledgers, ...display, ...checks];
 
     const { timezone, weekStart } = entry.ledger.settings;
-    const options = (): void => {
-      this.#popup(entry, { kind: "options" });
-    };
     return [
       ...ledgers,
       ...display,
-      item("ledger", t("options.timezone"), "globe", options, { note: timezone }),
-      item("ledger", t("options.weekStart"), "calendar", options, {
-        note: t(`options.weekStart.${weekStart}`),
-      }),
-      item("ledger", t("page.settings.ledger"), "sliders-horizontal", options),
+      item(
+        "ledger",
+        t("page.settings.ledger"),
+        "sliders-horizontal",
+        () => {
+          this.#popup(entry, { kind: "options" });
+        },
+        {
+          note: `${timezone} · ${t("options.weekStart")}: ${t(`options.weekStart.${weekStart}`)}`,
+        },
+      ),
       ...checks,
     ];
   }
