@@ -29,12 +29,11 @@ import {
   type TemplateLine,
 } from "../../ledger/rule-edit";
 import { billingAccounts } from "../../ledger/statements";
-import { tagsByUse } from "../../ledger/tags";
 import { reportCommodity } from "../../ledger/valuation";
 import { clear, createDiv, createEl, createSpan } from "../dom";
 import type { RuleSeed } from "../host";
 import { addChip, addText, amountChip, chipField, menuChip, valueChip } from "./chips";
-import { entityItems } from "./conditions";
+import { entityItems, commodityItems, isPlain, tagNameItems } from "../items";
 import { button, entityChip, iconButton } from "./controls";
 import {
   accountProblem,
@@ -45,7 +44,7 @@ import {
   formRow,
   recordProblem,
 } from "./form-foot";
-import { accountChoice, commodityItems, unitChip } from "./form-items";
+import { accountChoice, unitChip } from "./form-fields";
 import type { PageContext, PopupContent } from "./context";
 import { dateField } from "./pickers/date";
 import { exceptionText } from "./rule-facts";
@@ -209,9 +208,7 @@ export class RuleForm implements PopupContent {
       },
     });
     chipField(formField(words, t("transaction.tags")).row, {
-      items: tagsByUse(ledger)
-        .filter((x) => x.key.startsWith("tag:"))
-        .map((x) => ({ id: x.key.slice(4), label: x.key.slice(4), count: x.count })),
+      items: tagNameItems(ledger, isPlain),
       selected: wordsIn(d.words.tags),
       add: t("form.addTag"),
       sheet: t("transaction.tags"),

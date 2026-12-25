@@ -73,7 +73,7 @@ import { ReportsTab, type ReportsState } from "./reports";
 import { balanceTree, OPEN_DEPTH } from "./tree";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { finder } from "./pickers/finder";
-import type { PickerItem } from "./pickers/items";
+import type { PickerItem } from "../items";
 import { commodityIndex } from "../../ledger/memo";
 import { accountName } from "../../ledger/navigation";
 import { icon } from "../icons";

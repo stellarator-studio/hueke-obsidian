@@ -6,7 +6,6 @@
 
 import type { Hueke, Weekday } from "@hueke/hueke";
 import { t } from "../../i18n";
-import { accountsWithoutObligations, catalog, type AccountNode } from "../../ledger/catalog";
 import {
   AXES,
   STATUSES,
@@ -24,18 +23,22 @@ import {
   type TimeCondition,
 } from "../../ledger/filters";
 import { datesWithTransactions, quickTimes, todayIn } from "../../ledger/calendar";
-import { commodityTitle } from "../../ledger/format";
 import { accountText } from "../../ledger/navigation";
 import { accountMarker } from "../../ledger/tree";
-import { entitiesByUse } from "../../ledger/entities";
-import { keyOfTag, primaryOfKey, tagsByUse, textOfKey } from "../../ledger/tags";
+import { keyOfTag, textOfKey } from "../../ledger/tags";
 import { clear, createDiv, createEl, createSpan } from "../dom";
 import type { Host } from "../host";
+import {
+  accountItems,
+  breakdownItems,
+  entityItems,
+  listedCommodityItems,
+  tagItems,
+  type PickerItem,
+} from "../items";
 import { chipField, menuField } from "./chips";
-import { breakdownItems } from "./query/breakdown";
 import { filterChip, tabStrip } from "./controls";
 import { dateField, type DateNote } from "./pickers/date";
-import { countedItems, type PickerItem } from "./pickers/items";
 import type { TabConditions } from "./context";
 
 interface ConditionPanel {
@@ -48,71 +51,6 @@ interface ConditionPanel {
   readonly weekStart: Weekday;
   apply(filters: Filters): void;
   close(): void;
-}
-
-/**
- * The ledger's accounts as a tree for a picker, each by its display name, with its name there
- * beside it, and the marker of its type; obligation accounts without the obligations under them.
- */
-export function accountItems(ledger: Hueke): PickerItem[] {
-  const item = (n: AccountNode): PickerItem => ({
-    id: n.account,
-    label: n.label,
-    ...(n.written !== undefined && { note: n.written }),
-    title: n.title,
-    marker: n.type ?? "none",
-    children: n.children.map(item),
-  });
-  return accountsWithoutObligations(ledger).map(item);
-}
-
-/** An entity for a picker: the display name, with `@id` at the end when it differs. */
-function entityItem(e: { readonly id: string; readonly name: string }): PickerItem {
-  return { id: e.id, label: e.name, title: e.id, ...(e.name !== e.id && { note: `@${e.id}` }) };
-}
-
-/**
- * The ledger's entities for a picker, those written most first, each with how often it is: the
- * picker is where an entity is chosen on the page, as the catalog lists them.
- */
-export function entityItems(ledger: Hueke): PickerItem[] {
-  return countedItems(entitiesByUse(ledger), entityItem, (e) => e.count);
-}
-
-/**
- * The ledger's plain tags, of the scope `tag`, and group ledgers' `shared:<name>`, for a picker,
- * those written most first, each with how often it is: as written, `#travel`, its value the key
- * Core reads, `tag:travel`. Primary tags are among them, marked, and found by `^travel` too.
- */
-function tagItems(ledger: Hueke): PickerItem[] {
-  return countedItems(
-    tagsByUse(ledger).filter((x) => primaryOfKey(x.key) !== undefined),
-    (x) => ({
-      id: x.key,
-      label: x.text,
-      title: x.primary ? `${x.key} ^${primaryOfKey(x.key) ?? ""}` : x.key,
-      ...(x.primary && { note: t("tag.primary") }),
-    }),
-    (x) => x.count,
-  );
-}
-
-/**
- * The ledger's commodities for a picker, by code, with the display name and whether it is an item
- * faint beside it; the search finds the display name too.
- */
-function commodityItems(ledger: Hueke): PickerItem[] {
-  return catalog(ledger).commodities.map((c) => {
-    const note = [c.displayName, c.item ? t("catalog.item") : undefined].filter(
-      (x): x is string => x !== undefined,
-    );
-    return {
-      id: c.id,
-      label: c.id,
-      title: commodityTitle(ledger, c.id),
-      ...(note.length > 0 && { note: note.join(" · ") }),
-    };
-  });
 }
 
 export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
@@ -212,7 +150,7 @@ export function conditionPanel(parent: HTMLElement, p: ConditionPanel): void {
         );
         break;
       case "commodity":
-        picker(t("page.commodity"), commodityItems(p.ledger), draft.commodity, (v) => {
+        picker(t("page.commodity"), listedCommodityItems(p.ledger), draft.commodity, (v) => {
           draft = { ...draft, commodity: v };
         });
         break;

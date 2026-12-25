@@ -16,7 +16,6 @@
 
 import type { Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
-import type { HeaderSlots, Order, PageContext, PageTab, TabOrder } from "./context";
 import {
   addDays,
   dailyCounts,
@@ -33,6 +32,7 @@ import {
   todayIn,
 } from "../../ledger/calendar";
 import { assertions } from "../../ledger/assertions";
+import type { HeaderSlots, Order, PageContext, PageTab, TabOrder } from "./context";
 import { orderCell, orderFrom } from "./timeline-state";
 import { assertionCard, occurrenceClass, transactionCard, transactionTitle } from "./feed";
 import { timeline } from "./timeline";

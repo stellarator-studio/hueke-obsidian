@@ -24,7 +24,7 @@ import { TYPES } from "./account/info";
 import { settingChip } from "./chips";
 import { button } from "./controls";
 import { formField, type Field } from "./form-foot";
-import { zoneItems } from "./pickers/items";
+import { zoneItems } from "../items";
 
 /**
  * Creates a ledger at the path typed, and adds it to the ledger scope when the scope does not

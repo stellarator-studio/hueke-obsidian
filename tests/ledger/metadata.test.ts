@@ -2,7 +2,7 @@ import { check } from "@hueke/hueke";
 import { describe, expect, it } from "vitest";
 import { catalog } from "../../srcs/ledger/catalog";
 import { isFileKey, metadataDetails, metadataName, misfit } from "../../srcs/ledger/metadata";
-import { metaKeyItems } from "../../srcs/ui/views/form-items";
+import { metaKeyItems } from "../../srcs/ui/items";
 import { ledger } from "../helpers";
 
 const TEXT = `option decimal-mark ,

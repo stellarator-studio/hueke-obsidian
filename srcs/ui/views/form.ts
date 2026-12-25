@@ -49,7 +49,6 @@ import {
   type RulePeriod,
 } from "../../ledger/periods";
 import { namingPatch, refundAnchor, refundPostings, refundWord } from "../../ledger/refunds";
-import { tagsByUse } from "../../ledger/tags";
 import { reportCommodity } from "../../ledger/valuation";
 import {
   amountParts,
@@ -109,7 +108,16 @@ import {
   type FilledAmount,
   type Rate,
 } from "./chips";
-import { entityItems } from "./conditions";
+import {
+  entityItems,
+  commodityItems,
+  isPlain,
+  breakdownItems,
+  metaItems,
+  metaKeyItems,
+  tagNameItems,
+  type PickerItem,
+} from "../items";
 import { entityChip, iconButton } from "./controls";
 import {
   accountProblem,
@@ -122,15 +130,8 @@ import {
   problemLine,
   type Field,
 } from "./form-foot";
-import {
-  accountChoice,
-  commodityItems,
-  metaItems,
-  lineNameItems,
-  metaKeyItems,
-} from "./form-items";
+import { accountChoice } from "./form-fields";
 import type { PageContext, PopupContent } from "./context";
-import type { PickerItem } from "./pickers/items";
 import { isTouch } from "./pickers/sheet";
 import { ruleBlock, ruleNote, type RuleChange } from "./period-rule";
 import { statusIcon } from "./status";
@@ -695,7 +696,7 @@ export class TransactionForm implements PopupContent {
       if (line !== asking && isBlankLine(line)) continue;
       const place = lineChip(box, {
         value: line.parts,
-        names: () => lineNameItems(c.ledger),
+        names: () => breakdownItems(c.ledger),
         derived: (parts) => derivedTotal(c, parts),
         onChange: (parts) => {
           line.parts = parts;
@@ -800,18 +801,6 @@ export class TransactionForm implements PopupContent {
     place: () => HTMLElement,
   ): void {
     // One list for both: a primary tag is a plain tag a transaction is filed under.
-    const tags = tagsByUse(c.ledger).filter((x) => x.key.startsWith("tag:"));
-    // By name alone: the field it is chosen in gives it its sigil.
-    const tagItem = (x: (typeof tags)[number]): PickerItem => {
-      const name = x.key.slice(4);
-      return {
-        id: name,
-        label: name,
-        title: `#${name} ^${name}`,
-        count: x.count,
-        ...(x.primary && { note: t("tag.primary") }),
-      };
-    };
     if (primary)
       this.#drawWords(
         c,
@@ -820,9 +809,7 @@ export class TransactionForm implements PopupContent {
         words.primary,
         (v) => (words.primary = v),
         {
-          items: [...tags.filter((x) => x.primary), ...tags.filter((x) => !x.primary)].map((x) =>
-            tagItem(x),
-          ),
+          items: tagNameItems(c.ledger, isPlain, true),
           add: t("form.addPrimary"),
           sigil: "^",
           also: "#",
@@ -832,7 +819,7 @@ export class TransactionForm implements PopupContent {
         },
       );
     this.#drawWords(c, row, t("transaction.tags"), words.tags, (v) => (words.tags = v), {
-      items: tags.map(tagItem),
+      items: tagNameItems(c.ledger, isPlain),
       add: t("form.addTag"),
       sigil: "#",
       also: "^",

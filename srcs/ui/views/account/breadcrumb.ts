@@ -15,10 +15,9 @@ import {
 } from "../../../ledger/navigation";
 import { activatable, clear, createDiv, createSpan } from "../../dom";
 import { icon } from "../../icons";
-import { accountItems } from "../conditions";
+import { accountItems, type PickerItem } from "../../items";
 import type { PageContext } from "../context";
 import { finder } from "../pickers/finder";
-import type { PickerItem } from "../pickers/items";
 
 export class AccountBreadcrumb {
   /** The accounts opened in the tree, kept so it opens again as it was left. */

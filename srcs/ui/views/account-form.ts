@@ -38,8 +38,8 @@ import {
   recordProblem,
   type Field,
 } from "./form-foot";
-import { commodityItems, parentItems, unitChip, type CycleUnit } from "./form-items";
-import type { PickerItem } from "./pickers/items";
+import { unitChip, type CycleUnit } from "./form-fields";
+import { commodityItems, parentItems, type PickerItem } from "../items";
 import type { PageContext, PopupContent } from "./context";
 import { dateField } from "./pickers/date";
 import { suggestInput } from "./pickers/suggest";

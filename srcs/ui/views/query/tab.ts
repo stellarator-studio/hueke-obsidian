@@ -15,7 +15,6 @@
 
 import type { Hueke } from "@hueke/hueke";
 import { t } from "../../../i18n";
-import type { HeaderSlots, PageContext, PageTab } from "../context";
 import { entityList } from "../../../ledger/entities";
 import { hasConditions, lines, list, queryFeed, type Condition } from "../../../ledger/filters";
 import { savedObject } from "../../../ledger/saved";
@@ -28,6 +27,7 @@ import { feedCounts, feedTimeline, type Period } from "../feed";
 import { tabStrip } from "../controls";
 import { groupTable } from "./members";
 import { groupOfTag } from "../../../ledger/groups";
+import type { HeaderSlots, PageContext, PageTab } from "../context";
 import { TimelineState, type TimelineSaved } from "../timeline-state";
 import { tagAnchor, tagDonuts, tagPeriod, type Side } from "./tag";
 import { commoditiesText } from "../conditions";

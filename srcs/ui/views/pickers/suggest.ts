@@ -3,8 +3,9 @@
 // under the field; in a sheet it is over the fields, away from the keyboard.
 
 import { clear, createDiv, createEl } from "../../dom";
+import type { PickerItem } from "../../items";
 import { openBelow } from "./floating";
-import { matches, rowText, type PickerItem } from "./items";
+import { matches, rowText } from "./items";
 
 /** How many values are listed at most; typing finds the others. */
 const MOST = 50;

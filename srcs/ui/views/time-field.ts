@@ -30,7 +30,7 @@ import {
   type Place,
 } from "./chips";
 import { dateField } from "./pickers/date";
-import { zoneItems, type PickerItem } from "./pickers/items";
+import { zoneItems, type PickerItem } from "../items";
 import { isTouch } from "./pickers/sheet";
 
 interface TimeFieldOptions {

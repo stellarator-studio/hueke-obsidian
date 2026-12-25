@@ -5,7 +5,7 @@ import { t } from "../../srcs/i18n";
 import { transactionIndex } from "../../srcs/ledger/memo";
 import { markPatches } from "../../srcs/ledger/periods";
 import { TransactionForm } from "../../srcs/ui/views/form";
-import { documentItems, metaKeyItems } from "../../srcs/ui/views/form-items";
+import { documentItems, metaKeyItems } from "../../srcs/ui/items";
 import { TransactionDetails } from "../../srcs/ui/views/transaction";
 import {
   contextOf,

@@ -4,6 +4,7 @@
 // So a form shows what it holds in a few lines, and a field only while it is used.
 
 import { t } from "../../i18n";
+import type { PickerItem } from "../items";
 import { activatable, clear, createDiv, createEl, createSpan } from "../dom";
 import type { Host } from "../host";
 import { icon } from "../icons";
@@ -14,7 +15,7 @@ import { zoneName } from "../../ledger/timeline";
 import { amountInto, button, iconButton, tabStrip } from "./controls";
 import { choicePicker, type ChoiceOptions } from "./pickers/choice";
 import { clockWheel } from "./pickers/clock";
-import { onTyping, type PickerItem } from "./pickers/items";
+import { onTyping } from "./pickers/items";
 import { bottomSheet, isTouch, keepFocus, sheetPicker } from "./pickers/sheet";
 import { suggestInput } from "./pickers/suggest";
 

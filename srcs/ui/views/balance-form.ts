@@ -7,6 +7,7 @@
 
 import { addBalance, serialize, type BalanceData, type Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
+import { commodityItems } from "../items";
 import { todayIn } from "../../ledger/calendar";
 import { halfWidth, turnedNumber } from "../../ledger/input";
 import { targetFile } from "../../ledger/write";
@@ -25,7 +26,7 @@ import {
   formRow,
   recordProblem,
 } from "./form-foot";
-import { accountChoice, commodityItems } from "./form-items";
+import { accountChoice } from "./form-fields";
 import type { PageContext, PopupContent } from "./context";
 import { dateField } from "./pickers/date";
 

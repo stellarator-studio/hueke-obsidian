@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { t } from "../../srcs/i18n";
-import { accountItems } from "../../srcs/ui/views/conditions";
+import { accountItems, countedItems, type PickerItem } from "../../srcs/ui/items";
 import { choicePicker, type ChoiceOptions } from "../../srcs/ui/views/pickers/choice";
-import { countedItems, type PickerItem } from "../../srcs/ui/views/pickers/items";
 import { DECLARATIONS, focused, ledger, surface, typed, type FakeElement } from "../helpers";
 
 describe("countedItems", () => {

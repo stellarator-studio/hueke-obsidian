@@ -4,10 +4,11 @@
 // the text typed right after the chips, which can also be offered as a new value.
 
 import { t } from "../../../i18n";
+import type { PickerItem } from "../../items";
 import { activatable, clear, createDiv, createEl, createSpan } from "../../dom";
 import { icon } from "../../icons";
 import { keepFound, twisty } from "../tree";
-import { itemsUnder, matches, matchesName, type PickerItem, rowText, onTyping } from "./items";
+import { itemsUnder, matches, matchesName, rowText, onTyping } from "./items";
 import { closeOnOutside, openBelow } from "./floating";
 import { drawInSteps } from "../steps";
 

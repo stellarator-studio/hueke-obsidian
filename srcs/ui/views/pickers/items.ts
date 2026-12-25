@@ -1,36 +1,8 @@
-// What every picker lists: an item, how a search matches it, how a row shows it, and items
-// counted by how often they are used.
+// How every picker lists its items (`srcs/ui/items.ts`): how a search matches one, and how a row
+// shows it.
 
-import { compareText } from "@hueke/hueke";
-import { knownTimeZones } from "../../../ledger/timeline";
 import { createSpan } from "../../dom";
-
-export interface PickerItem {
-  /** The value chosen. */
-  readonly id: string;
-  readonly label: string;
-  /** More text the search looks in, shown as a tooltip, such as an ID or a display name. */
-  readonly title?: string;
-  /** The account type of the marker before the label. */
-  readonly marker?: string;
-  /**
-   * Faint text at the end of the row, such as an entity's `@id` or an account's name as written;
-   * cut short when too long.
-   */
-  readonly note?: string;
-  /** The way to it as written, where its label is a way with other names on it (`itemsUnder`). */
-  readonly path?: string;
-  /**
-   * How many there are of it, shown last as `(count)`, such as how often a tag is written; or how
-   * many of them pass a view's conditions and how many there are in all, as `(passed/all)`.
-   */
-  readonly count?: number | readonly [number, number];
-  readonly children?: readonly PickerItem[];
-}
-
-/** The time zones to choose from: those given first, then all the platform knows. */
-export const zoneItems = (first: Iterable<string>): PickerItem[] =>
-  [...new Set([...first, ...knownTimeZones()])].map((z) => ({ id: z, label: z }));
+import type { PickerItem } from "../../items";
 
 /** How long the list waits after a keystroke before it follows, in milliseconds. */
 export const TYPING_PAUSE = 100;
@@ -111,22 +83,4 @@ export function rowText(row: HTMLElement, item: PickerItem): void {
           ? `(${String(item.count)})`
           : `(${String(item.count[0])}/${String(item.count[1])})`,
     });
-}
-
-/**
- * Items with how often each is used, for a title's list: `(all)`, in the entries' order; or, with
- * `passed`, how many pass a view's conditions too, `(passed/all)`, from most passed to least,
- * then most used, then by ID.
- */
-export function countedItems<T>(
-  entries: readonly T[],
-  item: (entry: T) => PickerItem,
-  all: (entry: T) => number,
-  passed?: (entry: T) => number,
-): PickerItem[] {
-  if (!passed) return entries.map((e) => ({ ...item(e), count: all(e) }));
-  return entries
-    .map((e) => ({ e, item: item(e), all: all(e), passed: passed(e) }))
-    .sort((a, b) => b.passed - a.passed || b.all - a.all || compareText(a.item.id, b.item.id))
-    .map((x) => ({ ...x.item, count: [x.passed, x.all] as const }));
 }

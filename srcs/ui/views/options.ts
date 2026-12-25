@@ -17,10 +17,9 @@ import { placeOf, placeText } from "../../ledger/place";
 import { accountMarker } from "../../ledger/tree";
 import { createDiv, createEl, createSpan } from "../dom";
 import { addText, chipField, menuChip, settingChip } from "./chips";
-import { accountItems } from "./conditions";
+import { accountItems, zoneItems } from "../items";
 import { diagnosticLine, iconButton, linkTo } from "./controls";
 import type { PageContext, PopupContent } from "./context";
-import { zoneItems } from "./pickers/items";
 import { WriteFlow } from "./write";
 
 const STRICT_KINDS = ["account", "commodity", "entity"] as const;
