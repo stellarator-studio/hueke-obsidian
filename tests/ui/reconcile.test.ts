@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { HeaderSlots, PageContext } from "../../srcs/ui/views/context";
 import { ReconcileTab } from "../../srcs/ui/views/reconcile/tab";
-import { contextOf, DECLARATIONS, ledger, surface } from "../helpers";
+import { contextOf, DECLARATIONS, ledger, surface, type FakeElement } from "../helpers";
 
 const TEXT = `${DECLARATIONS}
 entity NAT
@@ -17,11 +17,11 @@ entity KEN
 `;
 
 /** The tab drawn on a ledger, as of `at`, drawn again whenever it asks to be. */
-function drawn(at: string) {
+function drawn(at: string, text = TEXT, state: Record<string, unknown> = {}) {
   const { el, html } = surface();
-  const context = contextOf(ledger(TEXT));
+  const context = contextOf(ledger(text));
   const tab = new ReconcileTab();
-  tab.restore(tab.parse({ at }));
+  tab.restore(tab.parse({ at, ...state }));
   const draw = (): void => {
     html.textContent = "";
     const slot = (cls: string): HTMLElement => {
@@ -52,6 +52,7 @@ function drawn(at: string) {
   return {
     tab,
     el,
+    popups: context.popups,
     tabs: () => el.one("below").tags("button"),
     names: () => el.all("hueke-tree-name").map((x) => x.textContent),
   };
@@ -60,7 +61,11 @@ function drawn(at: string) {
 describe("ReconcileTab", () => {
   it("has the obligations beside the accounts, as of the same date", () => {
     const { tab, el, tabs, names } = drawn("2026-10-31");
-    expect(tabs().map((b) => b.textContent)).toEqual(["Accounts", "Obligations"]);
+    expect(tabs().map((b) => b.textContent)).toEqual([
+      "Accounts",
+      "Obligations",
+      "Balance records",
+    ]);
     expect(el.all("hueke-reconcile-account")).not.toEqual([]);
     expect(tab.conditions).toBeUndefined();
     tabs()[1]?.fire("click");
@@ -84,5 +89,90 @@ describe("ReconcileTab", () => {
     const { tab } = drawn("");
     const saved = tab.parse({ account: "Assets:Cash", view: "obligations" });
     expect(saved).toMatchObject({ account: "Assets:Cash", view: "accounts" });
+  });
+});
+
+const BALANCES = `${TEXT}
+2026-10-05 balance Assets:Cash -400 NTD
+2026-10-31 balance Assets:Cash -350 NTD
+2026-11-30 balance Assets:Cash -700 NTD
+2026-10-31 balance Bank:Checking 0 NTD
+`;
+
+describe("the Balance records", () => {
+  const AT = "2026-11-30";
+  const accounts = (el: FakeElement): string[] =>
+    el.all("hueke-reconcile-name").map((x) => x.textContent);
+  /** The places of the Balances whose cards are drawn, in the order drawn. */
+  const cards = (el: FakeElement): (string | undefined)[] =>
+    el.all("hueke-assertion").map((x) => x.dataset.balance);
+
+  it("lists the accounts with a problem, and folded, those with none", () => {
+    const { tab, el, tabs } = drawn(AT, BALANCES);
+    tabs()[2]?.fire("click");
+    expect(tab.save()).toMatchObject({ view: "balances", account: "", at: AT });
+    expect(tab.order).toBeUndefined();
+    expect(tab.conditions).toBeUndefined();
+    expect(accounts(el.one("hueke-section"))).toEqual(["Assets:Cash"]);
+    const row = el.one("hueke-section").one("hueke-reconcile-account").textContent;
+    expect(row).toContain("1 do not hold · Balances: 3 · last on 2026-11-30");
+    expect(row).toContain("2026-10-31 Difference");
+    const fold = el.one("hueke-reconcile-group");
+    expect(fold.open).toBe(false);
+    expect(accounts(fold)).toEqual(["Bank:Checking"]);
+  });
+
+  it("says so when none has a problem, and when there are no Balances", () => {
+    const fine = drawn("2026-10-05", BALANCES, { view: "balances" });
+    expect(fine.el.one("body").one("hueke-empty").textContent).toBe(
+      "Every Balance assertion holds.",
+    );
+    expect(accounts(fine.el.one("hueke-reconcile-group"))).toEqual(["Assets:Cash"]);
+    const none = drawn("2026-10-04", BALANCES, { view: "balances" });
+    expect(none.el.one("body").one("hueke-empty").textContent).toBe(
+      "No Balance assertions by this date.",
+    );
+    expect(none.el.all("hueke-reconcile-group")).toEqual([]);
+  });
+
+  it("opens all the Balances of an account, the newest first, each with its details", () => {
+    const { tab, el, tabs, popups } = drawn(AT, BALANCES, { view: "balances" });
+    el.one("hueke-reconcile-account").fire("click");
+    expect(tab.save()).toMatchObject({ view: "balances", account: "Assets:Cash", at: AT });
+    expect(tabs().map((b) => b.textContent)).not.toContain("Balance records");
+    const newest = cards(el);
+    expect(newest).toHaveLength(3);
+    expect(el.all("hueke-timeline-date").map((x) => x.textContent)).toEqual([
+      "2026-11-30",
+      "2026-10-31",
+      "2026-10-05",
+    ]);
+    el.all("hueke-card")[0]?.fire("click");
+    expect(popups).toEqual([{ kind: "balance", index: Number(newest[0]) }]);
+    expect(tab.order?.get()).toBe("desc");
+    const oldest = drawn(AT, BALANCES, {
+      view: "balances",
+      account: "Assets:Cash",
+      balances: { order: "asc" },
+    });
+    expect(cards(oldest.el)).toEqual([...newest].reverse());
+  });
+
+  it("draws the days down to the Balance a link gives, once", async () => {
+    // More days than are drawn at first.
+    const days = Array.from({ length: 200 }, (_, i) =>
+      new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10),
+    );
+    const many = `${TEXT}\n${days.map((d) => `${d} balance Bank:Checking 0 NTD`).join("\n")}\n`;
+    const state = { view: "balances", account: "Bank:Checking" };
+    expect(cards(drawn(AT, many, state).el)).not.toContain("0");
+    const { tab, el } = drawn(AT, many, { ...state, focus: 0 });
+    expect(cards(el)).toContain("0");
+    await vi.waitFor(() => {
+      expect(tab.save().focus).toBeNull();
+    });
+    // One no longer there is dropped too.
+    const gone = drawn(AT, many, { ...state, focus: 999 });
+    expect(gone.tab.save().focus).toBeNull();
   });
 });

@@ -8,6 +8,7 @@ import { LedgerManager } from "../../srcs/ui/views/manage-ledgers";
 import { LedgerPage, pageState, savedLedger } from "../../srcs/ui/views/page";
 import {
   accountLink,
+  balanceRecordsLink,
   calendarLink,
   commodityLink,
   entityLink,
@@ -1310,6 +1311,22 @@ describe("LedgerPage links", () => {
     expect(page.getState()).toMatchObject({
       reconcile: { view: "accounts", account: "Bank", at: "" },
     });
+  });
+
+  it("opens an account's Balance records at one, as of today or its day", () => {
+    const page = new Page(hostOf());
+    page.setState(pageState("a.hueke", calendarLink("2026-10-31")));
+    page.setState({ tab: "reconcile", reconcile: { at: "2026-01-31" } });
+    page.setState(pageState("a.hueke", balanceRecordsLink("Bank", 3)));
+    expect(page.getState()).toMatchObject({
+      tab: "reconcile",
+      reconcile: { view: "balances", account: "Bank", at: "", focus: 3 },
+    });
+    page.setState(pageState("a.hueke", balanceRecordsLink("Bank", 4, "2099-01-31")));
+    expect(page.getState()).toMatchObject({ reconcile: { at: "2099-01-31", focus: 4 } });
+    // An account's reconciliation is the other view.
+    page.setState(pageState("a.hueke", reconcileLink("Bank")));
+    expect(page.getState()).toMatchObject({ reconcile: { view: "accounts", account: "Bank" } });
   });
 
   it("closes the panel of conditions when a step goes to the other view of the tab", async () => {

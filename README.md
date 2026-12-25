@@ -94,7 +94,7 @@ Shown first. A month in whole weeks, with the month as the pinned title, ‹ ›
 - **To do**, under the month, when there is any: one line with how many wait and how many of them are overdue, which opens the list. In it are planned transactions whose day has passed or comes within a week, each with a button that says it occurred; periods of schedules and installment plans due by then with nothing written, with a button to record those that do not post by themselves; and statements not settled that are due by then. What is overdue comes first.
 - Planned transactions are drawn faint among the others, and so are the periods of schedules and installment plans with nothing written yet; one overdue is red. On the chosen day such a period is a card like the others, with a button to record it unless it posts by itself.
 - Days of the months around are dimmed; choosing one moves to its month. A day with a Balance assertion has a pink dot in its corner.
-- The chosen day's transactions are listed below: those with a time of day on a timeline, and above it, apart, those written with a date only and then the day's Balance assertions, each opening its account's tab scrolled to it.
+- The chosen day's transactions are listed below: those with a time of day on a timeline, and above it, apart, those written with a date only and then the day's Balance assertions, each opening its account's Balance records scrolled to it.
 - The calendar is precise to the day: transactions whose time covers several days, such as a month, and events (transactions with no postings, such as a trip) are bars across their days, like a calendar's all-day events, thin lines on a narrow screen. The chosen day lists those that cover it first.
 - An event's card has an `Event` chip, its days, its tags and, when it defines an anchor that records carry, what the transactions with it as their primary tag spent (else what the records carrying the tag spent) and how many records they all are; it opens the query on that tag.
 
@@ -107,11 +107,12 @@ Shown first. A month in whole weeks, with the month as the pinned title, ‹ ›
 
 #### Reconcile
 
-With no account chosen, two views as tabs, **Accounts** and **Obligations**, as of the same date, today unless another is chosen.
+With no account chosen, three views as tabs, **Accounts**, **Obligations** and **Balance records**, as of the same date, today unless another is chosen.
 
 - **Accounts**: the asset and liability accounts, as of a date, in three groups: those with something left to do, such as postings not cleared or a Balance that does not hold; those reconciled; and those never reconciled. Each has its balance in the books.
 - With one account, as of a date: type the bank's balance to see how far the books are from it; mark postings cleared, add a missing transaction, and write the balance as an assertion. Below are the opening, the postings of the period and the closing, and apart, the earlier postings not yet cleared. The period is a calendar month, up to the date; ‹ › and a menu move between months, and the date with them, so the next account opens on the same month. An account with a billing cycle is reconciled a statement at a time instead, with what is paid of it and what is left.
 - **Obligations**: each entity with the total left of its obligations, the one with the most recent posting first, opening to them, one a row: when it began and what about, as its first transaction says, whether it is settled, and what is left. An obligation's own name is never shown; a row opens its linked records, with its payments.
+- **Balance records**: the accounts with a Balance assertion that has a problem, the latest first, each with how many do and the last one's difference; those whose assertions all hold are folded under them. An account opens all its Balance assertions on a timeline.
 
 #### Overview
 

@@ -4,7 +4,7 @@
 // which opens the account's tab at this Balance, with the asserted amount and the difference.
 
 import { t } from "../../i18n";
-import { assertionDifference, assertions } from "../../ledger/assertions";
+import { assertionDifference, assertionFailed, assertions } from "../../ledger/assertions";
 import { NO_FILTERS } from "../../ledger/filters";
 import { shownAccount } from "../../ledger/navigation";
 import { placeOf } from "../../ledger/place";
@@ -47,8 +47,8 @@ export class BalanceDetails implements PopupContent {
       return;
     }
     const { show } = c;
-    const failed = a.diagnostics.some((d) => d.severity !== "info");
     const { ledger } = c;
+    const failed = assertionFailed(ledger, a);
     const form = readForm(el);
     // What Core reported reads as the explanation, under the title.
     noteBlock(

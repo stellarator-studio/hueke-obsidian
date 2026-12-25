@@ -13,10 +13,19 @@ import {
   type Transaction,
 } from "@hueke/hueke";
 import { t } from "../../i18n";
+import { todayIn } from "../../ledger/calendar";
 import { exactOf } from "../../ledger/display";
-import { balanceLink, calendarLink, entityLink, postingLink, tagLink } from "../host";
+import {
+  balanceLink,
+  balanceRecordsLink,
+  calendarLink,
+  entityLink,
+  postingLink,
+  tagLink,
+} from "../host";
 import {
   assertionDifference,
+  assertionFailed,
   balanceIndex,
   isPadTransaction,
   type Assertion,
@@ -563,6 +572,8 @@ export function transactionTitle(ledger: Hueke, tx: Transaction): string {
 interface AssertionCardOptions {
   /** The conditions the asserted account's tab opens with. */
   readonly filters?: Filters;
+  /** Where its account's Balance records are shown already: the card opens its details. */
+  readonly details?: true;
 }
 
 /**
@@ -571,10 +582,11 @@ interface AssertionCardOptions {
  * difference (`assertionDifference`) where a transaction's has its headline amount; what Core
  * reported on it; then its postings as a transaction's card lists them, each account opening it
  * on its account's timeline: those its pad generated, else the asserted account alone, which
- * opens the asserted account's tab scrolled to this Balance. The card opens the transaction its
- * pad generated, as a transaction's card does; without one, the Balance's own details. Its item
+ * opens the asserted account's tab scrolled to this Balance. The card opens all the Balances of its
+ * account, scrolled to it; with `details`, the transaction its pad generated, or without one, the
+ * Balance's own details. Its item
  * has the Balance's place in the ledger's Balances as `data-balance`, for a link to scroll to it.
- * On an obligation, the card opens its linked records, as a posting on it does.
+ * On an obligation, they are those of its obligation account.
  */
 export function assertionCard(
   c: PageContext,
@@ -585,7 +597,7 @@ export function assertionCard(
   const { show, ledger } = c;
   const { balance: b, padding } = a;
   const index = balanceIndex(ledger).get(b) ?? -1;
-  const failed = a.diagnostics.some((d) => d.severity !== "info");
+  const failed = assertionFailed(ledger, a);
   const entity = b.entity;
   const account = shownAccount(ledger, b.account);
   const difference = assertionDifference(ledger, a);
@@ -632,19 +644,22 @@ export function assertionCard(
             {
               text: account,
               marker: accountMarker(ledger, b.account),
-              // On an obligation, its linked records, as the card opens.
+              // On an obligation, its linked records.
               onOpen: accountOpener(c, b.account, toBalance),
             },
           ],
         }),
-    onOpen: accountOpener(
-      c,
-      b.account,
-      () => {
+    onOpen: () => {
+      if (o.details)
         c.popup(padding ? { kind: "transaction", id: padding.id } : { kind: "balance", index });
-      },
-      padding,
-    ),
+      // The records are up to a date, today unless the Balance is still to come.
+      else
+        c.open(
+          a.date > todayIn(ledger)
+            ? balanceRecordsLink(account, index, a.date)
+            : balanceRecordsLink(account, index),
+        );
+    },
   });
   item.dataset.balance = String(index);
 }

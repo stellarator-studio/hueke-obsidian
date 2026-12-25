@@ -45,6 +45,17 @@ export type PageLink =
       /** The date as of which, a local date; today without it. */
       readonly at?: string;
     }
+  /**
+   * The reconcile tab on all the Balance assertions of an account as of `at`, a local date, or
+   * today, scrolled to `balance`, by its place in the ledger's Balances.
+   */
+  | {
+      readonly tab: "reconcile";
+      readonly view: "balances";
+      readonly account: string;
+      readonly balance: number;
+      readonly at?: string;
+    }
   /** The planning tab on one schedule or installment plan, by its anchor, with its periods. */
   | { readonly tab: "planning"; readonly rule: string }
   /** The query tab with these conditions. */
@@ -148,6 +159,20 @@ export function statementLink(account: string, statement: string, at?: string): 
 /** The reconciliation of an account, "" for the list of them all, as of `at`, or today. */
 export function reconcileLink(account: string, at?: string): PageLink {
   return { tab: "reconcile", account, ...(at !== undefined && { at }) };
+}
+
+/**
+ * All the Balance assertions of an account as of `at`, or today, scrolled to the one at the place
+ * `balance` in the ledger's Balances.
+ */
+export function balanceRecordsLink(account: string, balance: number, at?: string): PageLink {
+  return {
+    tab: "reconcile",
+    view: "balances",
+    account,
+    balance,
+    ...(at !== undefined && { at }),
+  };
 }
 
 /** The calendar on the day `day`, a local date, with its month shown. */

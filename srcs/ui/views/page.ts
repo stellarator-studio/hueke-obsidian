@@ -814,8 +814,15 @@ function movedState(state: Record<string, unknown>): Record<string, unknown> {
  */
 function linkState(link: PageLink): Record<string, unknown> {
   const state: Record<string, unknown> = { tab: link.tab };
+  if ("balance" in link)
+    state.reconcile = {
+      view: link.view,
+      account: link.account,
+      at: link.at ?? "",
+      focus: link.balance,
+    };
   // An account is reconciled as of the link's date or today; a statement, on the one named.
-  if (link.tab === "reconcile" && "account" in link)
+  else if (link.tab === "reconcile" && "account" in link)
     state.reconcile = {
       view: "accounts",
       account: link.account,

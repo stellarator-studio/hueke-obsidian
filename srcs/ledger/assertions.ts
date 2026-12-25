@@ -123,6 +123,15 @@ export function balanceCheck(ledger: Hueke, balance: Balance): BalanceCheck | un
 }
 
 /**
+ * Whether it does not hold, or its pad could not be checked, by Core's check of it: a warning on
+ * something else written there, such as its metadata, is no failure.
+ */
+export function assertionFailed(ledger: Hueke, a: Assertion): boolean {
+  const status = checks(ledger).get(a.balance)?.status;
+  return status === "mismatch" || status === "unchecked";
+}
+
+/**
  * A Balance's difference, as its card shows it, from Core's check of it (hueke
  * docs/core/balance.md, "Balance checks"): the padding its pad generated, on the asserted
  * account; zero when it holds; otherwise the recorded balance, plus the padding written, minus
