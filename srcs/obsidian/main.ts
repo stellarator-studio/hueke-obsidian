@@ -29,7 +29,7 @@ import type { Host, PageLink, PopupLink } from "../ui/host";
 import { ICON, ICON_SVG } from "../ui/icon";
 import { setIconDrawer } from "../ui/icons";
 import { isLedgerPath, LedgerStore } from "../ledger/store";
-import { renamedPaths } from "../ui/settings";
+import { deviceSettingsFrom, renamedPaths, savedApart } from "../ui/settings";
 import { CATALOG_VIEW, CatalogView } from "../ui/views/catalog";
 import { ModuleReader } from "../ui/views/module";
 import { openNewLedger } from "../ui/views/new-ledger";
@@ -42,6 +42,9 @@ import { panelViews, PanelView, showMenuUnder } from "./view";
 
 /** How long the notice of a write, with its undo button, stays, in milliseconds. */
 const UNDO_NOTICE_MS = 10_000;
+
+/** The key of the device's own settings in the storage Obsidian keeps for the vault on it. */
+const DEVICE_KEY = "hueke-device";
 
 /** The class of the button added to Obsidian's empty tabs. */
 const NEW_TAB_ACTION = "hueke-new-tab";
@@ -68,7 +71,7 @@ export default class HuekePlugin extends Plugin {
   override async onload(): Promise<void> {
     // The interface language comes before anything is named, such as the commands.
     setPlatformLanguage(getLanguage());
-    this.settings = settingsFrom(await this.loadData());
+    this.settings = await this.#savedSettings();
     chooseLanguage(this.settings.language);
     addIcon(ICON, ICON_SVG);
     setIconDrawer(setIcon);
@@ -285,8 +288,7 @@ export default class HuekePlugin extends Plugin {
           const change = renamedPaths(this.settings, old, file.path);
           if (change) {
             // Nothing is drawn again until the store has found it there.
-            this.settings = { ...this.settings, ...change };
-            void this.saveData(this.settings);
+            void this.#save(change);
             this.store.schedule();
           }
           if (!isLedgerPath(file.path) && !isLedgerPath(old)) return;
@@ -330,10 +332,31 @@ export default class HuekePlugin extends Plugin {
     this.store.dispose();
   }
 
+  /** The settings saved with the plugin, with those this device keeps for itself. */
+  async #savedSettings(): Promise<HuekeSettings> {
+    const saved = settingsFrom(await this.loadData());
+    const device: unknown = this.app.loadLocalStorage(DEVICE_KEY);
+    if (device !== null) return { ...saved, ...deviceSettingsFrom(device) };
+    // Earlier versions saved them with the others, whose next save leaves them out.
+    this.app.saveLocalStorage(DEVICE_KEY, savedApart(saved).device);
+    return saved;
+  }
+
+  /**
+   * Changes the settings, and saves them where each is kept. What this device keeps for itself
+   * leaves the plugin's file alone, so choosing a ledger never writes over another device's change.
+   */
+  async #save(change: Partial<HuekeSettings>): Promise<void> {
+    this.settings = { ...this.settings, ...change };
+    const changed = savedApart(change);
+    const { device, shared } = savedApart(this.settings);
+    if (Object.keys(changed.device).length > 0) this.app.saveLocalStorage(DEVICE_KEY, device);
+    if (Object.keys(changed.shared).length > 0) await this.saveData(shared);
+  }
+
   /** Saves a settings change; `reload` when it changes which ledgers there are or how they load. */
   async update(change: Partial<HuekeSettings>, reload: boolean): Promise<void> {
-    this.settings = { ...this.settings, ...change };
-    await this.saveData(this.settings);
+    await this.#save(change);
     if (change.language !== undefined) {
       // Every text drawn so far is in the old language, the controls too.
       chooseLanguage(this.settings.language);

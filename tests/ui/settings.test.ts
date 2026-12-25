@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import { chooseLanguage, setPlatformLanguage } from "../../srcs/i18n";
 import {
   DEFAULT_LEDGER_SETTINGS,
+  deviceSettingsFrom,
   hiddenWith,
   ledgerSettingsFrom,
   recentWith,
   renamedPaths,
+  savedApart,
   SHARED_SETTINGS,
 } from "../../srcs/ui/settings";
 
@@ -83,6 +85,36 @@ describe("recentWith", () => {
     expect(recent(["a.hueke", "b.hueke"], "b.hueke")).toEqual(["b.hueke", "a.hueke"]);
     const many = Array.from({ length: 20 }, (_, i) => `${String(i)}.hueke`);
     expect(recent(many, "new.hueke")).toEqual(["new.hueke", ...many.slice(0, 19)]);
+  });
+});
+
+describe("the settings a device keeps for itself", () => {
+  it("are saved apart from the others: the ledgers shown on it", () => {
+    const settings = {
+      ...DEFAULT_LEDGER_SETTINGS,
+      hiddenLedgers: ["b.hueke"],
+      recentLedgers: ["a.hueke"],
+      lastLedger: "a.hueke",
+    };
+    const { device, shared } = savedApart(settings);
+    expect(device).toEqual({ recentLedgers: ["a.hueke"], lastLedger: "a.hueke" });
+    expect(shared).toMatchObject({ hiddenLedgers: ["b.hueke"], strict: false });
+    expect(shared).not.toHaveProperty("recentLedgers");
+    expect(shared).not.toHaveProperty("lastLedger");
+    expect({ ...ledgerSettingsFrom(shared), ...deviceSettingsFrom(device) }).toEqual(settings);
+  });
+
+  it("are told apart in a change too, which has only what changes", () => {
+    expect(savedApart({ lastLedger: "" })).toEqual({ device: { lastLedger: "" }, shared: {} });
+    expect(savedApart({ strict: true })).toEqual({ device: {}, shared: { strict: true } });
+  });
+
+  it("take their defaults for anything missing or unknown", () => {
+    expect(deviceSettingsFrom(null)).toEqual({ recentLedgers: [], lastLedger: "" });
+    expect(deviceSettingsFrom({ recentLedgers: ["a.hueke", 1], lastLedger: 2 })).toEqual({
+      recentLedgers: ["a.hueke"],
+      lastLedger: "",
+    });
   });
 });
 

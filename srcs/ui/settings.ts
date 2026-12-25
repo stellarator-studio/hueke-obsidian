@@ -46,11 +46,20 @@ export interface LedgerSettings extends LoadSettings {
   readonly readerText: boolean;
   /** The roots of the ledgers left out where one is chosen; they load and open as any other. */
   readonly hiddenLedgers: readonly string[];
-  /** The roots of the ledgers shown, the last one first. */
+  /** The roots of the ledgers shown, the last one first; kept on the device (`DeviceSettings`). */
   readonly recentLedgers: readonly string[];
-  /** The root of the ledger opened last, which a new page opens on; empty until one is. */
+  /**
+   * The root of the ledger opened last, which a new page opens on; empty until one is; kept on the
+   * device (`DeviceSettings`).
+   */
   readonly lastLedger: string;
 }
+
+/**
+ * The settings each device keeps for itself: what was shown on it. The others go with the
+ * ledgers, also to the user's other devices.
+ */
+export type DeviceSettings = Pick<LedgerSettings, "recentLedgers" | "lastLedger">;
 
 export const DEFAULT_LEDGER_SETTINGS: LedgerSettings = {
   scope: "",
@@ -135,6 +144,26 @@ export function ledgerSettingsFrom(data: unknown): LedgerSettings {
     hiddenLedgers: pathsFrom(d.hiddenLedgers),
     recentLedgers: pathsFrom(d.recentLedgers),
     lastLedger: savedText(d, "lastLedger", ""),
+  };
+}
+
+/** The settings a device keeps for itself, read back from what it saved. */
+export function deviceSettingsFrom(data: unknown): DeviceSettings {
+  const d = savedObject(data);
+  return { recentLedgers: pathsFrom(d.recentLedgers), lastLedger: savedText(d, "lastLedger", "") };
+}
+
+/** Settings, or a change of them, as the two that are saved apart: the device's, and the rest. */
+export function savedApart<S extends Partial<LedgerSettings>>(
+  settings: S,
+): { readonly device: Partial<DeviceSettings>; readonly shared: Omit<S, keyof DeviceSettings> } {
+  const { recentLedgers, lastLedger, ...shared } = settings;
+  return {
+    device: {
+      ...(recentLedgers !== undefined && { recentLedgers }),
+      ...(lastLedger !== undefined && { lastLedger }),
+    },
+    shared,
   };
 }
 
