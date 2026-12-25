@@ -357,7 +357,30 @@ export default class HuekePlugin extends Plugin {
   /** Saves a settings change; `reload` when it changes which ledgers there are or how they load. */
   async update(change: Partial<HuekeSettings>, reload: boolean): Promise<void> {
     await this.#save(change);
-    if (change.language !== undefined) {
+    await this.#follow(change.language !== undefined, reload);
+  }
+
+  /**
+   * Obsidian calls this when the plugin's file was changed from outside, as by a sync: the settings
+   * in it are taken, so that the next save here does not put the old ones back. A file that cannot
+   * be read, as one not written in full yet, changes nothing.
+   */
+  override async onExternalSettingsChange(): Promise<void> {
+    const data: unknown = await this.loadData().catch(() => null);
+    if (typeof data !== "object" || data === null) return;
+    const before = this.settings;
+    const { recentLedgers, lastLedger } = before;
+    this.settings = { ...settingsFrom(data), recentLedgers, lastLedger };
+    const { language, scope, strict } = this.settings;
+    await this.#follow(
+      language !== before.language,
+      scope !== before.scope || strict !== before.strict,
+    );
+  }
+
+  /** Draws everything by the settings as they are now, after they changed. */
+  async #follow(language: boolean, reload: boolean): Promise<void> {
+    if (language) {
       // Every text drawn so far is in the old language, the controls too.
       chooseLanguage(this.settings.language);
       this.app.workspace.iterateAllLeaves((leaf) => {
@@ -368,7 +391,8 @@ export default class HuekePlugin extends Plugin {
       this.#updateNewTabs();
     }
     if (reload) await this.store.reload();
-    else this.#refreshViews();
+    // Also after a reload: one that finds the ledgers as they were tells nobody.
+    this.#refreshViews();
   }
 
   /** The ledger of the last .hueke file opened, if any ledger reads it. */
