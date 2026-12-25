@@ -83,9 +83,9 @@ describe("catalog", () => {
 
   it("lists commodities and marks items", () => {
     expect(c.commodities).toEqual([
-      { id: "NTD", item: false },
-      { id: "USD", item: false },
-      { id: "CAMERA", item: true },
+      { id: "NTD", item: false, aliases: [] },
+      { id: "USD", item: false, aliases: [] },
+      { id: "CAMERA", item: true, aliases: [] },
     ]);
   });
 });
@@ -165,6 +165,7 @@ describe("catalog of commodities", () => {
     ledger(`${DECLARATIONS}
 commodity TWSE:0050
     display-name "Yuanta Taiwan 50"
+    alias shares suffix
 commodity CAMERA
     item
 
@@ -197,16 +198,18 @@ commodity CAMERA
     ]);
   });
 
-  it("gives each commodity its display name and whether it is an item", () => {
+  it("gives each commodity its display name, its aliases and whether it is an item", () => {
     const twse = c.commodityTree.find((n) => n.id === "TWSE");
     expect(twse?.children[0]?.commodity).toEqual({
       id: "TWSE:0050",
       item: false,
+      aliases: ["shares"],
       displayName: "Yuanta Taiwan 50",
     });
     expect(c.commodityTree.find((n) => n.id === "CAMERA")?.commodity).toEqual({
       id: "CAMERA",
       item: true,
+      aliases: [],
     });
   });
 });

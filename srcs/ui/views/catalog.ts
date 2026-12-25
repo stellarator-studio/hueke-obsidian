@@ -88,6 +88,8 @@ export interface Entry {
   readonly key: string;
   readonly label: string;
   readonly title?: string;
+  /** Other names a search finds it by, not shown, such as a commodity's aliases. */
+  readonly aliases?: readonly string[];
   /** The account type of the marker before the label. */
   readonly marker?: string;
   /** Faint text after the label. */
@@ -281,6 +283,7 @@ export class CatalogView extends LedgerPanel {
       ...listed(n),
       ...(n.commodity?.item === true && { note: t("catalog.item") }),
       ...(n.commodity && {
+        aliases: n.commodity.aliases,
         onOpen: () => {
           this.host.openPopup(root, { kind: "commodity", id: n.id });
         },
@@ -656,14 +659,14 @@ export class CatalogView extends LedgerPanel {
 }
 
 /**
- * The entries a search keeps: those whose label or title has the search in it, ignoring case,
- * with everything under them, and the entries above them, with only what leads to a match. An
- * empty search keeps every entry.
+ * The entries a search keeps: those whose label, title or an alias has the search in it, ignoring
+ * case, with everything under them, and the entries above them, with only what leads to a match.
+ * An empty search keeps every entry.
  */
 export function searchEntries(entries: readonly Entry[], query: string): Entry[] {
   const q = query.trim().toLocaleLowerCase();
   if (q === "") return [...entries];
   return keepFound(entries, (e) =>
-    [e.label, e.title ?? ""].some((x) => x.toLocaleLowerCase().includes(q)),
+    [e.label, e.title ?? "", ...(e.aliases ?? [])].some((x) => x.toLocaleLowerCase().includes(q)),
   );
 }

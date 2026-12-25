@@ -22,6 +22,8 @@ interface CommodityEntry {
   readonly id: Id;
   readonly item: boolean;
   readonly displayName?: string;
+  /** The other ways it is written in amounts, such as `$`. */
+  readonly aliases: readonly string[];
 }
 
 /**
@@ -55,6 +57,7 @@ export const catalog = perLedger((ledger: Hueke): Catalog => {
   const commodities = ledger.commodities.map((c): CommodityEntry => ({
     id: c.id,
     item: c.item,
+    aliases: c.aliases.map((a) => a.text),
     ...(c.displayName !== undefined && { displayName: c.displayName }),
   }));
   return {

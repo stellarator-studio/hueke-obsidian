@@ -1211,6 +1211,11 @@ describe("searchEntries", () => {
     expect(keys(searchEntries(accounts, "  HOUSING "))).toEqual(["Expenses", "Expenses:Rent"]);
   });
 
+  it("matches the aliases, which are not shown", () => {
+    const points: Entry = { ...leaf("PT", "Points", "PT"), aliases: ["★", "Stars"] };
+    expect(keys(searchEntries([points, leaf("NTD", "NTD")], "star"))).toEqual(["PT"]);
+  });
+
   it("keeps every entry for an empty search, and none when nothing matches", () => {
     expect(searchEntries(accounts, " ")).toEqual(accounts);
     expect(searchEntries(accounts, "travel")).toEqual([]);
