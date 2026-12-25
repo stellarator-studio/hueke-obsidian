@@ -27,6 +27,8 @@ interface SuggestOptions {
    * is typed or the down arrow asks for it, and Escape then closes the list alone.
    */
   readonly quiet?: boolean;
+  /** Taking a value does more than typing it: one typed in full stays listed. */
+  readonly acts?: boolean;
   /** The values to list, best first, asked for each time the list is drawn. */
   items(): readonly PickerItem[];
   /** Runs on every change of the text, typed or taken from the list. */
@@ -102,7 +104,8 @@ export function suggestInput(parent: HTMLElement, o: SuggestOptions): HTMLInputE
     }
     const was = !drop.hidden;
     // Typed in full already, there is nothing left to take.
-    setOpen(found.length > 0 && !(typed && found.length === 1 && found[0]?.id === query));
+    const complete = !o.acts && typed && found.length === 1 && found[0]?.id === query;
+    setOpen(found.length > 0 && !complete);
     if (!drop.hidden && !was && !box.closest(".hueke-sheet")) openBelow(drop);
   };
   /** One value gives way to another whole: what is typed goes in its place, not within it. */

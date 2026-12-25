@@ -41,6 +41,7 @@ import { today } from "../../ledger/calendar";
 import { movedDocument } from "../../ledger/documents";
 import { isFileKey, metadataKey, metadataName, misfit } from "../../ledger/metadata";
 import { transactionIndex } from "../../ledger/memo";
+import { pastDescriptions, pastFor } from "../../ledger/past";
 import {
   periodRecord,
   plannedPeriod,
@@ -115,6 +116,7 @@ import {
   breakdownItems,
   metaItems,
   metaKeyItems,
+  pastItems,
   tagNameItems,
   type PickerItem,
 } from "../items";
@@ -134,6 +136,7 @@ import { accountChoice } from "./form-fields";
 import type { PageContext, PopupContent } from "./context";
 import { isTouch } from "./pickers/sheet";
 import { ruleBlock, ruleNote, type RuleChange } from "./period-rule";
+import { suggestInput } from "./pickers/suggest";
 import { statusIcon } from "./status";
 import { timeChip, timeField } from "./time-field";
 
@@ -253,6 +256,13 @@ interface Carried {
   readonly at: number;
 }
 
+/** What a description chosen filled in, to tell it from what was typed since. */
+interface FilledIn {
+  readonly words: Partial<Words>;
+  /** Unless there were some already: the postings now, as `#postingsText` has them, and before. */
+  readonly postings?: { readonly text: string; readonly before: readonly Row[] };
+}
+
 export class TransactionForm implements PopupContent {
   #ready = false;
   /** The transaction changed, with its ID; none for a new one or a copy. */
@@ -285,6 +295,8 @@ export class TransactionForm implements PopupContent {
   #carried: Carried | undefined;
   /** For a refund: the original as it was written then, and the ID that names it. */
   #refunded: { readonly origin: TransactionData; readonly anchor: string } | undefined;
+  /** Set once a description chosen filled in the rest. */
+  #filledIn: FilledIn | undefined;
   /** Set when the form starts over: the next drawing puts the cursor in the description. */
   #focus = false;
 
@@ -316,7 +328,7 @@ export class TransactionForm implements PopupContent {
     if (this.#rule) form.classList.add(`is-${this.#rule.rule.kind}`);
     const changed = this.#rule && ruleBlock(c, form, this.#id, this.#rule);
     const adds = createDiv(form, { cls: "hueke-form-row hueke-form-adds" });
-    this.#drawTitle(form, adds);
+    this.#drawTitle(c, form, adds);
     this.#drawTime(c, formRow(form));
     this.#noteUnder("time", form);
     this.#drawStatus(c, formRow(form), adds, mark);
@@ -382,6 +394,7 @@ export class TransactionForm implements PopupContent {
     };
     this.#seed = { mode: "new" };
     this.#refunded = undefined;
+    this.#filledIn = undefined;
     this.#ready = false;
     this.#focus = true;
     this.#accounting = undefined;
@@ -510,21 +523,31 @@ export class TransactionForm implements PopupContent {
 
   /**
    * The description, as the title of what is written, and the comments right under it, always
-   * there to type in; beside the title, the button that shows `adds`.
+   * there to type in; beside the title, the button that shows `adds`. A new transaction's lists the
+   * descriptions written before, and one chosen fills in the rest.
    */
-  #drawTitle(form: HTMLElement, adds: HTMLElement): void {
+  #drawTitle(c: PageContext, form: HTMLElement, adds: HTMLElement): void {
     const head = createDiv(form, { cls: "hueke-form-head" });
     const title = createDiv(head, { cls: "hueke-form-title" });
     const name = t("form.description");
-    const input = createEl(title, "input", {
-      type: "text",
+    let items: readonly PickerItem[] | undefined;
+    const input = suggestInput(title, {
       value: this.#description,
-      placeholder: name,
-      attr: { "aria-label": name },
-    });
-    input.addEventListener("input", () => {
-      this.#description = unquoted(input.value);
-      this.#foot.changed();
+      label: name,
+      quiet: true,
+      acts: true,
+      items: () => (items ??= this.#seed.mode === "new" ? pastItems(c) : []),
+      onInput: (text) => {
+        this.#description = unquoted(text);
+        this.#foot.changed();
+      },
+      onChoose: () => {
+        this.#fillFrom(c, input.value);
+        // On a phone the keyboard goes: what is left to type is elsewhere.
+        this.#focus = !isTouch(form);
+        this.#foot.changed();
+        c.redraw();
+      },
     });
     // Typed with the quotes the ledger writes it in: they are not part of it.
     input.addEventListener("change", () => {
@@ -549,6 +572,53 @@ export class TransactionForm implements PopupContent {
     moreButton(title, adds, this.#open, (open) => {
       this.#open = open;
     });
+  }
+
+  /**
+   * Fills in what a past transaction of this description has, as a copy of it would, where nothing
+   * was filled in but by an earlier choice: the entities, the primary tag, the tags, and the
+   * postings all together.
+   */
+  #fillFrom(c: PageContext, description: string): void {
+    const { ledger } = c;
+    const past = pastDescriptions(ledger).get(description);
+    if (!past) return;
+    const filled = this.#filledIn;
+    const rows =
+      filled?.postings?.text === this.#postingsText() ? filled.postings.before : this.#rows;
+    const accounts = new Set(rows.map((r) => r.account.trim()).filter((a) => a !== ""));
+    const { transaction, postings } = pastFor(ledger, past, [...accounts]);
+    const { origin } = transaction;
+    if (!origin) return;
+    const said = wordsOf({ ...origin, tags: origin.tags.filter(isPlainTag) });
+    const words: Partial<Words> = {};
+    for (const kind of ["entities", "primary", "tags"] as const) {
+      const now = this.#words[kind];
+      if (now === "" || now === filled?.words[kind]) words[kind] = this.#words[kind] = said[kind];
+    }
+    // Only accounts chosen: nothing in them is lost.
+    const open = rows.every((r) => isBlankRow({ ...r, account: "" }));
+    if (open) {
+      this.#rows = postings?.map(({ from, account }) => ({
+        ...this.#copied(c, transaction, from),
+        account,
+      })) ?? [...rows];
+      this.#nameCommodities(ledger);
+    }
+    this.#filledIn = {
+      words,
+      ...(open && { postings: { text: this.#postingsText(), before: rows } }),
+    };
+  }
+
+  /** What the postings hold, to tell whether anything in them changed. */
+  #postingsText(): string {
+    return JSON.stringify(
+      this.#rows.map((r) => [
+        [r.account, r.number, r.commodity, r.cleared, r.cost, r.price, r.time],
+        [r.words, r.meta, r.comment, r.lines],
+      ]),
+    );
   }
 
   /** The status, which tells `marked` once chosen, and the ID. */
@@ -1143,12 +1213,6 @@ export class TransactionForm implements PopupContent {
     const derived = this.#subject(ledger, this.#seed);
     const origin = derived && recordOf(ledger, derived, this.#file);
     if (!derived || !origin) return false;
-    // The commodity each written posting is in, for an amount written with a prefix alias.
-    const commodities = new Map(
-      derived.postings.flatMap((p) => (p.origin ? [[p.origin, p.amount.commodity] as const] : [])),
-    );
-    const row = (p: PostingData, kept: PostingData): Row =>
-      this.#rowFrom(c, p, kept, commodities.get(p));
     if (this.#seed.mode === "edit") this.#rule = rulePeriod(ledger, derived, this.#file);
     this.#description = origin.description ?? "";
     // A copy keeps what the transaction says, not what makes it this one: its ID, or tags of other
@@ -1171,26 +1235,17 @@ export class TransactionForm implements PopupContent {
       if (origin.accounting !== undefined) this.#accounting = timeParts(origin.accounting);
       this.#meta = metasOf(origin);
       this.#mark = origin.mark ?? "";
-      this.#rows = origin.postings.map((p) => row(p, p));
+      this.#rows = origin.postings.map((p) => this.#rowFrom(c, p, p, commodityOf(derived, p)));
     } else {
       this.#time = timeNow(ledger);
-      const copied = (p: PostingData, priced = true): Row =>
-        row(p, {
-          cleared: false,
-          account: p.account,
-          refs: [],
-          tags: [],
-          lines: [],
-          ...(priced && p.cost && { cost: p.cost }),
-          ...(priced && p.price && { price: p.price }),
-        });
-      if (this.#seed.mode === "copy") this.#rows = origin.postings.map((p) => copied(p));
+      if (this.#seed.mode === "copy")
+        this.#rows = origin.postings.map((p) => this.#copied(c, derived, p));
       else {
         const anchor = refundAnchor(ledger, derived);
         this.#refunded = { origin, anchor };
         this.#words.tags = [...wordsIn(this.#words.tags), refundWord(anchor)].join(" ");
         this.#rows = refundPostings(ledger, derived).map(({ from, amount }) => {
-          const back = copied(from, amount === "turned");
+          const back = this.#copied(c, derived, from, amount === "turned");
           if (amount === "turned") back.number = turnedNumber(back.number);
           else if (amount === "none") back.number = "";
           else back.number = numberText(c.show.shown(amount, from.account).value, ledger);
@@ -1198,12 +1253,30 @@ export class TransactionForm implements PopupContent {
         });
       }
     }
-    // An amount left empty, once typed, is in the commodity a new posting would have.
+    this.#nameCommodities(ledger);
+    this.#ready = true;
+    return true;
+  }
+
+  /** An amount left empty, once typed, is in the commodity a new posting would have. */
+  #nameCommodities(ledger: Hueke): void {
     for (const row of this.#rows)
       if (row.number === "" && row.commodity === "")
         row.commodity = this.#commodityFor(ledger, row);
-    this.#ready = true;
-    return true;
+  }
+
+  /** A posting of `tx` for another transaction: its account and amount, `priced` with its rates. */
+  #copied(c: PageContext, tx: Transaction, p: PostingData, priced = true): Row {
+    const kept: PostingData = {
+      cleared: false,
+      account: p.account,
+      refs: [],
+      tags: [],
+      lines: [],
+      ...(priced && p.cost && { cost: p.cost }),
+      ...(priced && p.price && { price: p.price }),
+    };
+    return this.#rowFrom(c, p, kept, commodityOf(tx, p));
   }
 
   /**
@@ -1383,6 +1456,10 @@ export class TransactionForm implements PopupContent {
     return naming ? [naming, added] : added;
   }
 }
+
+/** The commodity a written posting is in, for an amount written with a prefix alias. */
+const commodityOf = (tx: Transaction, p: PostingData): string | undefined =>
+  tx.postings.find((x) => x.origin === p)?.amount.commodity;
 
 /** A place in a row of dashed chips for those of one field, which keeps their order. */
 const slot = (adds: HTMLElement, cls = ""): HTMLElement =>

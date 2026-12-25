@@ -1,17 +1,20 @@
-// What there is to choose from: the ledger's accounts, commodities, entities, tags, metadata
-// and breakdown names, as items a search list, a text field or the editor lists. How
+// What there is to choose from: the ledger's accounts, commodities, entities, tags, metadata,
+// breakdown names and descriptions, as items a search list, a text field or the editor lists. How
 // they are drawn and searched is theirs.
 
 import { compareText, type Commodity, type Hueke } from "@hueke/hueke";
 import { t } from "../i18n";
 import { breakdownsByUse } from "../ledger/breakdowns";
 import { accountsWithoutObligations, catalog, rootRank, type AccountNode } from "../ledger/catalog";
+import type { Presenter } from "../ledger/display";
 import { documentPath } from "../ledger/documents";
 import { entitiesByUse } from "../ledger/entities";
 import { commoditiesByUse, metaKeys, metaValues } from "../ledger/input";
 import { commodityIndex } from "../ledger/memo";
 import { metadataKey } from "../ledger/metadata";
 import { obligationAccounts } from "../ledger/navigation";
+import { pastDescriptions } from "../ledger/past";
+import { headline } from "../ledger/sides";
 import { primaryOfKey, tagsByUse, textOfKey, type TagEntry } from "../ledger/tags";
 import { knownTimeZones } from "../ledger/timeline";
 import type { Host } from "./host";
@@ -195,6 +198,20 @@ export const tagNameItems = (
 
 /** Whether a tag is a plain one, not a group ledger's or of another scope. */
 export const isPlain = (x: TagEntry): boolean => x.key.startsWith("tag:");
+
+/** The descriptions written before, each with the amount of its last transaction. */
+export const pastItems = (c: { readonly ledger: Hueke; readonly show: Presenter }): PickerItem[] =>
+  [...pastDescriptions(c.ledger)].map(([text, past]) => {
+    const { amounts, account } = headline(c.ledger, past[0].postings);
+    return {
+      id: text,
+      label: text,
+      ...(amounts.length > 0 && {
+        note: amounts.map((a) => c.show.amount(a, account)).join(", "),
+      }),
+      count: past.length,
+    };
+  });
 
 /** The ledger's breakdown names, those with the most lines first, each with how many. */
 export const breakdownItems = (ledger: Hueke): PickerItem[] =>

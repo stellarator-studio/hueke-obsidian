@@ -206,8 +206,11 @@ body:not(.is-phone) .modal.hueke-dialog:has(.hueke-form) {
   gap: var(--size-4-2);
 }
 
-.hueke-form .hueke-form-title > input[type="text"] {
+.hueke-form-title > .hueke-suggest {
   flex: 1 1 auto;
+}
+
+.hueke-form .hueke-form-title input[type="text"] {
   min-width: 0;
   height: auto;
   padding: var(--size-4-1) 0;
@@ -220,7 +223,7 @@ body:not(.is-phone) .modal.hueke-dialog:has(.hueke-form) {
   font-weight: var(--font-semibold);
 }
 
-.hueke-form .hueke-form-title > input[type="text"]:focus {
+.hueke-form .hueke-form-title input[type="text"]:focus {
   border-bottom-color: var(--interactive-accent);
 }
 
