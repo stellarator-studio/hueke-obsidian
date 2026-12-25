@@ -11,7 +11,7 @@
 import type { Weekday } from "@hueke/hueke";
 import { monthName, t } from "../../i18n";
 import { addDays, weekdayOf, weekdays } from "../../ledger/calendar";
-import { axisTicks, type PeriodLength } from "../../ledger/dashboard";
+import { axisTicks, type PeriodLength } from "../../ledger/buckets";
 import { HIDDEN } from "../../ledger/display";
 import { daysCovered } from "../../ledger/events";
 import { activatable, createDiv, createSpan } from "../dom";

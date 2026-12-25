@@ -3,7 +3,6 @@ import {
   accountBalances,
   accountChanges,
   accountingRange,
-  axisTicks,
   BALANCE_SHEET,
   categoryShares,
   primaryShares,
@@ -12,15 +11,18 @@ import {
   flowRoots,
   incomeExpense,
   mainCommodity,
-  periodDays,
-  periodsBetween,
-  periodTime,
   plainAccounts,
   primaryTagCommodities,
   primaryTagShares,
   rootTotals,
-  shiftDate,
 } from "../../srcs/ledger/dashboard";
+import {
+  axisTicks,
+  periodDays,
+  periodsBetween,
+  periodTime,
+  shiftDate,
+} from "../../srcs/ledger/buckets";
 import { asWritten } from "../../srcs/ledger/convert";
 import { NO_FILTERS, type Filters } from "../../srcs/ledger/filters";
 import { netWorth } from "../../srcs/ledger/trend";

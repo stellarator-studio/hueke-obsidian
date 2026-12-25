@@ -8,11 +8,10 @@ import {
   measureKey,
   measureOf,
 } from "../../srcs/ledger/convert";
+import { periodOf, periodsBetween } from "../../srcs/ledger/buckets";
 import {
   categoryShares,
   incomeExpense,
-  periodOf,
-  periodsBetween,
   primaryShares,
   sheetShares,
 } from "../../srcs/ledger/dashboard";

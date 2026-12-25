@@ -21,7 +21,7 @@ import {
   type Query,
 } from "@hueke/hueke";
 import { convertedValue, measured, type Measure } from "./convert";
-import { periodEnd, periodTime, type Period, type PeriodTotals } from "./dashboard";
+import { periodEnd, periodTime, type Period, type PeriodTotals } from "./buckets";
 import { perLedger, perLedgerKey } from "./memo";
 import { byFrequency, mostFrequent } from "./order";
 import { postingRows, type PostingRow } from "./rows";
