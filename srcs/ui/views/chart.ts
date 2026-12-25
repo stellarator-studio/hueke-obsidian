@@ -63,11 +63,14 @@ const TOP = 16; // marker labels
 const LABEL = 18; // group labels
 const BAR = 12;
 const GAP = 12;
+
 /** The width a line chart gives each group. */
 const POINT = 24;
 const RADIUS = 2.5;
+
 /** With two scales, the most of the chart's height that the zero leaves below it. */
 const MOST_BELOW = 0.9;
+
 /** How far the mouse moves before a press becomes a drag rather than a click, in pixels. */
 const DRAG = 4;
 
@@ -476,6 +479,7 @@ const CELL = 12;
 const CELL_GAP = 2;
 const WEEKDAY_WIDTH = 28;
 const LABEL_ROOM = 24;
+
 /** How far a heatmap's tooltip stands from the pointer, in pixels. */
 const TIP_OFFSET = 12;
 
@@ -714,34 +718,6 @@ export function periodAxis(
   }));
 }
 
-/**
- * A period's name, from Core's label: "2026 年", "2026 年第 3 季", "2026 年 11 月", "2026 年第 46
- * 禮拜" in the interface language. A month is written as the calendar's title writes it.
- */
-export function periodName(bucket: PeriodLength, label: string): string {
-  const year = label.slice(0, 4);
-  switch (bucket) {
-    case "year":
-      return t("period.year", { year });
-    case "quarter":
-      return t("period.quarter", { year, quarter: String(Number(label.slice(6))) });
-    case "month":
-      return t("calendar.month", { year, month: String(Number(label.slice(5, 7))) });
-    case "week":
-      return t("period.week", { year, week: String(Number(label.slice(6))) });
-  }
-}
-
-/**
- * The name of a cycle's period, from Core's label: its month as `periodName` writes it
- * (`2026-03`), and from the second period of a month on, its place there too (`2026-03/2`).
- */
-export function labelName(label: string): string {
-  const [own = "", n] = label.split("/");
-  const month = periodName("month", own);
-  return n === undefined ? month : t("period.inMonth", { month, n });
-}
-
 export interface Slice {
   readonly name: string;
   /** The size of the share, as a decimal string; only shares above zero are drawn. */
@@ -863,6 +839,7 @@ const GROUP_LEAST = 44;
 const PART_LEAST = 3; // a part narrower or lower than this, in pixels, has no line
 /** How much of its tone's color a tile has, from no change to the deepest. */
 const TILE_MIX = { least: 18, most: 90 };
+
 /**
  * Change rates: below `least` a tile is gray, as if it did not change; at `full` and above it is
  * as deep as it gets. Between them the depth follows the rate's logarithm, so the changes of a

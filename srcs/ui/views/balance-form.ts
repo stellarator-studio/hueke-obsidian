@@ -5,11 +5,11 @@
 // It gives Core the Balance as written and writes the patch Core makes (hueke
 // docs/core/balance.md, "Writing a Balance"), with a preview of the text.
 
-import { addBalance, serialize, type BalanceData, type Hueke } from "@hueke/hueke";
+import { addBalance, serialize, type BalanceData } from "@hueke/hueke";
 import { t } from "../../i18n";
 import { commodityItems } from "../items";
 import { todayIn } from "../../ledger/calendar";
-import { halfWidth, turnedNumber } from "../../ledger/input";
+import { halfWidth, numberText, turnedNumber } from "../../ledger/input";
 import { targetFile } from "../../ledger/write";
 import { negate } from "../../ledger/display";
 import { shownAccount } from "../../ledger/navigation";
@@ -26,7 +26,7 @@ import {
   formRow,
   recordProblem,
 } from "./form-foot";
-import { accountChoice } from "./form-fields";
+import { accountChoice, padAccountChip } from "./form-fields";
 import type { PageContext, PopupContent } from "./context";
 import { dateField } from "./pickers/date";
 
@@ -193,29 +193,4 @@ export class BalanceForm implements PopupContent {
       lines: [],
     };
   }
-}
-
-/** The account a Balance pads from; left out, the ledger's own, which the dashed chip then names. */
-export function padAccountChip(
-  parent: HTMLElement,
-  c: PageContext,
-  value: string,
-  onChange: (account: string) => void,
-): void {
-  const choice = accountChoice(c, t("options.padAccount"));
-  const { padAccount } = c.ledger.settings;
-  chipField(parent, {
-    ...choice,
-    selected: value === "" ? [] : [value],
-    add: padAccount === undefined ? choice.add : `${choice.add} (${padAccount})`,
-    onChange: (selected) => {
-      onChange(selected[0] ?? "");
-    },
-  });
-}
-
-/** A value as a number is written in the ledger: its decimal mark, a fraction as an expression. */
-export function numberText(value: string, ledger: Hueke): string {
-  if (value.includes("/")) return `(${value})`;
-  return value.replace(".", ledger.settings.decimalMark);
 }

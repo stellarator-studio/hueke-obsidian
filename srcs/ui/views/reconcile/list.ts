@@ -13,7 +13,7 @@ import { accountMarker } from "../../../ledger/tree";
 import { activatable, createDiv, createEl, createSpan } from "../../dom";
 import { amountText } from "../controls";
 import type { PageContext } from "../context";
-import { statementName } from "./account";
+import { statementName } from "../names";
 import { asOfFields, type AsOf } from "./fields";
 
 const GROUPS: readonly StandingState[] = ["todo", "done", "never"];

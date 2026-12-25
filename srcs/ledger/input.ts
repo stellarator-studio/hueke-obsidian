@@ -368,3 +368,9 @@ export function readAmount(ledger: Hueke, number: string, commodity: string): Am
   // Against a posting that takes what is left, so any amount balances.
   return weigh(ledger, [{ amount: `${number} ${commodity}`.trim() }, {}])?.amounts[0];
 }
+
+/** A value as a number is written in the ledger: its decimal mark, a fraction as an expression. */
+export function numberText(value: string, ledger: Hueke): string {
+  if (value.includes("/")) return `(${value})`;
+  return value.replace(".", ledger.settings.decimalMark);
+}

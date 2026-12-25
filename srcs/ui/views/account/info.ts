@@ -3,8 +3,8 @@
 // commodity's dialog. An account with a billing cycle also shows the cycle as written, and its
 // statements, each of which opens in the account tab's reconcile mode.
 
-import type { AccountType, BillingCycle, Due } from "@hueke/hueke";
-import { t, type MessageKey } from "../../../i18n";
+import type { BillingCycle, Due } from "@hueke/hueke";
+import { t } from "../../../i18n";
 import { accountDetails } from "../../../ledger/account";
 import { todayIn } from "../../../ledger/calendar";
 import { placeOf } from "../../../ledger/place";
@@ -22,17 +22,7 @@ import {
 } from "../controls";
 import { metadataFact } from "../metadata";
 import type { PageContext, PopupContent } from "../context";
-import { statementName } from "../reconcile/account";
-
-/** The name of each account type. */
-export const TYPES: Readonly<Record<AccountType, MessageKey>> = {
-  asset: "accountInfo.type.asset",
-  liability: "accountInfo.type.liability",
-  equity: "accountInfo.type.equity",
-  income: "accountInfo.type.income",
-  expense: "accountInfo.type.expense",
-  shared: "accountInfo.type.shared",
-};
+import { statementName, ACCOUNT_TYPES } from "../names";
 
 export class AccountInfo implements PopupContent {
   constructor(readonly id: string) {}
@@ -68,7 +58,7 @@ export class AccountInfo implements PopupContent {
     );
     fact(
       t("accountInfo.type"),
-      t(account.type === undefined ? "accountInfo.type.unknown" : TYPES[account.type]),
+      t(account.type === undefined ? "accountInfo.type.unknown" : ACCOUNT_TYPES[account.type]),
     );
     if (account.anchor !== undefined) fact(t("accountInfo.anchor"), `%${account.anchor}`);
     if (account.obligation !== undefined)

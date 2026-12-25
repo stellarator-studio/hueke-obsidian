@@ -14,8 +14,15 @@ import { accountMarker } from "../../ledger/tree";
 import { amountText } from "./controls";
 import { metadataFacts } from "./metadata";
 import type { PageContext, PopupContent } from "./context";
-import { inlineFacts, noteBlock, readForm, readRow, timeInto } from "./read-form";
-import { entityTexts, sourceLink } from "./transaction";
+import {
+  inlineFacts,
+  noteBlock,
+  readForm,
+  readRow,
+  timeInto,
+  entityTexts,
+  sourceLink,
+} from "./read-form";
 
 export class BalanceDetails implements PopupContent {
   /** `index` is the Balance's place in the ledger's Balances. */

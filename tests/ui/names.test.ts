@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { chooseLanguage } from "../../srcs/i18n";
-import { labelName, periodName } from "../../srcs/ui/views/chart";
+import { labelName, periodName } from "../../srcs/ui/views/names";
 
 afterEach(() => {
   chooseLanguage("en");

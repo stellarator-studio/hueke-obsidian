@@ -20,7 +20,7 @@ import {
 import { createDiv, createEl, createSpan } from "../dom";
 import type { Host } from "../host";
 import { hiddenWith } from "../settings";
-import { TYPES } from "./account/info";
+import { ACCOUNT_TYPES } from "./names";
 import { settingChip } from "./chips";
 import { button } from "./controls";
 import { formField, type Field } from "./form-foot";
@@ -135,14 +135,14 @@ function drawForm(
   });
   const names = createDiv(rootRow, { cls: "hueke-root-names" });
   for (const { name, type } of builtinRoots()) {
-    const field = formField(names, t(TYPES[type]));
+    const field = formField(names, t(ACCOUNT_TYPES[type]));
     rootFields.set(type, field);
     const root = createEl(field.row, "input", {
       type: "text",
       cls: "hueke-form-name",
       value: roots[type] ?? "",
       placeholder: name,
-      attr: { "aria-label": t(TYPES[type]), spellcheck: "false", autocapitalize: "off" },
+      attr: { "aria-label": t(ACCOUNT_TYPES[type]), spellcheck: "false", autocapitalize: "off" },
     });
     rootInputs.set(type, root);
     root.addEventListener("input", () => {

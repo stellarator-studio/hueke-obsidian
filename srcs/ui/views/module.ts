@@ -24,11 +24,11 @@ import { metadataKey } from "../../ledger/metadata";
 import { optionStates, OPTION_NAMES, type OptionName } from "../../ledger/options";
 import { findRule } from "../../ledger/period-list";
 import { placeOf, placeText, type Place } from "../../ledger/place";
-import { tokens } from "../../ledger/tokens";
 import { activatable, clear, createDiv, createEl, createSpan, pressable } from "../dom";
 import { entityLink, type Host } from "../host";
 import { diagnosticLine, factList, iconButton, linkTo } from "./controls";
 import { OPTION_LABELS } from "./options";
+import { highlighted } from "./ledger-text";
 
 /** How many directives are drawn at first, and how many more each time more are asked for. */
 const BATCH = 200;
@@ -594,22 +594,4 @@ function settingText(s: LedgerSettings, name: OptionName): string {
     case "group-mark":
       return s.groupMark ?? t("options.groupMark.none");
   }
-}
-
-/** Ledger text, colored as the editor colors it; with `hide`, its numbers as `HIDDEN`. */
-export function highlighted(pre: HTMLElement, text: string, hide: boolean): void {
-  text.split("\n").forEach((line, i) => {
-    if (i > 0) pre.append("\n");
-    let at = 0;
-    for (const tok of tokens(line)) {
-      if (tok.from > at) pre.append(line.slice(at, tok.from));
-      const written = line.slice(tok.from, tok.to);
-      createSpan(pre, {
-        cls: `hueke-tok-${tok.type}`,
-        text: hide && tok.type === "number" ? HIDDEN : written,
-      });
-      at = tok.to;
-    }
-    if (at < line.length) pre.append(line.slice(at));
-  });
 }

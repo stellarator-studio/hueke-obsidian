@@ -62,7 +62,8 @@ import {
 import { asList, asWritten, convertedTo, leftOut, type Measure } from "../../ledger/convert";
 import { reportCommodity } from "../../ledger/valuation";
 import { withReference } from "../../ledger/rates";
-import { comboChart, periodAxis, periodName, ratioText } from "./chart";
+import { comboChart, periodAxis, ratioText } from "./chart";
+import { periodName } from "./names";
 import { commodityWorth, shareDonut, sheetPartsTreemap, sheetTreemap } from "./shares";
 import { amountInto, amountText, iconButton, tabStrip, toggleField } from "./controls";
 import { amountTone, tonedText, toneClasses } from "./figures";
@@ -84,6 +85,7 @@ const VIEW_NAMES = {
   changes: "overview.view.changes",
   reports: "overview.view.reports",
 } as const;
+
 /** The donuts, from top to bottom. */
 const SIDES = ["income", "expense"] as const;
 type Side = (typeof SIDES)[number];
@@ -113,6 +115,7 @@ interface OverviewState {
  */
 const ALL = "*";
 const ALL_IN = "*:";
+
 /** How many commodities the list has before anything is typed; above it, it has a search box. */
 const SUGGESTED = 8;
 

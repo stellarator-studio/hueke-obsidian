@@ -6,7 +6,7 @@ import { isBelow, obligationAccounts } from "../../ledger/navigation";
 import { accountMarker } from "../../ledger/tree";
 import type { Host } from "../host";
 import { accountItems } from "../items";
-import { addText, menuChip, type ChipFieldOptions } from "./chips";
+import { addText, chipField, menuChip, type ChipFieldOptions } from "./chips";
 import type { PageContext } from "./context";
 import { accountProblem } from "./form-foot";
 
@@ -67,5 +67,24 @@ export function unitChip(
     field: t("ruleForm.every"),
     always: true,
     onChange,
+  });
+}
+
+/** The account a Balance pads from; left out, the ledger's own, which the dashed chip then names. */
+export function padAccountChip(
+  parent: HTMLElement,
+  c: PageContext,
+  value: string,
+  onChange: (account: string) => void,
+): void {
+  const choice = accountChoice(c, t("options.padAccount"));
+  const { padAccount } = c.ledger.settings;
+  chipField(parent, {
+    ...choice,
+    selected: value === "" ? [] : [value],
+    add: padAccount === undefined ? choice.add : `${choice.add} (${padAccount})`,
+    onChange: (selected) => {
+      onChange(selected[0] ?? "");
+    },
   });
 }

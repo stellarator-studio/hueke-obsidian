@@ -25,7 +25,7 @@ import { accountMarker } from "../../ledger/tree";
 import { reportCommodity } from "../../ledger/valuation";
 import { clear, createDiv, createEl } from "../dom";
 import type { AccountSeed } from "../host";
-import { padAccountChip } from "./balance-form";
+import { padAccountChip, unitChip, type CycleUnit } from "./form-fields";
 import { addChip, addText, amountChip, chipField, menuChip, textChip, valueChip } from "./chips";
 import {
   accountProblem,
@@ -38,7 +38,6 @@ import {
   recordProblem,
   type Field,
 } from "./form-foot";
-import { unitChip, type CycleUnit } from "./form-fields";
 import { commodityItems, parentItems, type PickerItem } from "../items";
 import type { PageContext, PopupContent } from "./context";
 import { dateField } from "./pickers/date";

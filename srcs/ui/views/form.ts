@@ -66,6 +66,7 @@ import {
   zoneNow,
   type TimeParts,
   type Weighed,
+  numberText,
 } from "../../ledger/input";
 import { rateText, referenceLabel, referenceText } from "../../ledger/notes";
 import { isFundingAccount } from "../../ledger/sides";
@@ -92,7 +93,6 @@ import { accountType } from "../../ledger/tree";
 import { targetFile } from "../../ledger/write";
 import { clear, createDiv, createEl } from "../dom";
 import type { FormSeed } from "../host";
-import { numberText } from "./balance-form";
 import {
   addText,
   amountChip,

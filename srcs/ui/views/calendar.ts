@@ -43,7 +43,7 @@ import { unwrittenPeriods, type UnwrittenPeriod } from "../../ledger/period-list
 import { statementMarks, type StatementMark } from "../../ledger/statements";
 import { activatable, clear, createDiv, createEl, createSpan } from "../dom";
 import { statementLink } from "../host";
-import { statementName } from "./reconcile/account";
+import { statementName } from "./names";
 import { icon } from "../icons";
 import { iconButton } from "./controls";
 import { monthChooser } from "./pickers/date";
@@ -57,6 +57,7 @@ import { TodoList } from "./todo";
  * "+N" for those left out.
  */
 const LINES = 4;
+
 /** The most lanes of bars a week draws; the bars beyond them are counted with the day's "+N". */
 const LANES = 3;
 

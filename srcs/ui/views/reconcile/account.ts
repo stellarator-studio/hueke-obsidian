@@ -23,7 +23,7 @@ import {
 import { t } from "../../../i18n";
 import { accountViewMeta, metaFields } from "../../../ledger/account";
 import { lastDayOf, monthOf, todayIn } from "../../../ledger/calendar";
-import { halfWidth, readAmount, turnedNumber } from "../../../ledger/input";
+import { halfWidth, readAmount, turnedNumber, numberText } from "../../../ledger/input";
 import { postingIndex, transactionIndex } from "../../../ledger/memo";
 import { monthsOf, monthViews, type AccountMonth } from "../../../ledger/months";
 import { clearPatches, isChangeable, markPatches } from "../../../ledger/periods";
@@ -46,7 +46,7 @@ import { accountType } from "../../../ledger/tree";
 import { activatable, clear, createDiv, createEl, createSpan, pressable } from "../../dom";
 import type { MenuItem } from "../../host";
 import { icon } from "../../icons";
-import { labelName } from "../chart";
+import { labelName, statementName } from "../names";
 import {
   amountInto,
   amountsCell,
@@ -56,7 +56,6 @@ import {
   table,
   tabStrip,
 } from "../controls";
-import { numberText } from "../balance-form";
 import { amountChip } from "../chips";
 import { transactionTitle } from "../feed";
 import { formField } from "../form-foot";
@@ -77,10 +76,6 @@ export interface ReconciliationState {
   /** The account the statement was chosen on; on another account, the default is shown. */
   readonly statementOf: string;
 }
-
-/** A statement's name: its period's, as the overview names periods, as a statement. */
-export const statementName = (label: string): string =>
-  t("statement.name", { period: labelName(label) });
 
 /** An amount as typed: its number and its commodity. */
 interface TypedAmount {

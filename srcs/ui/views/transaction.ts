@@ -13,20 +13,18 @@ import {
   type Figure,
   type Hueke,
   type Posting,
-  type Reference,
-  type Tag,
   type TextPatch,
   type Transaction,
 } from "@hueke/hueke";
 import { t } from "../../i18n";
-import { entityLink, postingLink, statementLink, tagLink, type MenuItem } from "../host";
+import { postingLink, statementLink, tagLink, type MenuItem } from "../host";
 import { statementOf } from "../../ledger/statements";
 import { NO_FILTERS } from "../../ledger/filters";
 import { transactionIndex } from "../../ledger/memo";
 import { figureText, lineTotal, quantityText } from "../../ledger/breakdowns";
 import type { Presenter } from "../../ledger/display";
-import { postingNotes, referenceLabel, referenceText, transactionNotes } from "../../ledger/notes";
-import { placeOf, placeText, type Place } from "../../ledger/place";
+import { postingNotes, transactionNotes } from "../../ledger/notes";
+import { placeOf } from "../../ledger/place";
 import { postingOrder } from "../../ledger/sides";
 import { statusOf } from "../../ledger/status";
 import { accountMarker } from "../../ledger/tree";
@@ -37,14 +35,23 @@ import { linkedSubject } from "../../ledger/linked";
 import { accountOpener, groupChip, periodKind, subjectMark } from "./feed";
 import { definedAnchor, isEvent, isWrittenId, membersOf } from "../../ledger/events";
 import { kindChip, linkMark, type CardKind } from "./timeline";
-import { anchorOfKey, keyOfPrimary, primaryOfKey, tagKey, tagText } from "../../ledger/tags";
+import { keyOfPrimary, ownTags } from "../../ledger/tags";
 import { metadataFacts } from "./metadata";
 import type { PageContext, PopupContent } from "./context";
-import { inlineFacts, noteBlock, readForm, readRow, timeInto } from "./read-form";
+import {
+  entityTexts,
+  inlineFacts,
+  noteBlock,
+  primaryChip,
+  readForm,
+  readRow,
+  sourceLink,
+  tagChips,
+  timeInto,
+} from "./read-form";
 import { statusIcon } from "./status";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
-import { icon } from "../icons";
-import { amountInto, amountText, button, entityChip, iconButton, table } from "./controls";
+import { amountInto, amountText, button, iconButton, table } from "./controls";
 import {
   isChangeable,
   isPosted,
@@ -286,19 +293,6 @@ type Asked =
  */
 type Pending = Asked & { readonly origin: string };
 
-/** Where a record is written, as one link that opens the ledger file there. */
-export function sourceLink(c: PageContext, el: HTMLElement, place: Place): void {
-  const open = createSpan(el, {
-    cls: "hueke-link hueke-source",
-    attr: { title: t("transaction.openSource") },
-  });
-  createSpan(open, { cls: "hueke-source-text", text: placeText(place) });
-  icon(createSpan(open, { cls: "hueke-source-icon" }), "external-link");
-  activatable(open, () => {
-    c.host.reveal(place);
-  });
-}
-
 /**
  * The chip of a transaction's kind in its title: an event, what a Balance's pad generated, or a
  * period of a schedule or an installment plan; none else. A transaction converted from a
@@ -327,18 +321,6 @@ function eventMembers(c: PageContext, el: HTMLElement, tx: Transaction): void {
   });
   activatable(link, () => {
     c.open(tagLink(key));
-  });
-}
-
-/** A primary tag as a chip, which opens the tag. */
-export function primaryChip(c: PageContext, el: HTMLElement, tag: string): void {
-  const chip = createSpan(el, {
-    cls: "hueke-chip hueke-primary-tag hueke-link",
-    text: `^${tag}`,
-    attr: { title: t("transaction.primaryTag") },
-  });
-  activatable(chip, () => {
-    c.open(tagLink(keyOfPrimary(tag)));
   });
 }
 
@@ -472,20 +454,6 @@ function posting(c: PageContext, el: HTMLElement, tx: Transaction, p: Posting): 
   if (p.breakdown.length > 0) breakdown(box, p.breakdown, show, p.account);
 }
 
-/** Entities as text that opens them, by their display names: `@Alice`. */
-export function entityTexts(c: PageContext, el: HTMLElement, refs: readonly Reference[]): void {
-  for (const r of refs) {
-    const { text, name } = referenceLabel(c.ledger, r);
-    entityChip(el, {
-      text: name === undefined ? text : text === "@" ? `@${name}` : `${text} ${name}`,
-      title: referenceText(r),
-      onOpen: () => {
-        c.open(entityLink(r.entity));
-      },
-    });
-  }
-}
-
 /** What a posting's account opens: the account there, or, on an obligation, its linked records. */
 function openerOf(c: PageContext, tx: Transaction, p: Posting): () => void {
   return accountOpener(
@@ -521,12 +489,6 @@ function postingHead(c: PageContext, box: HTMLElement, tx: Transaction, p: Posti
       linkMark(account, { ...(link.settled !== undefined && { settled: link.settled }) }, true);
   }
   amountText(head, c.show, p.amount, p.account, { tag: "div", cls: "hueke-amount" });
-}
-
-/** A posting's own tags: Core gives it its transaction's too, shown once above. */
-export function ownTags(tx: Pick<Transaction, "tags">, p: Pick<Posting, "tags">): readonly Tag[] {
-  const inherited = new Set(tx.tags.map(tagKey));
-  return p.tags.filter((x) => !inherited.has(tagKey(x)));
 }
 
 /**
@@ -602,29 +564,5 @@ function breakdown(
     });
     amountInto(total, figure(sum));
     if (derived) total.setAttribute("title", t("transaction.breakdown.derived"));
-  }
-}
-
-/**
- * Tag chips that open the tag: a plain tag's query; a payment's statement; another scope's linked
- * records, by anchor, except `system`'s.
- */
-export function tagChips(c: PageContext, el: HTMLElement, tags: readonly Tag[]): void {
-  for (const x of tags) {
-    // A `system` tag marks what Core generates, such as a pad's transaction; it links nothing.
-    if (x.scope === "system") {
-      createSpan(el, { cls: "hueke-chip", text: tagText(x) });
-      continue;
-    }
-    const chip = createSpan(el, { cls: "hueke-chip hueke-link", text: tagText(x) });
-    const key = tagKey(x);
-    // A payment for a statement, `#statement:card/2026-10`, leads to that statement.
-    const paid = x.scope === "statement" ? statementOf(c.ledger, anchorOfKey(key)) : undefined;
-    activatable(chip, () => {
-      if (paid) c.open(statementLink(paid.account, paid.statement));
-      // A group ledger's `#shared:<name>` groups records as a plain tag does.
-      else if (primaryOfKey(key) !== undefined) c.open(tagLink(key));
-      else c.popup({ kind: "linked", subject: { obligations: [], anchors: [anchorOfKey(key)] } });
-    });
   }
 }
