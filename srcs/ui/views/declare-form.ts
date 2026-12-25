@@ -23,7 +23,7 @@ import { addText, chipField, flagChip, menuChip, textChip } from "./chips";
 import { FormFoot, formField, formHeading, formRow, recordProblem, type Field } from "./form-foot";
 import { metaValueItems } from "./form-items";
 import { TYPE_NAMES } from "./metadata-info";
-import type { PageContext, PopupContent } from "./page";
+import type { PageContext, PopupContent } from "./context";
 import type { PickerItem } from "./pickers/items";
 
 /** What each kind is called, and what its ID is. */

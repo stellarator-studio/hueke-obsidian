@@ -12,7 +12,7 @@ import { standings, type Standing, type StandingState } from "../../../ledger/re
 import { accountMarker } from "../../../ledger/tree";
 import { activatable, createDiv, createEl, createSpan } from "../../dom";
 import { amountText } from "../controls";
-import type { PageContext } from "../page";
+import type { PageContext } from "../context";
 import { statementName } from "./account";
 import { asOfFields, type AsOf } from "./fields";
 

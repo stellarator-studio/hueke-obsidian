@@ -46,7 +46,7 @@ import {
   recordProblem,
 } from "./form-foot";
 import { accountChoice, commodityItems, unitChip } from "./form-items";
-import type { PageContext, PopupContent } from "./page";
+import type { PageContext, PopupContent } from "./context";
 import { dateField } from "./pickers/date";
 import { exceptionText } from "./rule-facts";
 

@@ -36,7 +36,7 @@ import { breakdownItems } from "./query/breakdown";
 import { filterChip, tabStrip } from "./controls";
 import { dateField, type DateNote } from "./pickers/date";
 import { countedItems, type PickerItem } from "./pickers/items";
-import type { TabConditions } from "./page";
+import type { TabConditions } from "./context";
 
 interface ConditionPanel {
   readonly host: Host;

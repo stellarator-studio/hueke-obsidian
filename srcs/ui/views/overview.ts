@@ -68,7 +68,7 @@ import { amountInto, amountText, iconButton, tabStrip, toggleField } from "./con
 import { amountTone } from "./feed";
 import { toneClasses } from "./timeline";
 import { keyOfPrimary, tagList } from "../../ledger/tags";
-import type { HeaderSlots, PageContext, PageTab, TabConditions } from "./page";
+import type { HeaderSlots, PageContext, PageTab, TabConditions } from "./context";
 import { ReportsTab, type ReportsState } from "./reports";
 import { balanceTree, OPEN_DEPTH } from "./tree";
 import { activatable, createDiv, createEl, createSpan } from "../dom";

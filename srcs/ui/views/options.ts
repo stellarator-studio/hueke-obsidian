@@ -19,7 +19,7 @@ import { createDiv, createEl, createSpan } from "../dom";
 import { addText, chipField, menuChip, settingChip } from "./chips";
 import { accountItems } from "./conditions";
 import { diagnosticLine, iconButton, linkTo } from "./controls";
-import type { PageContext, PopupContent } from "./page";
+import type { PageContext, PopupContent } from "./context";
 import { zoneItems } from "./pickers/items";
 import { WriteFlow } from "./write";
 

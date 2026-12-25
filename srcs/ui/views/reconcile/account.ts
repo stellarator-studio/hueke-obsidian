@@ -21,6 +21,7 @@ import {
   type ReconcileView,
 } from "@hueke/hueke";
 import { t } from "../../../i18n";
+import type { Order, PageContext, TabOrder } from "../context";
 import { accountViewMeta, metaFields } from "../../../ledger/account";
 import { lastDayOf, monthOf, todayIn } from "../../../ledger/calendar";
 import { halfWidth, readAmount, turnedNumber } from "../../../ledger/input";
@@ -62,7 +63,7 @@ import { transactionTitle } from "../feed";
 import { formField } from "../form-foot";
 import { commodityItems } from "../form-items";
 import { WriteFlow } from "../write";
-import { orderCell, orderFrom, type Order, type PageContext, type TabOrder } from "../page";
+import { orderCell, orderFrom } from "../timeline-state";
 import { statusIcon } from "../status";
 import { drawInSteps } from "../steps";
 import { asOfFields, type AsOf } from "./fields";

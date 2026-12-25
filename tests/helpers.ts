@@ -16,7 +16,7 @@ import { LedgerStore, type LedgerFiles } from "../srcs/ledger/store";
 import type { FileEdit } from "../srcs/ledger/write";
 import type { Host, MenuEntry, PageLink, PopupLink } from "../srcs/ui/host";
 import { DEFAULT_LEDGER_SETTINGS, type LedgerSettings } from "../srcs/ui/settings";
-import type { PageContext } from "../srcs/ui/views/page";
+import type { PageContext } from "../srcs/ui/views/context";
 
 export const ledger = (text: string): Hueke => ledgerOf({ "main.hueke": text });
 

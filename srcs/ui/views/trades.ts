@@ -16,7 +16,7 @@ import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { amountText, commodityMenu, factList } from "./controls";
 import { transactionTitle } from "./feed";
 import { gainInto, unitPriceInto, valueInto } from "./figures";
-import type { PageContext } from "./page";
+import type { PageContext } from "./context";
 import { unitPrice } from "./prices";
 import { drawInSteps } from "./steps";
 

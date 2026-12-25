@@ -8,7 +8,7 @@ import { metadataDetails, type WrittenValue } from "../../ledger/metadata";
 import { createDiv, createEl, createSpan } from "../dom";
 import { declaredFact, diagnosticLine, dialogHeading, factList } from "./controls";
 import { metadataFact, metadataValue } from "./metadata";
-import type { PageContext, PopupContent } from "./page";
+import type { PageContext, PopupContent } from "./context";
 import { drawInSteps } from "./steps";
 
 /** The name of each type of a key's values. */

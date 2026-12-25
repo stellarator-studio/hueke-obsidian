@@ -22,7 +22,7 @@ import { amountInto } from "./controls";
 import { entityIndex } from "../../ledger/memo";
 import { amountTone } from "./feed";
 import { toneClasses } from "./timeline";
-import type { PageContext } from "./page";
+import type { PageContext } from "./context";
 
 /** The most slices a donut has; smaller categories beyond them become one "other" slice. */
 const SLICES = 7;

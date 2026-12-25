@@ -12,7 +12,7 @@ import { createDiv } from "../../dom";
 import { accountLink } from "../../host";
 import { AccountBreadcrumb } from "../account/breadcrumb";
 import { button, iconButton, tabStrip } from "../controls";
-import type { HeaderSlots, PageContext, PageTab, TabConditions, TabOrder } from "../page";
+import type { HeaderSlots, PageContext, PageTab, TabConditions, TabOrder } from "../context";
 import { Reconciliation, type ReconciliationState } from "./account";
 import type { AsOf } from "./fields";
 import { ReconcileList } from "./list";

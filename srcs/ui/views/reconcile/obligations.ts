@@ -24,7 +24,7 @@ import { amountText, zoneChip } from "../controls";
 import { keptConditions } from "../conditions";
 import { transactionTitle } from "../feed";
 import { twisty } from "../tree";
-import type { PageContext } from "../page";
+import type { PageContext } from "../context";
 import { asOfFields, type AsOf } from "./fields";
 
 const CONDITIONS: readonly Condition[] = ["accounts", "who", "all", "names"];

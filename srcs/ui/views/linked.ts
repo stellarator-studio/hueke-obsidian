@@ -16,7 +16,7 @@ import { createDiv, createEl, createSpan } from "../dom";
 import { amountInto, amountText, button, entityChip, factList, timeFact } from "./controls";
 import { accountLink } from "../host";
 import { entityChips, feedCounts, feedTimeline } from "./feed";
-import type { PageContext, PopupContent } from "./page";
+import type { PageContext, PopupContent } from "./context";
 
 export class LinkedRecords implements PopupContent {
   /** Days of the timeline drawn, kept so a redraw shows as much again. */

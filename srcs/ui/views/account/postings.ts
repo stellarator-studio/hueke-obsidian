@@ -28,7 +28,7 @@ import { postingRows, type PostingRow } from "../../../ledger/rows";
 import { atEndOfDay, byDate, newestFirst } from "../../../ledger/timeline";
 import { dailySums, mostUsedCommodity } from "../../../ledger/trend";
 import { accountLink, calendarLink, type TimelineFocus } from "../../host";
-import type { Order, PageContext } from "../page";
+import type { Order, PageContext } from "../context";
 import { heatmap, type HeatDay } from "../chart";
 import { tabStrip } from "../controls";
 import { accountOpener, assertionCard, postingCard } from "../feed";

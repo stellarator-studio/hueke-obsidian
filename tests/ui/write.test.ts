@@ -20,7 +20,7 @@ import { DeclareForm } from "../../srcs/ui/views/declare-form";
 import { Reconciliation } from "../../srcs/ui/views/reconcile/account";
 import { TransactionForm } from "../../srcs/ui/views/form";
 import { TransactionDetails } from "../../srcs/ui/views/transaction";
-import type { PageContext } from "../../srcs/ui/views/page";
+import type { PageContext } from "../../srcs/ui/views/context";
 import { WriteFlow } from "../../srcs/ui/views/write";
 import {
   after,

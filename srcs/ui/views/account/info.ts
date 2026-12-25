@@ -21,7 +21,7 @@ import {
   table,
 } from "../controls";
 import { metadataFact } from "../metadata";
-import type { PageContext, PopupContent } from "../page";
+import type { PageContext, PopupContent } from "../context";
 import { statementName } from "../reconcile/account";
 
 /** The name of each account type. */

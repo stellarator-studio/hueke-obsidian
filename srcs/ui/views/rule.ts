@@ -18,7 +18,7 @@ import {
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { button } from "./controls";
 import { headlineFigure } from "./feed";
-import type { PageContext } from "./page";
+import type { PageContext } from "./context";
 import { repeats, ruleFacts } from "./rule-facts";
 import { statusIcon } from "./status";
 import { drawInSteps } from "./steps";

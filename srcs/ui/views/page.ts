@@ -13,10 +13,8 @@
 // tabs that have conditions set them in a panel at the top of that header, opened from the view's
 // filter button. While no ledger is chosen, or when asked, the page lists the ledgers instead.
 
-import type { Diagnostic, Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
 import { lastDayOf, monthOf } from "../../ledger/calendar";
-import type { Presenter } from "../../ledger/display";
 import { clear, createDiv, errorBox } from "../dom";
 import type { Host, MenuItem, PageLink, PageTabName, PopupLink, TitlePart } from "../host";
 import { ICON } from "../icon";
@@ -29,20 +27,13 @@ import { BalanceDetails } from "./balance";
 import { CalendarTab } from "./calendar";
 import { CommodityInfo } from "./commodity";
 import { conditionChips, conditionPanel } from "./conditions";
+import type { HeaderSlots, PageContext, PageTab, PopupContent } from "./context";
 import { DiagnosticsTab } from "./diagnostics";
 import { MetadataInfo } from "./metadata-info";
 import { LinkedRecords } from "./linked";
 import { LedgerOptions } from "./options";
-import {
-  filtersFrom,
-  isSet,
-  NO_FILTERS,
-  onlyConditions,
-  type Condition,
-  type Filters,
-} from "../../ledger/filters";
-import { savedCount, savedObject } from "../../ledger/saved";
-import type { Steps } from "./steps";
+import { isSet, NO_FILTERS } from "../../ledger/filters";
+import { savedObject } from "../../ledger/saved";
 import { OverviewTab } from "./overview";
 import { PlanningTab } from "./planning";
 import { QueryTab } from "./query/tab";
@@ -98,204 +89,10 @@ const GROUPS: Readonly<Record<Tab, "ledger" | "lookup" | undefined>> = {
   diagnostics: undefined,
 };
 
-/** What a tab gets from the page: the ledger, how to show amounts, and ways to move. */
-export interface PageContext {
-  readonly host: Host;
-  readonly root: string;
-  readonly ledger: Hueke;
-  /** The ledger's diagnostics, as loaded. */
-  readonly diagnostics: readonly Diagnostic[];
-  readonly show: Presenter;
-  /**
-   * Moves to a place on the page, as a step of navigation; a tab alone that is shown stays. From
-   * a dialog, the dialogs close first.
-   */
-  open(link: PageLink): void;
-  /** Opens a dialog over the page, above any open one. */
-  popup(link: PopupLink): void;
-  /** Opens a file, such as a document; from a dialog, the dialogs close first. */
-  openFile(path: string): void;
-  /** Draws the tab again after its state changed. */
-  redraw(): void;
-  /** Saves the tab's state after it changed with nothing to draw. */
-  save(): void;
-  /** Changes the tab's state as one step of navigation, which going back undoes. */
-  navigate(change: () => void): void;
-  /** In a dialog, closes it; nothing on the page itself. */
-  close(): void;
-}
-
-/** What a dialog draws: its title, and its body, drawn again when it redraws. */
-export interface PopupContent {
-  title(): string;
-  /** Draws more of the title after `title()`, such as what the dialog is about; nothing without. */
-  heading?(context: PageContext, el: HTMLElement): void;
-  /** Draws its buttons, beside what closes the dialog; nothing without. */
-  tools?(context: PageContext, el: HTMLElement): void;
-  render(context: PageContext, el: HTMLElement): void;
-}
-
 /** A dialog open over the page: what closes it, and what draws it again on a ledger. */
 interface OpenDialog {
   readonly close: () => void;
   readonly redraw: (entry: LedgerEntry) => void;
-}
-
-/**
- * The pinned header's parts: a title, empty unless the tab gives one, such as the month; a slot
- * each side of it; a row below for more; and the conditions set, as removable chips, on the
- * first row, left of the ledger. Parts left empty are not drawn.
- */
-export interface HeaderSlots {
-  readonly left: HTMLElement;
-  readonly title: HTMLElement;
-  readonly right: HTMLElement;
-  readonly below: HTMLElement;
-  readonly filters: HTMLElement;
-}
-
-/**
- * The query conditions of a tab, kept with its state: those it offers, in the order the panel
- * and the chips show them, and the filters set.
- */
-export interface TabConditions {
-  readonly offered: readonly Condition[];
-  get(): Filters;
-  set(filters: Filters): void;
-}
-
-/** The order of a timeline's dates: newest first, or oldest first. */
-export type Order = "desc" | "asc";
-
-/** A tab's order of dates, kept with its state, which the view's sort button switches. */
-export interface TabOrder {
-  get(): Order;
-  set(order: Order): void;
-}
-
-/** An order of dates held on its own, starting at `initial`; `changed` runs after each change. */
-export function orderCell(initial: Order, changed?: () => void): TabOrder {
-  let order = initial;
-  return {
-    get: () => order,
-    set: (value) => {
-      order = value;
-      changed?.();
-    },
-  };
-}
-
-/** An order read back from saved state; anything else is the default. */
-export function orderFrom(value: unknown, fallback: Order): Order {
-  return value === "asc" || value === "desc" ? value : fallback;
-}
-
-/** What a tab with a timeline saves of it: its conditions, order of dates, and days drawn. */
-export interface TimelineSaved {
-  readonly filters: Filters;
-  readonly order: Order;
-  /** Days of the timeline drawn, kept so a redraw or a step back shows as much again. */
-  readonly shown: number;
-}
-
-/**
- * The conditions, the order of dates and the days drawn of a tab's timeline. Setting other
- * conditions or another order starts the timeline again from its first step.
- */
-export class TimelineState {
-  #filters: Filters = NO_FILTERS;
-  readonly #defaultOrder: Order;
-  #shown = 0;
-
-  readonly conditions: TabConditions;
-  readonly order: TabOrder;
-
-  constructor(offered: readonly Condition[], defaultOrder: Order = "desc") {
-    this.#defaultOrder = defaultOrder;
-    this.conditions = {
-      offered,
-      get: () => this.#filters,
-      set: (filters) => {
-        this.#filters = filters;
-        this.#shown = 0;
-      },
-    };
-    this.order = orderCell(defaultOrder, () => {
-      this.#shown = 0;
-    });
-  }
-
-  get filters(): Filters {
-    return this.#filters;
-  }
-
-  /** The days to draw, and keeping how many are drawn, for `lazyDays`. */
-  get lazy(): Steps {
-    return {
-      shown: this.#shown,
-      onShown: (count) => {
-        this.#shown = count;
-      },
-    };
-  }
-
-  /** Starts the timeline again from its first step, such as for another account. */
-  restart(): void {
-    this.#shown = 0;
-  }
-
-  /** Reads the saved fields back from a tab's saved state; the conditions offered only. */
-  parse(s: Readonly<Record<string, unknown>>): TimelineSaved {
-    return {
-      filters: onlyConditions(filtersFrom(s.filters), this.conditions.offered),
-      order: orderFrom(s.order, this.#defaultOrder),
-      shown: savedCount(s, "shown"),
-    };
-  }
-
-  save(): TimelineSaved {
-    return { filters: this.#filters, order: this.order.get(), shown: this.#shown };
-  }
-
-  restore(state: TimelineSaved): void {
-    this.#filters = state.filters;
-    this.order.set(state.order);
-    this.#shown = state.shown;
-  }
-}
-
-/**
- * A tab keeps its own state, saved with the page. `S` is plain data that can be written as JSON;
- * `parse` reads it back from saved data, anything missing or unknown taking its default.
- */
-export interface PageTab<S> {
-  parse(state: unknown): S;
-  save(): S;
-  restore(state: S): void;
-  /** Fills the pinned header: a title, such as a breadcrumb, buttons beside it, more below. */
-  header?(context: PageContext, slots: HeaderSlots): void;
-  /**
-   * The tab's query conditions; a tab without them has no filter button. A getter gives undefined
-   * while what the tab shows has none, such as the overview beside the custom reports.
-   */
-  readonly conditions?: TabConditions | undefined;
-  /** Clears the conditions of a view not shown, which `conditions` does not give. */
-  clearConditions?(): void;
-  /**
-   * What a new transaction starts from on this tab, such as the day or the account it shows;
-   * nothing without.
-   */
-  newTransaction?(): { readonly day?: string; readonly account?: string };
-  /**
-   * On a tab of accounts, what a new account starts from, such as the account it shows.
-   */
-  newAccount?(): { readonly parent?: string };
-  /**
-   * The order of the tab's dates; a tab without one has no sort button. A getter gives undefined
-   * while the tab shows nothing with dates, such as the account tab's top.
-   */
-  readonly order?: TabOrder | undefined;
-  render(context: PageContext, el: HTMLElement): void;
 }
 
 export class LedgerPage extends LedgerPanel {

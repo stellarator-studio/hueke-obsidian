@@ -64,7 +64,7 @@ import {
 import { metaFields } from "../../ledger/account";
 import { metadataName } from "../../ledger/metadata";
 import { accountMarker } from "../../ledger/tree";
-import type { Order, PageContext } from "./page";
+import type { Order, PageContext } from "./context";
 import {
   card,
   dayMarker,

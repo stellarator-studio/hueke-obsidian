@@ -10,7 +10,7 @@ import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { commodityLink } from "../host";
 import { declaredFact, diagnosticLine, dialogHeading, factList } from "./controls";
 import { metadataFact } from "./metadata";
-import type { PageContext, PopupContent } from "./page";
+import type { PageContext, PopupContent } from "./context";
 import { CommodityPrices } from "./prices";
 import { CommodityTrades } from "./trades";
 

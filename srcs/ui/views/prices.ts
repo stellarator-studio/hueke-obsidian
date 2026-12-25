@@ -19,7 +19,7 @@ import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { isPositive } from "../settings";
 import { targetFile } from "../../ledger/write";
 import { amountInto, amountText, button, commodityMenu, factList, linkTo } from "./controls";
-import type { PageContext } from "./page";
+import type { PageContext } from "./context";
 import { WriteFlow } from "./write";
 
 /**

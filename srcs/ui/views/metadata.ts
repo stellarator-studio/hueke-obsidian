@@ -6,7 +6,7 @@ import { documentTarget } from "../../ledger/documents";
 import { metadataKey, metadataName } from "../../ledger/metadata";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import type { factList } from "./controls";
-import type { PageContext } from "./page";
+import type { PageContext } from "./context";
 import type { InlineFacts } from "./read-form";
 
 /** Draws the value of a metadata written in the module at `source`. */

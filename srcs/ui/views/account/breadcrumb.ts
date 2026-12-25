@@ -16,7 +16,7 @@ import {
 import { activatable, clear, createDiv, createSpan } from "../../dom";
 import { icon } from "../../icons";
 import { accountItems } from "../conditions";
-import type { PageContext } from "../page";
+import type { PageContext } from "../context";
 import { finder } from "../pickers/finder";
 import type { PickerItem } from "../pickers/items";
 

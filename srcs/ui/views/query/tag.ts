@@ -16,7 +16,7 @@ import { accountLink } from "../../host";
 import { factList, tabStrip } from "../controls";
 import { shareDonut } from "../shares";
 import { eventCard, transactionCard, type Period } from "../feed";
-import type { PageContext } from "../page";
+import type { PageContext } from "../context";
 import { timeline } from "../timeline";
 
 /**

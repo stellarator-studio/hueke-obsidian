@@ -15,7 +15,7 @@ import type { Host } from "../host";
 import { addText, menuChip, type ChipFieldOptions } from "./chips";
 import { accountItems } from "./conditions";
 import { accountProblem } from "./form-foot";
-import type { PageContext } from "./page";
+import type { PageContext } from "./context";
 import type { PickerItem } from "./pickers/items";
 
 /**

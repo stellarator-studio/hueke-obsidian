@@ -8,7 +8,7 @@ import { todayIn } from "../../../ledger/calendar";
 import { accountBalances } from "../../../ledger/dashboard";
 import { list, type Filters } from "../../../ledger/filters";
 import { createDiv, errorBox } from "../../dom";
-import type { PageContext } from "../page";
+import type { PageContext } from "../context";
 import { balanceTree, OPEN_DEPTH } from "../tree";
 
 interface BalancesOptions {

@@ -6,7 +6,7 @@ import { t } from "../../../i18n";
 import { datesWithTransactions, lastDayOf, quickTimes, todayIn } from "../../../ledger/calendar";
 import { createDiv } from "../../dom";
 import { formField, formRow } from "../form-foot";
-import type { PageContext } from "../page";
+import type { PageContext } from "../context";
 import { dateField } from "../pickers/date";
 
 /** The date as of which: the local date kept, "" for today, and how to change it. */

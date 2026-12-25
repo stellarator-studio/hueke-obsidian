@@ -18,7 +18,7 @@ import { statementLink } from "../host";
 import { icon } from "../icons";
 import { amountText, button } from "./controls";
 import { headlineFigure, periodChip, periodKind, transactionTitle } from "./feed";
-import type { PageContext } from "./page";
+import type { PageContext } from "./context";
 import { statementName } from "./reconcile/account";
 import { periodFigure, recordButton, ruleName } from "./rule";
 import { drawFigure, kindChip } from "./timeline";

@@ -14,7 +14,7 @@ import { accountMarker } from "../../ledger/tree";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { accountLink } from "../host";
 import { amountText, factList } from "./controls";
-import type { PageContext } from "./page";
+import type { PageContext } from "./context";
 import { entityTexts, ownTags, primaryChip, sourceLink, tagChips } from "./transaction";
 
 /** How a cycle repeats from one of its starts: `Every month on day 5`. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { HeaderSlots, PageContext } from "../../srcs/ui/views/page";
+import type { HeaderSlots, PageContext } from "../../srcs/ui/views/context";
 import { ReconcileTab } from "../../srcs/ui/views/reconcile/tab";
 import { contextOf, DECLARATIONS, ledger, surface } from "../helpers";
 

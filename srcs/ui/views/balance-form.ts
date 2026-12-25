@@ -26,7 +26,7 @@ import {
   recordProblem,
 } from "./form-foot";
 import { accountChoice, commodityItems } from "./form-items";
-import type { PageContext, PopupContent } from "./page";
+import type { PageContext, PopupContent } from "./context";
 import { dateField } from "./pickers/date";
 
 export class BalanceForm implements PopupContent {

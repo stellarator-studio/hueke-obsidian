@@ -8,7 +8,7 @@ import { entityPlace } from "../../../ledger/place";
 import { createEl } from "../../dom";
 import { declaredFact, factList } from "../controls";
 import { metadataValue } from "../metadata";
-import type { PageContext } from "../page";
+import type { PageContext } from "../context";
 
 /** The entity's declaration; an entity only used is said to be undeclared. Unknown, nothing. */
 export function entityFacts(c: PageContext, el: HTMLElement, id: string): void {

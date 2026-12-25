@@ -24,7 +24,7 @@ import { accountLink, calendarLink } from "../../host";
 import { countedItems, type PickerItem } from "../pickers/items";
 import { accountOpener, entityChips, transactionTitle } from "../feed";
 import { card, dayMarker, lazyDays, timeline, type LazyDays } from "../timeline";
-import type { Order, PageContext } from "../page";
+import type { Order, PageContext } from "../context";
 
 /** A line with the date it is listed on: its posting's time on the axis, as written. */
 interface Dated {

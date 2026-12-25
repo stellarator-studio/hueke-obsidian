@@ -39,7 +39,7 @@ import { definedAnchor, isEvent, isWrittenId, membersOf } from "../../ledger/eve
 import { kindChip, linkMark, type CardKind } from "./timeline";
 import { anchorOfKey, keyOfPrimary, primaryOfKey, tagKey, tagText } from "../../ledger/tags";
 import { metadataFacts } from "./metadata";
-import type { PageContext, PopupContent } from "./page";
+import type { PageContext, PopupContent } from "./context";
 import { inlineFacts, noteBlock, readForm, readRow, timeInto } from "./read-form";
 import { statusIcon } from "./status";
 import { activatable, createDiv, createEl, createSpan } from "../dom";

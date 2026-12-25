@@ -9,7 +9,7 @@ import { transactionIndex } from "../../ledger/memo";
 import { activatable, clear, createDiv, createSpan } from "../dom";
 import { button } from "./controls";
 import { periodChip } from "./feed";
-import type { PageContext } from "./page";
+import type { PageContext } from "./context";
 import { ruleName } from "./rule";
 import { repeats } from "./rule-facts";
 import { kindChip } from "./timeline";

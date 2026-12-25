@@ -8,7 +8,7 @@ import { diagnosticPlace, placeText } from "../../ledger/place";
 import { savedObject } from "../../ledger/saved";
 import { createDiv, createEl, createSpan } from "../dom";
 import { linkTo, table, toggleField } from "./controls";
-import type { PageContext, PageTab } from "./page";
+import type { PageContext, PageTab } from "./context";
 
 type Severity = Diagnostic["severity"];
 const SEVERITIES: readonly Severity[] = ["error", "warning", "info"];

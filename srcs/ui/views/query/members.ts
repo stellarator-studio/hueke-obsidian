@@ -15,7 +15,7 @@ import { entityLink } from "../../host";
 import { amountTone } from "../feed";
 import { DAY, toneClasses } from "../timeline";
 import { amountInto } from "../controls";
-import type { PageContext } from "../page";
+import type { PageContext } from "../context";
 
 /** Commodities written without their code: the one a row's spending is in. */
 type Omit = ReadonlySet<string>;

@@ -7,7 +7,7 @@ import { roundedUnitPrice } from "../../ledger/format";
 import { createSpan } from "../dom";
 import { amountInto } from "./controls";
 import { amountTone } from "./feed";
-import type { PageContext } from "./page";
+import type { PageContext } from "./context";
 import { toneClasses } from "./timeline";
 
 /** A value without its commodity, its exact value on hover when rounded. */

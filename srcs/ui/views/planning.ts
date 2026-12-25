@@ -19,7 +19,7 @@ import { ratioText } from "./chart";
 import { amountInto, button, commodityMenu, iconButton, tabStrip } from "./controls";
 import { amountTone } from "./feed";
 import { gainInto, unitPriceInto, valueInto } from "./figures";
-import type { HeaderSlots, PageContext, PageTab } from "./page";
+import type { HeaderSlots, PageContext, PageTab } from "./context";
 import { typedPrice } from "./prices";
 import { ruleList, ruleName, RulePeriods } from "./rule";
 import { toneClasses } from "./timeline";

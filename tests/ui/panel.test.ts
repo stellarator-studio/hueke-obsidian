@@ -20,7 +20,7 @@ import { NO_FILTERS } from "../../srcs/ledger/filters";
 import { today } from "../../srcs/ledger/calendar";
 import { t } from "../../srcs/i18n";
 import { CalendarTab } from "../../srcs/ui/views/calendar";
-import type { PageContext } from "../../srcs/ui/views/page";
+import type { PageContext } from "../../srcs/ui/views/context";
 import type { Place } from "../../srcs/ledger/place";
 import {
   DECLARATIONS,

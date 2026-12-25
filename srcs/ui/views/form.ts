@@ -129,7 +129,7 @@ import {
   lineNameItems,
   metaKeyItems,
 } from "./form-items";
-import type { PageContext, PopupContent } from "./page";
+import type { PageContext, PopupContent } from "./context";
 import type { PickerItem } from "./pickers/items";
 import { isTouch } from "./pickers/sheet";
 import { ruleBlock, ruleNote, type RuleChange } from "./period-rule";

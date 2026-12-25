@@ -13,7 +13,7 @@ import { balanceLink } from "../host";
 import { accountMarker } from "../../ledger/tree";
 import { amountText } from "./controls";
 import { metadataFacts } from "./metadata";
-import type { PageContext, PopupContent } from "./page";
+import type { PageContext, PopupContent } from "./context";
 import { inlineFacts, noteBlock, readForm, readRow, timeInto } from "./read-form";
 import { entityTexts, sourceLink } from "./transaction";
 

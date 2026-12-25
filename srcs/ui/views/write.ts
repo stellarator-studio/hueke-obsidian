@@ -8,7 +8,7 @@ import { t } from "../../i18n";
 import { messageOf } from "../../ledger/format";
 import { fileEdits, newProblems, type FileEdit } from "../../ledger/write";
 import { createDiv } from "../dom";
-import type { PageContext } from "./page";
+import type { PageContext } from "./context";
 
 interface WriteOptions {
   /**

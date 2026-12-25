@@ -22,7 +22,7 @@ import type { Host } from "../host";
 import { barChart } from "./chart";
 import { menuField } from "./chips";
 import { amountText, button, table, textField } from "./controls";
-import type { PageContext, PageTab, TabConditions } from "./page";
+import type { PageContext, PageTab, TabConditions } from "./context";
 import { createDiv, createEl } from "../dom";
 
 const NONE = "";
