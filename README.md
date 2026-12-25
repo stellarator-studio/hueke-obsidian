@@ -114,11 +114,10 @@ With no account chosen, two views as tabs, **Accounts** and **Obligations**, as 
 
 #### Overview
 
-The chosen period as the pinned title, between ‹ ›, which all its views but the custom reports follow; the title opens a menu of the period length (week, month, quarter or year). Under it, four views chosen as tabs, the first three with how many accounts are left to reconcile by the period's end on top:
+The chosen period as the pinned title, between ‹ ›, which all its views but the custom reports follow; the title opens a menu of the period length (week, month, quarter or year). Under it, three views chosen as tabs, the first two with how many accounts are left to reconcile by the period's end on top:
 
 - **Chart**: income and expense on the accounting time in every period of the ledger, as bars, with the net worth at each period's end as a line, in a chart that scrolls sideways by dragging or swiping, with lines where a year starts; clicking a period chooses it. Under it, the chosen period as one table of two sides, row by row: the change of the assets beside the income, of the liabilities beside the expense, then under a rule the net worth's change beside the net, and the equity's. Then income and expense by category as two donuts; when the ledger has primary tags, a switch, on by default, first gives each primary tag a share of its own, named by the record that defines it and opening the query on the tag.
-- **Account changes**: how much each account changed in the chosen period, on the accounting time, as a tree.
-- **Cash flow**: each asset account's net change in the chosen period, on the effective time, as a tree.
+- **Account changes**, as a tree, of either **All accounts**, how much each changed in the chosen period, on the accounting time; or the **Cash flow**, each asset account's net change in it, on the effective time.
 - **Custom**: saved queries grouped by account, entity, tag, time period or metadata, totalled or counted, as a table or bar chart, saved in the plugin settings. A report's accounts and filters are its conditions.
 
 #### Planning

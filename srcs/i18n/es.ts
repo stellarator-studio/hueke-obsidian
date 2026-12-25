@@ -44,10 +44,11 @@ export const es: Messages = {
   "overview.previous": "Periodo anterior",
   "overview.next": "Periodo siguiente",
   "overview.changes": "Variación por cuenta, {period}",
+  "overview.changes.all": "Todas las cuentas",
   "overview.changes.desc": "Cuánto cambió cada cuenta en el periodo elegido, por fecha contable.",
   "overview.cashFlow": "Flujo de caja",
   "overview.cashFlow.desc":
-    "Por fecha de la transacción (effective time), no por la fecha contable de las otras pestañas: variación neta de cada cuenta de activo en {period}.",
+    "Por fecha de la transacción (effective time), no por la fecha contable del resto del resumen: variación neta de cada cuenta de activo en {period}.",
   "popup.linked": "Registros vinculados",
   "popup.transaction": "Transacción",
   "page.commodity": "Mercancía",

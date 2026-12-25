@@ -44,10 +44,11 @@ export const hak: Messages = {
   "overview.previous": "上一期",
   "overview.next": "下一期",
   "overview.changes": "每隻帳戶个變動，{period}",
+  "overview.changes.all": "全部帳戶",
   "overview.changes.desc": "揀个期間肚項，每隻帳戶變幾多，照會計時間算。",
   "overview.cashFlow": "現金流量",
   "overview.cashFlow.desc":
-    "照交易時間（effective time）算，毋係另外兩隻 tab 个會計時間：{period} 肚項，每隻資產帳戶个淨流量。",
+    "照交易時間（effective time）算，毋係總覽別位用个會計時間：{period} 肚項，每隻資產帳戶个淨流量。",
   "popup.linked": "關聯紀錄",
   "popup.transaction": "交易",
   "page.commodity": "商品",

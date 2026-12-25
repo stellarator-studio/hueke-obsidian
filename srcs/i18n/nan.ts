@@ -74,14 +74,15 @@ export const nan: Bilingual = {
     hani: "逐个口座的變動，{period}",
     latn: "Ta̍k ê kháu-tsō ê piàn-tōng, {period}",
   },
+  "overview.changes.all": { hani: "全部口座", latn: "Tsuân-pōo kháu-tsō" },
   "overview.changes.desc": {
     hani: "揀的期間內底，逐个口座變偌濟，照會計時間算。",
     latn: "Kíng ê kî-kan lāi-té, ta̍k ê kháu-tsō piàn guā-tsē, tsiàu huē-kè sî-kan sǹg.",
   },
   "overview.cashFlow": { hani: "現金流量", latn: "Hiān-kim liû-liōng" },
   "overview.cashFlow.desc": {
-    hani: "照交易時間（effective time）算，毋是另外兩个 tab 的會計時間：{period} 內底，逐个資產口座的淨流量。",
-    latn: "Tsiàu kau-i̍k sî-kan (effective time) sǹg, m̄-sī lìng-guā nn̄g ê tab ê huē-kè sî-kan: {period} lāi-té, ta̍k ê tsu-sán kháu-tsō ê tsīng liû-liōng.",
+    hani: "照交易時間（effective time）算，毋是總覽別位用的會計時間：{period} 內底，逐个資產口座的淨流量。",
+    latn: "Tsiàu kau-i̍k sî-kan (effective time) sǹg, m̄-sī tsóng-lám pa̍t-uī iōng ê huē-kè sî-kan: {period} lāi-té, ta̍k ê tsu-sán kháu-tsō ê tsīng liû-liōng.",
   },
   "popup.linked": { hani: "關聯紀錄", latn: "Kuan-liân kì-lo̍k" },
   "popup.transaction": { hani: "交易", latn: "Kau-i̍k" },

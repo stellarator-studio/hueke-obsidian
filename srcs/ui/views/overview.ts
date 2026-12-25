@@ -1,5 +1,5 @@
 // The overview, in periods of a length chosen in the pinned header, in views chosen as tabs
-// under it; three of them share the chosen period, under a line that says when accounts are left
+// under it; two of them share the chosen period, under a line that says when accounts are left
 // to reconcile by its end, which leads to them. The chart, by accounting time: over it, the chosen
 // period's net worth at its end with the change of the assets and liabilities, and its net
 // income with the income and expense; then one chart of every period, its income and expense as
@@ -7,9 +7,9 @@
 // its own, with the current period at the right edge at first, where a click chooses a period;
 // then the chosen period's income and expense by category as two donuts, one above the other, in
 // the commodity of the menu; then the net worth by commodity; then the assets and liabilities as
-// a treemap. The account changes, by accounting time: how much each account changed in the chosen
-// period, as a tree. The cash flow, by effective time: each asset account's net change in the
-// chosen period, as a tree. The account changes and the cash flow move between periods with ‹ ›.
+// a treemap. The account changes, a tree either of how much every account changed in the chosen
+// period, by accounting time, or of the cash flow, each asset account's net change in it, by
+// effective time; they move between periods with ‹ ›.
 // They have no conditions: a menu beside the views chooses every commodity converted to one, or one
 // commodity alone. The last view is the custom reports, with their own conditions and no period.
 
@@ -81,7 +81,6 @@ import { savedObject, savedText } from "../../ledger/saved";
 const VIEW_NAMES = {
   chart: "overview.view.chart",
   changes: "overview.view.changes",
-  cashFlow: "overview.cashFlow",
   reports: "overview.view.reports",
 } as const;
 /** The donuts, from top to bottom. */
@@ -89,13 +88,15 @@ const SIDES = ["income", "expense"] as const;
 type Side = (typeof SIDES)[number];
 
 /** The views of the overview, as tabs under the period length. */
-const VIEWS = ["chart", "changes", "cashFlow", "reports"] as const;
+const VIEWS = ["chart", "changes", "reports"] as const;
 type View = (typeof VIEWS)[number];
 
 interface OverviewState {
   readonly bucket: PeriodLength;
   readonly date: string; // a local date in the chosen period
   readonly view: View;
+  /** Whether the account changes are the cash flow's. */
+  readonly cash: boolean;
   /** The one commodity looked at alone, "" for every commodity. */
   readonly commodity: string;
   /** What every commodity is converted to, "" for the report commodity of the settings. */
@@ -119,6 +120,8 @@ export class OverviewTab implements PageTab<OverviewState> {
   /** A local date in the chosen period; "" until first drawn, for the ledger's today. */
   #date = "";
   #view: View = "chart";
+  /** Whether the account changes are the cash flow's. */
+  #cash = false;
   /** The one commodity looked at alone; ignored while the ledger has none of it. */
   #commodity: string | undefined;
   /** What every commodity is converted to, when not the report commodity. */
@@ -152,7 +155,9 @@ export class OverviewTab implements PageTab<OverviewState> {
     return {
       bucket: PERIOD_LENGTHS.find((b) => b === s.bucket) ?? "month",
       date: savedText(s, "date", "", /^\d{4}-\d{2}-\d{2}$/),
-      view: VIEWS.find((v) => v === s.view) ?? "chart",
+      // The cash flow was a view of its own.
+      view: s.view === "cashFlow" ? "changes" : (VIEWS.find((v) => v === s.view) ?? "chart"),
+      cash: s.view === "cashFlow" || s.cash === true,
       commodity: commodity === "" && chosen.length === 1 ? (chosen[0] ?? "") : commodity,
       convertTo: savedText(s, "convertTo", ""),
       byPrimary: typeof s.byPrimary === "boolean" ? s.byPrimary : true,
@@ -165,6 +170,7 @@ export class OverviewTab implements PageTab<OverviewState> {
       bucket: this.#bucket,
       date: this.#date,
       view: this.#view,
+      cash: this.#cash,
       commodity: this.#commodity ?? "",
       convertTo: this.#convertTo ?? "",
       byPrimary: this.#byPrimary,
@@ -176,6 +182,7 @@ export class OverviewTab implements PageTab<OverviewState> {
     this.#bucket = state.bucket;
     this.#date = state.date;
     this.#view = state.view;
+    this.#cash = state.cash;
     this.#commodity = state.commodity === "" ? undefined : state.commodity;
     this.#convertTo = state.convertTo === "" ? undefined : state.convertTo;
     this.#byPrimary = state.byPrimary;
@@ -320,9 +327,34 @@ export class OverviewTab implements PageTab<OverviewState> {
       return;
     }
     this.#leftToReconcile(c, el);
-    if (this.#view === "changes") this.#changes(c, el);
-    else if (this.#view === "cashFlow") this.#cashFlow(c, el);
-    else this.#charts(c, el);
+    if (this.#view === "changes") {
+      this.#changesOf(c, el);
+      if (this.#cash) this.#cashFlow(c, el);
+      else this.#changes(c, el);
+    } else this.#charts(c, el);
+  }
+
+  /** What the account changes are of, every account or the cash flow, as chips over them. */
+  #changesOf(c: PageContext, el: HTMLElement): void {
+    const chips = createDiv(el, { cls: "hueke-chips" });
+    for (const cash of [false, true]) {
+      const on = cash === this.#cash;
+      const chip = createSpan(chips, {
+        cls: `hueke-chip${on ? " is-current" : ""}`,
+        text: t(cash ? "overview.cashFlow" : "overview.changes.all"),
+        attr: { "aria-pressed": String(on) },
+      });
+      activatable(
+        chip,
+        () => {
+          if (on) return;
+          c.navigate(() => {
+            this.#cash = cash;
+          });
+        },
+        "button",
+      );
+    }
   }
 
   /**

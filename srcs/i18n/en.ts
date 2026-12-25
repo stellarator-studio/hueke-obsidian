@@ -43,11 +43,12 @@ export const en = {
   "overview.previous": "Previous period",
   "overview.next": "Next period",
   "overview.changes": "Changes by account, {period}",
+  "overview.changes.all": "All accounts",
   "overview.changes.desc":
     "How much each account changed in the chosen period, by accounting time.",
   "overview.cashFlow": "Cash flow",
   "overview.cashFlow.desc":
-    "By effective time, when each transaction takes effect, not by the accounting time of the other tabs: the net change of each asset account in {period}.",
+    "By effective time, when each transaction takes effect, not by the accounting time of the rest of the overview: the net change of each asset account in {period}.",
   "popup.linked": "Linked records",
   "popup.transaction": "Transaction",
   "page.commodity": "Commodity",
