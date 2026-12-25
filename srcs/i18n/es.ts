@@ -767,6 +767,11 @@ export const es: Messages = {
   "accountForm.opening.desc":
     "Se escribe como aserción de saldo en ese día: la diferencia se compensa con la cuenta de pad.",
   "accountForm.exists": "{name} ya está en el libro.",
+  "accountForm.cycle.first": "Primer cierre",
+  "accountForm.cycle.desc": "Todo lo anterior al primer cierre cuenta en el primer extracto.",
+  "accountForm.due.none": "Sin vencimiento",
+  "accountForm.due.days": "Días después del cierre",
+  "accountForm.due.month": "Día del mes siguiente",
   "declare.add": "Declarar",
   "declare.commodity": "Nueva mercancía",
   "declare.entity": "Nueva entidad",

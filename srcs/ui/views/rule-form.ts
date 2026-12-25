@@ -45,12 +45,11 @@ import {
   formRow,
   recordProblem,
 } from "./form-foot";
-import { accountChoice, commodityItems } from "./form-items";
+import { accountChoice, commodityItems, unitChip } from "./form-items";
 import type { PageContext, PopupContent } from "./page";
 import { dateField } from "./pickers/date";
 import { exceptionText } from "./rule-facts";
 
-const UNITS = ["day", "week", "month", "quarter", "year"] as const;
 /** How many of the coming periods a change can be chosen to start from. */
 const CHOICES = 12;
 
@@ -303,15 +302,9 @@ export class RuleForm implements PopupContent {
       this.#text(every.row, d.n, t("ruleForm.every"), "hueke-form-count", (v) => {
         d.n = halfWidth(v);
       });
-      menuChip(every.row, c.host, {
-        choices: UNITS.map((u) => ({ value: u, title: t(`cycle.unit.${u}`) })),
-        value: d.unit,
-        field: t("ruleForm.every"),
-        always: true,
-        onChange: (v) => {
-          d.unit = v;
-          this.#foot.changed();
-        },
+      unitChip(every.row, c.host, d.unit, (unit) => {
+        d.unit = unit;
+        this.#foot.changed();
       });
     }
     if (d.kind !== "schedule") return;

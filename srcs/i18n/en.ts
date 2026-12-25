@@ -763,6 +763,12 @@ export const en = {
   "accountForm.opening.desc":
     "Written as a Balance assertion on that day: the difference is padded from the pad account.",
   "accountForm.exists": "{name} is already in the ledger.",
+  "accountForm.cycle.first": "First closing day",
+  "accountForm.cycle.desc":
+    "Everything before the first closing day counts in the first statement.",
+  "accountForm.due.none": "None",
+  "accountForm.due.days": "Days after closing",
+  "accountForm.due.month": "Day of the next month",
   "declare.add": "Declare",
   "declare.commodity": "New commodity",
   "declare.entity": "New entity",

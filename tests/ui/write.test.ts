@@ -3097,7 +3097,8 @@ describe("AccountForm", () => {
     form.remove(t("accountForm.opening"));
     expect(form.dates()).toEqual([]);
     expect(form.preview()).toBe("account Assets:Savings");
-    expect(form.more()).toEqual([ADD_OPENING]);
+    // Offered again, after the billing cycle.
+    expect(chipsOf(form.el).slice(-2)).toEqual([addText(t("accountInfo.statement")), ADD_OPENING]);
   });
 
   it("writes the records to the root", async () => {
@@ -3148,6 +3149,101 @@ describe("AccountForm", () => {
       expect(form.hint()).toBe("");
       expect(form.preview()).toBe(`account ${parent}:${name}`);
     }
+  });
+});
+
+describe("AccountForm billing cycle", () => {
+  const CYCLE = t("accountInfo.statement");
+  const FIRST = t("accountForm.cycle.first");
+  const EVERY = t("ruleForm.every");
+  const DUE = t("statement.col.due");
+
+  /** The form of a new card with its billing cycle asked for, closing on the 25th. */
+  function card(name = "Card") {
+    const form = drawn(new AccountForm({ parent: "Liabilities" }), ledger(DECLARATIONS));
+    form.el.one("hueke-form-name").type(name);
+    form.edit(addText(CYCLE));
+    const count = (label: string): FakeElement => {
+      const found = form.el
+        .all("hueke-form-count")
+        .find((x) => x.getAttribute("aria-label") === label);
+      if (!found) throw new Error(`no field ${label}`);
+      return found;
+    };
+    return { form, count };
+  }
+
+  const dated = (form: Form): void => {
+    form.dates()[0]?.type("2026-10-25");
+  };
+
+  it("starts today, each month, named as the account, with nothing due", () => {
+    const { form } = card();
+    expect(form.dates().map((x) => x.value)).toEqual([today()]);
+    expect(form.field(t("transaction.id"))).toEqual(["%Card×"]);
+    dated(form);
+    expect(form.preview()).toBe(
+      [
+        "account Liabilities:Card %Card",
+        "    statement",
+        "        from 2026-10-25",
+        "        every 1 month",
+      ].join("\n"),
+    );
+  });
+
+  it("writes how it repeats, and when it is due", () => {
+    const { form, count } = card();
+    dated(form);
+    count(EVERY).type("2");
+    form.menu(t("cycle.unit.month"), t("cycle.unit.week"));
+    form.menu(t("accountForm.due.none"), t("accountForm.due.days"));
+    count(t("accountForm.due.days")).type("16");
+    expect(form.preview()).toContain("        every 2 week\n        due +16 days");
+    form.menu(t("accountForm.due.days"), t("accountForm.due.month"));
+    count(t("accountForm.due.month")).type("10");
+    expect(form.preview()).toContain("        due next-month 10");
+    form.menu(t("accountForm.due.month"), t("accountForm.due.none"));
+    expect(form.preview()).not.toContain("due");
+  });
+
+  it("waits for what is empty, and says what Core cannot read", async () => {
+    const { form, count } = card();
+    dated(form);
+    form.menu(t("accountForm.due.none"), t("accountForm.due.month"));
+    await paused();
+    expect(form.button().disabled).toBe(true);
+    expect(form.red()).toEqual([]);
+    count(t("accountForm.due.month")).type("32");
+    await paused();
+    expect(form.red()).toHaveLength(1);
+    count(t("accountForm.due.month")).type("31");
+    await paused();
+    expect(form.red()).toEqual([]);
+    expect(form.button().disabled).toBe(false);
+  });
+
+  it("goes as a whole with its ×, the ID with it", () => {
+    const { form } = card();
+    form.remove(CYCLE);
+    expect(form.dates()).toEqual([]);
+    expect(form.preview()).toBe("account Liabilities:Card");
+    expect(form.names()).not.toContain(FIRST);
+    expect(form.names()).not.toContain(DUE);
+  });
+
+  it("writes an account that Core gives the cycle", async () => {
+    const { form, count } = card();
+    dated(form);
+    form.menu(t("accountForm.due.none"), t("accountForm.due.days"));
+    count(t("accountForm.due.days")).type("16");
+    await form.write();
+    const text = after(form.written[0]?.edits ?? [], "main.hueke") ?? "";
+    const next = ledger(text);
+    expect(check(next).filter((d) => d.severity === "error")).toEqual([]);
+    const account = next.accounts.find((a) => a.id === "Liabilities:Card");
+    expect(account?.anchor).toBe("Card");
+    expect(account?.statement).toBeDefined();
   });
 });
 

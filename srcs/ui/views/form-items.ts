@@ -9,7 +9,8 @@ import { rootRank } from "../../ledger/catalog";
 import { commoditiesByUse, halfWidth, metaKeys, metaValues } from "../../ledger/input";
 import { isBelow, obligationAccounts } from "../../ledger/navigation";
 import { accountMarker } from "../../ledger/tree";
-import { addText, type ChipFieldOptions } from "./chips";
+import type { Host } from "../host";
+import { addText, menuChip, type ChipFieldOptions } from "./chips";
 import { accountItems } from "./conditions";
 import { accountProblem } from "./form-foot";
 import type { PageContext } from "./page";
@@ -101,6 +102,26 @@ export const lineNameItems = (ledger: Hueke): PickerItem[] =>
   breakdownsByUse(ledger).map((x) => counted([x.name, x.count]));
 
 const counted = ([id, count]: readonly [string, number]): PickerItem => ({ id, label: id, count });
+
+/** The steps a rule or a billing cycle repeats by. */
+const UNITS = ["day", "week", "month", "quarter", "year"] as const;
+export type CycleUnit = (typeof UNITS)[number];
+
+/** The unit of a step, after its number: `1 month`. */
+export function unitChip(
+  parent: HTMLElement,
+  host: Host,
+  value: CycleUnit,
+  onChange: (unit: CycleUnit) => void,
+): void {
+  menuChip(parent, host, {
+    choices: UNITS.map((u) => ({ value: u, title: t(`cycle.unit.${u}`) })),
+    value,
+    field: t("ruleForm.every"),
+    always: true,
+    onChange,
+  });
+}
 
 /** The metadata keys the ledger uses. */
 export const metaKeyItems = (ledger: Hueke): PickerItem[] => metaKeys(ledger).map(counted);

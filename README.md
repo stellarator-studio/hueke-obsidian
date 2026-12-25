@@ -54,7 +54,7 @@ The plugin writes ledger files only through Hueke's text patches. What it can wr
 - **Balance assertions** and **cleared marks**: from the Reconcile tab, where every posting of a period can also be marked at once. What is left of an obligation can be written off from its linked records, as a Balance of zero whose pad moves it to another account.
 - **Schedules** and **installment plans**: a new one, or a change to one, from the Planning tab. A change is from the next period on, unless another period or all of them are chosen. Other amounts of a schedule from a period on end it before that period and begin another schedule; what is written of a period stays with it.
 - **Periods** of a schedule or an installment plan: one Hueke posted by itself can be edited, marked cleared, planned or cancelled like a written transaction, and one overdue or next can be recorded. The form shows what the schedule or plan says and what differs from it. While the period is not cleared, only what differs is written, and the rest follows the schedule or plan; cleared, it is written in full.
-- **Accounts**: a new one, with an opening balance if wanted, from the ledger page's ⋯ menu, or where a form chooses an account. The account it goes under is chosen first, one level at a time, then its name typed.
+- **Accounts**: a new one, with an opening balance or a billing cycle if wanted, from the ledger page's ⋯ menu, or where a form chooses an account. The account it goes under is chosen first, one level at a time, then its name typed.
 - **Commodities** and **entities**: a declaration, from the first row of the catalog's list, or from where one, or an account, is said to have none.
 - **Ledger settings** and **prices**: from their dialogs.
 
