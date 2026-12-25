@@ -592,6 +592,8 @@ export const hak: Messages = {
   "form.new": "新增交易",
   "form.edit": "編輯交易",
   "form.copy": "抄做新个交易",
+  "form.refund": "退款",
+  "form.refund.names": "原本个交易會加上 ID %{id}，退款用這隻 ID 指佢。",
   "form.description": "摘要",
   "form.comment": "註解",
   "form.add": "+ {field}",

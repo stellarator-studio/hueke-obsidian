@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { refundProgress } from "../../srcs/ledger/refunds";
-import { DECLARATIONS, ledger } from "../helpers";
+import {
+  canRefund,
+  namingPatch,
+  refundAnchor,
+  refundPostings,
+  refundProgress,
+} from "../../srcs/ledger/refunds";
+import { DECLARATIONS, ledger, record, transactionOf } from "../helpers";
 
 const hueke = ledger(`${DECLARATIONS}
 2026-10-11 * %t_taxi "Taxi"
@@ -126,5 +132,137 @@ describe("a refund naming a posting", () => {
 
   it("leaves the posting out when the tag names a transaction", () => {
     expect(refundProgress(hueke, "refund:t_taxi")).not.toHaveProperty("posting");
+  });
+});
+
+describe("canRefund", () => {
+  it.each([
+    ["Taxi", true],
+    ["Book", true],
+    ["Sale", true],
+    ["Lunch", true],
+    // Only planned to be refunded.
+    ["Mug", true],
+    // Refunded beyond the original.
+    ["Lamp", false],
+    ["Mug refund, planned", false],
+  ])("of %s is %s", (description, can) => {
+    expect(canRefund(hueke, transactionOf(hueke, description))).toBe(can);
+  });
+
+  it("is not of one refunded in full, a move between accounts, or a period", () => {
+    const other = ledger(`${DECLARATIONS}
+schedule %rent "Rent"
+    from 2026-10-05
+    every 1 month
+    Expenses:Housing   15000 NTD
+    Bank:Checking
+
+2026-10-05 * %rent/2026-10 "Rent paid"
+    Expenses:Housing   15000 NTD
+    Bank:Checking
+
+2026-10-11 * %t_taxi "Taxi"
+    Expenses:Transport    300 NTD
+    Assets:Cash
+
+2026-10-12 * "Taxi refund" #refund:t_taxi
+    Assets:Cash           300 NTD
+    Expenses:Transport
+
+2026-10-13 * "Withdrawal"
+    Assets:Cash          1000 NTD
+    Bank:Checking
+`);
+    for (const description of ["Rent paid", "Taxi", "Withdrawal"])
+      expect(canRefund(other, transactionOf(other, description))).toBe(false);
+  });
+});
+
+describe("refundPostings", () => {
+  const starting = (description: string) =>
+    refundPostings(hueke, transactionOf(hueke, description)).map(({ from, amount }) => [
+      from.account,
+      amount,
+    ]);
+
+  it("turns every posting while nothing is refunded", () => {
+    expect(starting("Lunch")).toEqual([
+      ["Expenses:Food", "turned"],
+      ["Assets:Cash", "turned"],
+    ]);
+    expect(starting("Mug")).toEqual([
+      ["Expenses:Home", "turned"],
+      ["Assets:Cash", "turned"],
+    ]);
+  });
+
+  it("takes what is left once part is refunded, against the original's sign", () => {
+    expect(starting("Taxi")).toEqual([
+      ["Expenses:Transport", { value: "-200", commodity: "NTD" }],
+      ["Assets:Cash", "none"],
+    ]);
+    expect(starting("Sale")).toEqual([
+      ["Assets:Cash", "none"],
+      ["Income:Sales", { value: "600", commodity: "NTD" }],
+    ]);
+  });
+
+  it("leaves out an account refunded in full", () => {
+    expect(starting("Book")).toEqual([
+      ["Expenses:Shipping", { value: "-60", commodity: "NTD" }],
+      ["Assets:Cash", "none"],
+    ]);
+  });
+
+  it("has what is left of an account once, though the original has two postings on it", () => {
+    const twice = ledger(`${DECLARATIONS}
+2026-10-11 * %t_shop "Shop"
+    Expenses:Food    100 NTD
+    Expenses:Food     50 NTD
+    Assets:Cash
+
+2026-10-12 * "Part" #refund:t_shop
+    Assets:Cash       30 NTD
+    Expenses:Food
+`);
+    expect(refundPostings(twice, transactionOf(twice, "Shop")).map(({ amount }) => amount)).toEqual(
+      [{ value: "-120", commodity: "NTD" }, "none"],
+    );
+  });
+});
+
+describe("naming the original", () => {
+  const TWO = `
+2026-10-21 * "Lunch"
+    Expenses:Food   120 NTD
+    Assets:Cash
+`;
+  const lunch = ledger(`${DECLARATIONS}${TWO}`);
+  const refund = record(
+    '2026-10-22 "Lunch" #refund:t_20261021\n    Assets:Cash  120 NTD\n    Expenses:Food\n',
+  );
+
+  it("uses its own ID, or one of its day that nothing has", () => {
+    expect(refundAnchor(hueke, transactionOf(hueke, "Taxi"))).toBe("t_taxi");
+    expect(refundAnchor(lunch, transactionOf(lunch, "Lunch"))).toBe("t_20261021");
+    const taken = ledger(`${DECLARATIONS}${TWO}
+2026-10-21 * %t_20261021 "Tea"
+    Expenses:Food    30 NTD
+    Assets:Cash
+
+account Assets:Card %t_20261021_2
+`);
+    expect(refundAnchor(taken, transactionOf(taken, "Lunch"))).toBe("t_20261021_3");
+  });
+
+  it("gives it the ID only when it has none and the refund names it", () => {
+    const tx = transactionOf(lunch, "Lunch");
+    expect(namingPatch(lunch, tx, "t_20261021", refund)?.text).toContain(
+      '2026-10-21 * %t_20261021 "Lunch"',
+    );
+    expect(namingPatch(lunch, tx, "t_20261021", { ...refund, tags: [] })).toBeUndefined();
+    const taxi = transactionOf(hueke, "Taxi");
+    expect(namingPatch(hueke, taxi, "t_taxi", refund)).toBeUndefined();
   });
 });

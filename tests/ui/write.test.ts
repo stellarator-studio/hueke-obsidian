@@ -3136,6 +3136,68 @@ describe("AccountForm", () => {
   });
 });
 
+describe("TransactionForm refund", () => {
+  const LUNCHES = `${MAIN}
+2026-10-20 * "Lunch" @NAT #trip
+    Expenses:Food    120 NTD ; noodles
+    Assets:Cash     -120 NTD
+`;
+  /** The form that refunds a transaction, by its description, on a day written for it. */
+  function refunding(description: string, settings: Partial<LedgerSettings> = {}) {
+    const hueke = ledger(LUNCHES);
+    const id = hueke.transactions.find((x) => x.description === description)?.id ?? "";
+    const form = drawn(new TransactionForm({ mode: "refund", id }), hueke, settings);
+    return form;
+  }
+  const NAMED = t("form.refund.names", { id: "t_20261020" });
+
+  it("starts today as the original turned, with its entities and tags, and names it", () => {
+    const form = refunding("Lunch");
+    expect(form.heading()[1]).toBe(`(${t("form.refund")})`);
+    expect(form.dates()[0]?.value).toBe(today());
+    form.dates()[0]?.type("2026-10-25");
+    expect(form.preview()).toMatch(/^2026-10-25\S* "Lunch" @NAT #trip #refund:t_20261020\n/);
+    expect(form.preview()).toMatch(/Expenses:Food +-120 NTD\n +Assets:Cash +120 NTD$/);
+    expect(form.hint()).toBe(NAMED);
+  });
+
+  it("gives the original its ID in the same write", async () => {
+    const form = refunding("Lunch");
+    await form.write();
+    expect(form.written).toHaveLength(1);
+    const text = after(form.written[0]?.edits ?? [], "main.hueke") ?? "";
+    expect(text).toContain('2026-10-20 * %t_20261020 "Lunch" @NAT #trip\n');
+    expect(text).toContain("#refund:t_20261020\n");
+    expect(check(ledger(text)).filter((d) => d.severity === "error")).toEqual([]);
+  });
+
+  it("gives it none once the refund's tag is taken away", async () => {
+    const form = refunding("Lunch");
+    form.remove("#refund:t_20261020");
+    expect(form.hint()).toBe("");
+    await form.write();
+    const text = after(form.written[0]?.edits ?? [], "main.hueke") ?? "";
+    expect(text).not.toContain("t_20261020");
+  });
+
+  it.each([false, true])("fills in what is left of one refunded in part; flipped: %s", (flip) => {
+    const form = refunding("Taxi", { flipIncomeExpense: flip });
+    expect(form.hint()).toBe("");
+    // The amounts are the ledger's in the text, however the page shows them.
+    expect(form.preview()).toMatch(/Expenses:Transport +-200 NTD\n +Assets:Cash$/);
+    expect(form.preview()).toContain("#refund:t_taxi");
+  });
+
+  it("refuses when the original has changed since", async () => {
+    const form = refunding("Lunch");
+    form.reload(ledger(LUNCHES.replace("120 NTD ; noodles", "120 NTD ; rice")));
+    form.press();
+    await settle();
+    expect(form.written).toEqual([]);
+    expect(form.flow()).toContain(t("form.stale"));
+  });
+});
+
 describe("BalanceForm", () => {
   const seed = {
     account: "Assets:Cash",
@@ -3334,18 +3396,23 @@ describe("TransactionDetails actions", () => {
     expect(open.popups).toEqual([{ kind: "form", seed: { mode: "edit", id: "t_lunch" } }]);
   });
 
-  it("has in its menu a copy as a new one first, then its occurrence, then removing it", () => {
+  it("has in its menu a copy and a refund first, then its occurrence, then removing it", () => {
     const popup = popupOf("t_lunch", ledger(RECORDS));
     popup.action(t("transaction.more")).fire("click");
     expect(popup.menus.at(-1)?.map((m) => [m.title, m.checked])).toEqual([
       [t("form.copy"), false],
+      [t("form.refund"), false],
       [t("transaction.occurrence.occurred"), true],
       [t("transaction.occurrence.planned"), false],
       [t("transaction.occurrence.cancelled"), false],
       [t("transaction.remove"), false],
     ]);
     popup.choose(t("form.copy"));
-    expect(popup.popups).toEqual([{ kind: "form", seed: { mode: "copy", id: "t_lunch" } }]);
+    popup.choose(t("form.refund"));
+    expect(popup.popups).toEqual([
+      { kind: "form", seed: { mode: "copy", id: "t_lunch" } },
+      { kind: "form", seed: { mode: "refund", id: "t_lunch" } },
+    ]);
     // The occurrence it has already changes nothing.
     popup.choose(t("transaction.occurrence.occurred"));
     expect(popup.written).toEqual([]);

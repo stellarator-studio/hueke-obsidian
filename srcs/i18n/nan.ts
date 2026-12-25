@@ -812,6 +812,11 @@ export const nan: Bilingual = {
   "form.new": { hani: "新增交易", latn: "Sin-tsing kau-i̍k" },
   "form.edit": { hani: "編輯交易", latn: "Pian-tsi̍p kau-i̍k" },
   "form.copy": { hani: "抄做新的交易", latn: "Tshau-tsò sin ê kau-i̍k" },
+  "form.refund": { hani: "退款", latn: "Thè-khuán" },
+  "form.refund.names": {
+    hani: "原本的交易會加上 ID %{id}，退款用這个 ID 指伊。",
+    latn: "Guân-pún ê kau-i̍k ē ka-siōng ID %{id}, thè-khuán iōng tsit ê ID kí i.",
+  },
   "form.description": { hani: "摘要", latn: "Tik-iàu" },
   "form.comment": { hani: "註解", latn: "Tsù-kái" },
   "form.add": { hani: "+ {field}", latn: "+ {field}" },

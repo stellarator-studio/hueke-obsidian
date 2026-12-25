@@ -604,6 +604,8 @@ export const en = {
   "form.new": "New transaction",
   "form.edit": "Edit transaction",
   "form.copy": "Copy as a new transaction",
+  "form.refund": "Refund",
+  "form.refund.names": "The original transaction gets the ID %{id}, which the refund names.",
   "form.description": "Description",
   "form.comment": "Comment",
   "form.add": "+ {field}",

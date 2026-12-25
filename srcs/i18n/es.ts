@@ -607,6 +607,9 @@ export const es: Messages = {
   "form.new": "Nueva transacción",
   "form.edit": "Editar transacción",
   "form.copy": "Copiar como transacción nueva",
+  "form.refund": "Reembolso",
+  "form.refund.names":
+    "La transacción original recibe el ID %{id}, con el que el reembolso la nombra.",
   "form.description": "Descripción",
   "form.comment": "Comentario",
   "form.add": "+ {field}",

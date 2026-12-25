@@ -8,6 +8,8 @@
 // needed: those with a value are shown, and the dashed chips of the others, once asked for, in one
 // row after them. Beside the postings' heading it says whether they balance. A new one can be
 // written with the form staying open for the next, on the same day and paid from the same account.
+// A refund is a new one that starts as the original turned, and names it by its ID, which the
+// original is given in the same write when it has none.
 // Over a period of a schedule or an installment plan is what its rule says (period-rule.ts), and
 // under each field that says otherwise, the rule's value with the way back to it.
 
@@ -44,6 +46,7 @@ import {
   rulePeriod,
   type RulePeriod,
 } from "../../ledger/periods";
+import { namingPatch, refundAnchor, refundPostings, refundWord } from "../../ledger/refunds";
 import { tagsByUse } from "../../ledger/tags";
 import { reportCommodity } from "../../ledger/valuation";
 import {
@@ -277,6 +280,8 @@ export class TransactionForm implements PopupContent {
   #seed: FormSeed;
   /** Set once a transaction was written with the form staying open. */
   #carried: Carried | undefined;
+  /** For a refund: the original as it was written then, and the ID that names it. */
+  #refunded: { readonly origin: TransactionData; readonly anchor: string } | undefined;
   /** Set when the form starts over: the next drawing puts the cursor in the description. */
   #focus = false;
 
@@ -285,6 +290,7 @@ export class TransactionForm implements PopupContent {
   }
 
   title(): string {
+    if (this.#seed.mode === "refund") return t("form.refund");
     if (this.#seed.mode !== "edit") return t("form.new");
     return t(this.#seed.planned === undefined ? "form.edit" : "rule.record");
   }
@@ -332,6 +338,15 @@ export class TransactionForm implements PopupContent {
           this.#file = file;
         },
       }),
+      hint: () => {
+        const anchor = this.#refunded?.anchor;
+        const named = this.#refunded?.origin.anchor !== undefined;
+        return anchor === undefined ||
+          named ||
+          !wordsIn(this.#words.tags).includes(refundWord(anchor))
+          ? ""
+          : t("form.refund.names", { id: anchor });
+      },
       follow: () => {
         this.#drawBalance(c);
         changed?.(this.#changes(c));
@@ -363,6 +378,7 @@ export class TransactionForm implements PopupContent {
       at: Math.min(Math.max(at, 0), NEW_POSTINGS - 1),
     };
     this.#seed = { mode: "new" };
+    this.#refunded = undefined;
     this.#ready = false;
     this.#focus = true;
     this.#accounting = undefined;
@@ -1147,17 +1163,29 @@ export class TransactionForm implements PopupContent {
       this.#rows = origin.postings.map((p) => row(p, p));
     } else {
       this.#time = timeNow(ledger);
-      this.#rows = origin.postings.map((p) =>
+      const copied = (p: PostingData, priced = true): Row =>
         row(p, {
           cleared: false,
           account: p.account,
           refs: [],
           tags: [],
           lines: [],
-          ...(p.cost && { cost: p.cost }),
-          ...(p.price && { price: p.price }),
-        }),
-      );
+          ...(priced && p.cost && { cost: p.cost }),
+          ...(priced && p.price && { price: p.price }),
+        });
+      if (this.#seed.mode === "copy") this.#rows = origin.postings.map((p) => copied(p));
+      else {
+        const anchor = refundAnchor(ledger, derived);
+        this.#refunded = { origin, anchor };
+        this.#words.tags = [...wordsIn(this.#words.tags), refundWord(anchor)].join(" ");
+        this.#rows = refundPostings(ledger, derived).map(({ from, amount }) => {
+          const back = copied(from, amount === "turned");
+          if (amount === "turned") back.number = turnedNumber(back.number);
+          else if (amount === "none") back.number = "";
+          else back.number = numberText(c.show.shown(amount, from.account).value, ledger);
+          return back;
+        });
+      }
     }
     // An amount left empty, once typed, is in the commodity a new posting would have.
     for (const row of this.#rows)
@@ -1331,9 +1359,17 @@ export class TransactionForm implements PopupContent {
       // Nothing is written yet of a period Core posted.
       if (tx && !tx.origin) return addTransaction(c.ledger, { source: this.#file, transaction });
     }
-    return this.#seed.mode === "edit"
-      ? replaceTransaction(c.ledger, { id: this.#id, transaction })
-      : addTransaction(c.ledger, { source: this.#file, transaction });
+    if (this.#seed.mode === "edit")
+      return replaceTransaction(c.ledger, { id: this.#id, transaction });
+    const added = addTransaction(c.ledger, { source: this.#file, transaction });
+    if (this.#seed.mode !== "refund" || !this.#refunded) return added;
+    const { origin, anchor } = this.#refunded;
+    const original = this.#subject(c.ledger, this.#seed);
+    // Named by an ID it is only now given: it must still be the one the form was opened on.
+    if (!original || JSON.stringify(original.origin) !== JSON.stringify(origin))
+      throw new Error(t("form.stale"));
+    const naming = namingPatch(c.ledger, original, anchor, transaction);
+    return naming ? [naming, added] : added;
   }
 }
 

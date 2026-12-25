@@ -51,6 +51,7 @@ import {
   occurrencePatches,
   ruleOf,
 } from "../../ledger/periods";
+import { canRefund } from "../../ledger/refunds";
 import { targetFile } from "../../ledger/write";
 import { WriteFlow } from "./write";
 
@@ -102,8 +103,8 @@ export class TransactionDetails implements PopupContent {
 
   /**
    * Beside the dialog's ×: what changes a transaction written in the ledger: editing it, the
-   * cleared mark of an occurred one, and a menu that copies it into a new one, changes its
-   * occurrence and removes it.
+   * cleared mark of an occurred one, and a menu that copies it into a new one, refunds it with one,
+   * changes its occurrence and removes it.
    */
   tools(c: PageContext, el: HTMLElement): void {
     const tx = transactionIndex(c.ledger).get(this.id);
@@ -158,6 +159,19 @@ export class TransactionDetails implements PopupContent {
               c.popup({ kind: "form", seed: { mode: "copy", id: tx.id } });
             },
           },
+          ...(canRefund(c.ledger, tx)
+            ? [
+                {
+                  title: t("form.refund"),
+                  icon: "undo-2",
+                  checked: false,
+                  group: "copy",
+                  onClick: () => {
+                    c.popup({ kind: "form", seed: { mode: "refund", id: tx.id } });
+                  },
+                },
+              ]
+            : []),
           occurrence("occurred", "circle"),
           occurrence("planned", "clock"),
           occurrence("cancelled", "ban"),
