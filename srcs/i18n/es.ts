@@ -350,6 +350,7 @@ export const es: Messages = {
   "reconcile.bank.owed": "Escribe lo que debes en negativo.",
   "reconcile.books": "En el libro",
   "reconcile.add": "Añadir una transacción que falta",
+  "reconcile.markAll": "Marcar {count} como conciliados",
   "reconcile.view.accounts": "Cuentas",
   "reconcile.view.obligations": "Obligaciones",
   "reconcile.todo": "Pendientes",

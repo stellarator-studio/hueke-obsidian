@@ -24,9 +24,9 @@ import { t } from "../../../i18n";
 import { accountViewMeta, metaFields } from "../../../ledger/account";
 import { lastDayOf, monthOf, todayIn } from "../../../ledger/calendar";
 import { halfWidth, readAmount, turnedNumber } from "../../../ledger/input";
-import { postingIndex } from "../../../ledger/memo";
+import { postingIndex, transactionIndex } from "../../../ledger/memo";
 import { monthsOf, monthViews, type AccountMonth } from "../../../ledger/months";
-import { isChangeable, markPatches } from "../../../ledger/periods";
+import { clearPatches, isChangeable, markPatches } from "../../../ledger/periods";
 import { bankDifference, isZero } from "../../../ledger/reconciliation";
 import { targetFile } from "../../../ledger/write";
 import { runningBalances } from "../../../ledger/register";
@@ -335,8 +335,9 @@ export class Reconciliation {
 
   /**
    * The fields over the postings: the date, the bank's balance, the books' and the difference,
-   * then the buttons for what to do about it. Typing the bank's balance changes the difference in
-   * place. It starts from what a Balance on the date asserts already, if any.
+   * then the buttons for what to do about it, one of which marks every posting of the period
+   * cleared. Typing the bank's balance changes the difference in place. It starts from what a
+   * Balance on the date asserts already, if any.
    */
   #bankFields(c: PageContext, el: HTMLElement, v: ReconcileView, period: string, asOf: AsOf): void {
     const { ledger, show } = c;
@@ -398,6 +399,25 @@ export class Reconciliation {
         },
       });
     });
+    const uncleared = v.postings.flatMap((id) => {
+      const posting = postingIndex(ledger).get(id);
+      const transaction = posting && transactionIndex(ledger).get(posting.transaction);
+      return posting &&
+        transaction &&
+        isChangeable(ledger, transaction) &&
+        statusOf(transaction, posting) === "pending"
+        ? [{ transaction, posting }]
+        : [];
+    });
+    if (uncleared.length > 0)
+      button(buttons, t("reconcile.markAll", { count: uncleared.length }), () => {
+        void this.#flow.run(
+          c,
+          () =>
+            clearPatches(ledger, targetFile(ledger, c.host.settings().transactionFile), uncleared),
+          { check: false },
+        );
+      }).disabled = this.#flow.busy;
     const follow = (): void => {
       const said = bank();
       clear(difference);

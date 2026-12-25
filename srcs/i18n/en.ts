@@ -347,6 +347,7 @@ export const en = {
   "reconcile.bank.owed": "Write what you owe as a negative number.",
   "reconcile.books": "In the ledger",
   "reconcile.add": "Add a missing transaction",
+  "reconcile.markAll": "Mark {count} cleared",
   "reconcile.view.accounts": "Accounts",
   "reconcile.view.obligations": "Obligations",
   "reconcile.todo": "To do",

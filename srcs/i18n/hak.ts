@@ -338,6 +338,7 @@ export const hak: Messages = {
   "reconcile.bank.owed": "欠个金額寫負數。",
   "reconcile.books": "數簿餘額",
   "reconcile.add": "補一筆",
+  "reconcile.markAll": "{count} 筆全部標做核對好咧",
   "reconcile.view.accounts": "帳戶",
   "reconcile.view.obligations": "應收應付",
   "reconcile.todo": "愛處理",

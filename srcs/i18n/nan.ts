@@ -507,6 +507,10 @@ export const nan: Bilingual = {
   "reconcile.bank.owed": { hani: "欠的金額寫負數。", latn: "Khiàm ê kim-gia̍h siá hū-sòo." },
   "reconcile.books": { hani: "數簿餘額", latn: "Siàu-phōo û-gia̍h" },
   "reconcile.add": { hani: "補一筆", latn: "Póo tsi̍t pit" },
+  "reconcile.markAll": {
+    hani: "{count} 筆攏標做核對好矣",
+    latn: "{count} pit lóng phiau-tsò ha̍k-tuì hó--ah",
+  },
   "reconcile.view.accounts": { hani: "口座", latn: "Kháu-tsō" },
   "reconcile.view.obligations": { hani: "應收應付", latn: "Ìng-siu ìng-hù" },
   "reconcile.todo": { hani: "愛處理", latn: "Ài tshú-lí" },

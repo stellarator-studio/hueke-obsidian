@@ -5,6 +5,7 @@
 // nothing.
 
 import {
+  addRecords,
   addTransaction,
   markStatus,
   periods,
@@ -304,6 +305,19 @@ function period(ledger: Hueke, tx: Transaction): TransactionData {
   return written;
 }
 
+/** A period's record in full with some of its postings cleared; its lines are in their order. */
+const withCleared = (
+  record: TransactionData,
+  tx: Transaction,
+  postings: readonly Posting[],
+): TransactionData => {
+  const at = new Set(postings.map((p) => tx.postings.indexOf(p)));
+  return {
+    ...record,
+    postings: record.postings.map((p, i) => (at.has(i) ? { ...p, cleared: true } : p)),
+  };
+};
+
 /**
  * The patches that mark a transaction, or one posting of it, cleared or not. A period Core posted
  * is written to the module `file`; one that writes only what differs from its rule is written in
@@ -324,18 +338,36 @@ export function markPatches(
   }
   if (status === "none") return [];
   const record = period(ledger, tx);
-  // The lines of the record are in the order of the postings.
-  const at = posting && tx.postings.indexOf(posting);
   const transaction: TransactionData =
-    at === undefined
-      ? { ...record, mark: "*" }
-      : {
-          ...record,
-          postings: record.postings.map((p, i) => (i === at ? { ...p, cleared: true } : p)),
-        };
+    posting === undefined ? { ...record, mark: "*" } : withCleared(record, tx, [posting]);
   return posted
     ? add(ledger, file, transaction)
     : [replaceTransaction(ledger, { id: tx.id, transaction })];
+}
+
+/**
+ * The patches that mark several postings cleared at once. Periods Core posted are written to the
+ * module `file`, each once however many of its postings are marked.
+ */
+export function clearPatches(
+  ledger: Hueke,
+  file: string,
+  rows: readonly { readonly transaction: Transaction; readonly posting: Posting }[],
+): TextPatch[] {
+  const ids: string[] = [];
+  const ruled = new Map<Transaction, Posting[]>();
+  for (const { transaction: tx, posting } of rows)
+    if (isPosted(tx) || isPartial(tx)) ruled.set(tx, [...(ruled.get(tx) ?? []), posting]);
+    else ids.push(posting.id);
+  const posted: TransactionData[] = [];
+  const patches = ids.length === 0 ? [] : markStatus(ledger, { ids, status: "cleared" });
+  for (const [tx, postings] of ruled) {
+    const transaction = withCleared(period(ledger, tx), tx, postings);
+    if (isPosted(tx)) posted.push(transaction);
+    else patches.push(replaceTransaction(ledger, { id: tx.id, transaction }));
+  }
+  if (posted.length > 0) patches.push(addRecords(ledger, { source: file, records: posted }));
+  return patches;
 }
 
 /** The patches that make a transaction occurred, planned or cancelled. */
