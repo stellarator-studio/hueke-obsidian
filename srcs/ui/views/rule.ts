@@ -8,7 +8,6 @@ import { t } from "../../i18n";
 import { todayIn } from "../../ledger/calendar";
 import {
   findRule,
-  paidIn,
   periodRows,
   rulesOf,
   type AnyRule,
@@ -17,12 +16,12 @@ import {
 } from "../../ledger/period-list";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { button } from "./controls";
-import { headlineFigure } from "./feed";
+import { periodFigure } from "./feed";
 import type { PageContext } from "./context";
 import { repeats, ruleFacts } from "./rule-facts";
 import { statusIcon } from "./status";
 import { drawInSteps } from "./steps";
-import { figure, kindChip, type Figure } from "./timeline";
+import { figure, kindChip } from "./timeline";
 
 /** How many periods still to come are shown at first, and how many are drawn at a time. */
 const AHEAD = 3;
@@ -96,21 +95,6 @@ function progress(c: PageContext, el: HTMLElement, id: string, at: string): void
   createSpan(line, { text: t("rule.repaid", { amount: c.show.amount(plan.repaid) }) });
   createSpan(line, { text: t("rule.remaining", { amount: c.show.amount(plan.remaining) }) });
 }
-
-/** What a period comes to: a schedule's as its card shows it, a plan's what is paid in all. */
-export const periodFigure = (
-  c: PageContext,
-  kind: AnyRule["kind"],
-  says: Transaction,
-): Figure | undefined =>
-  kind === "installment"
-    ? {
-        text: paidIn(says)
-          .map((x) => c.show.amount(x))
-          .join("\n"),
-        negative: false,
-      }
-    : headlineFigure(c, says);
 
 function periodAmount(
   c: PageContext,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { assertions } from "../../srcs/ledger/assertions";
-import { assertionCard } from "../../srcs/ui/views/feed";
+import { unwrittenPeriods } from "../../srcs/ledger/period-list";
+import { assertionCard, transactionCard } from "../../srcs/ui/views/feed";
 import { contextOf, DECLARATIONS, ledger, surface } from "../helpers";
 
 const hueke = ledger(`${DECLARATIONS}
@@ -58,5 +59,32 @@ describe("assertionCard", () => {
     const padded = clicked(1, true);
     expect(padded.opened).toEqual([]);
     expect(padded.popups).toEqual([{ kind: "transaction", id: padded.padding?.id }]);
+  });
+});
+
+describe("transactionCard of a period nothing is written for", () => {
+  it("has what is paid in all for a plan, principal, interest and fee", () => {
+    const plan = ledger(`${DECLARATIONS}
+account Liabilities:Loan
+
+installment %phone ! "Phone"
+    principal 1200 NTD
+    count 12
+    method zero-rate
+    fee 50 NTD
+    from 2026-10-05
+    every 1 month
+    Liabilities:Loan   amount
+    Expenses:Other     fee
+    Assets:Cash
+`);
+    const [p] = unwrittenPeriods(plan, "2026-10-01", "2026-10-31", "2026-10-01");
+    if (!p) throw new Error("no period");
+    const { el, html } = surface();
+    transactionCard(contextOf(plan).c, html, p.transaction, undefined, undefined, {
+      ...p,
+      onOpen: () => undefined,
+    });
+    expect(el.one("hueke-card-total").textContent).toBe("150 NTD");
   });
 });

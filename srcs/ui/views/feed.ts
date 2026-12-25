@@ -59,7 +59,7 @@ import {
   type FeedItem,
   type Time,
 } from "../../ledger/timeline";
-import type { UnwrittenPeriod } from "../../ledger/period-list";
+import { paidIn, type AnyRule, type UnwrittenPeriod } from "../../ledger/period-list";
 import { isPosted, ruleOf, type Rule } from "../../ledger/periods";
 import { obligationOf, shownAccount } from "../../ledger/navigation";
 import {
@@ -107,8 +107,8 @@ const MAX_LINES = 4;
  * actual payment and the transaction it pays are one card. Its time is `at`, the time a timeline
  * dates it by on its axis, else its effective time. With `unwritten`, it is what is planned for a
  * period of a rule nothing is written for: its chip is dashed, one overdue says so and is not
- * faint, and it opens what `unwritten` says, as it is no transaction of the ledger. Returns the
- * card's item on the timeline.
+ * faint, its amount is what the period comes to (`periodFigure`), and it opens what `unwritten`
+ * says, as it is no transaction of the ledger. Returns the card's item on the timeline.
  */
 export function transactionCard(
   c: PageContext,
@@ -130,7 +130,7 @@ export function transactionCard(
   const zone = timeZones(ledger, shownAt)[0];
   const whole = withoutPair(ledger, tx, linkedSubject(ledger, tx));
   const top = headline(ledger, tx.postings);
-  const figure = figureOf(c, top);
+  const figure = unwritten ? periodFigure(c, unwritten.rule.kind, tx) : figureOf(c, top);
   return card(line, {
     ...statusMark(tx),
     ...(unwritten
@@ -163,6 +163,21 @@ export const headlineFigure = (c: PageContext, written: Transaction): Figure | u
     c,
     headline(c.ledger, withPayment(c.ledger, shownTransaction(c.ledger, written)).postings),
   );
+
+/** What a period comes to: a schedule's as its card shows it, a plan's what is paid in all. */
+export const periodFigure = (
+  c: PageContext,
+  kind: AnyRule["kind"],
+  says: Transaction,
+): Figure | undefined =>
+  kind === "installment"
+    ? {
+        text: paidIn(says)
+          .map((x) => c.show.amount(x))
+          .join("\n"),
+        negative: false,
+      }
+    : headlineFigure(c, says);
 
 function figureOf(c: PageContext, top: Headline): Figure | undefined {
   const [first] = top.amounts;
