@@ -34,6 +34,7 @@ const DIRECTIVE_KINDS: readonly DirectiveKind[] = [
   "commodity",
   "account",
   "entity",
+  "metadata",
   "schedule",
   "installment",
   "rule",

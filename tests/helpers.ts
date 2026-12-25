@@ -90,6 +90,9 @@ export function hostOf(own: Partial<Host> = {}): Host {
     activeRoot: () => undefined,
     pageRoot: () => undefined,
     reveal: () => undefined,
+    hasFile: () => false,
+    openFile: () => undefined,
+    documents: () => [],
     openPage: () => undefined,
     openPopup: () => undefined,
     openCatalog: () => undefined,
@@ -518,15 +521,20 @@ export function contextOf(
   o: {
     readonly settings?: Partial<LedgerSettings>;
     readonly applyEdits?: (edits: readonly FileEdit[]) => Promise<"applied" | "changed">;
+    /** The files that are not ledger files, those changed last first. */
+    readonly documents?: readonly string[];
   } = {},
 ) {
   const written: { edits: readonly FileEdit[]; done: string }[] = [];
   const menus: (readonly MenuEntry[])[] = [];
   const popups: PopupLink[] = [];
   const opened: PageLink[] = [];
+  const files: string[] = [];
   const settings = { ...DEFAULT_LEDGER_SETTINGS, ...o.settings };
   const host = hostOf({
     settings: () => settings,
+    hasFile: (path) => o.documents?.includes(path) ?? false,
+    documents: () => o.documents ?? [],
     showMenu: (entries) => {
       menus.push(entries);
     },
@@ -560,6 +568,9 @@ export function contextOf(
     popup: (link) => {
       popups.push(link);
     },
+    openFile: (path) => {
+      files.push(path);
+    },
     redraw: () => {
       counts.redraws++;
       redraw();
@@ -578,6 +589,8 @@ export function contextOf(
     menus,
     popups,
     opened,
+    /** The files opened. */
+    files,
     counts,
     /** Draws again into a fresh element on every redraw, as a dialog does. */
     redrawWith(draw: () => void): void {

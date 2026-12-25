@@ -473,6 +473,20 @@ export class ModuleReader {
           });
         return;
       }
+      case "metadata": {
+        const [key = ""] = item.args;
+        part(key, "hueke-tok-key");
+        const written = (name: string): string[] =>
+          item.lines.flatMap((l) => (l.kind === "property" && l.key === name ? [l.value] : []));
+        const [name] = written("display-name");
+        if (name !== undefined) part(name);
+        // The type, with the values of a choice after it.
+        const [type] = written("type");
+        const choices = written("choice").join(", ");
+        if (type !== undefined)
+          part(choices === "" ? type : `${type}: ${choices}`, "hueke-reader-accounts");
+        return;
+      }
       case "include": {
         const [written = ""] = item.args;
         const e = part(written);
@@ -502,6 +516,8 @@ export class ModuleReader {
         part(item.args.join(" "));
         return;
     }
+    // A kind Core adds is not left without a summary.
+    item satisfies never;
   }
 
   /** An amount as written, or `HIDDEN` while amounts are hidden. */

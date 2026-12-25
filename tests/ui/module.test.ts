@@ -24,6 +24,31 @@ describe("ModuleReader", () => {
     expect(el.one("hueke-reader-head").all("clickable-icon")).toEqual([]);
   });
 
+  it("counts the metadata keys declared, and sums each up by its name and type", () => {
+    const text = `metadata channel
+    display-name Channel used
+    type choice
+    choice ATM
+    choice Online
+metadata memo
+`;
+    const reader = new ModuleReader(hostOf(), {
+      path: "main.hueke",
+      text: () => text,
+      edit: () => undefined,
+    });
+    const { el, html } = surface();
+    reader.mount(html);
+    expect(el.one("hueke-reader-kinds").textContent).toContain("metadata 2");
+    const [channel, memo] = el.all("hueke-reader-main");
+    expect(channel?.all("hueke-reader-part").map((p) => p.textContent)).toEqual([
+      "channel",
+      "Channel used",
+      "choice: ATM, Online",
+    ]);
+    expect(memo?.textContent).toBe("memo");
+  });
+
   it("draws nothing until the platform has read the file, then what is in it", () => {
     let text: string | undefined;
     const reader = new ModuleReader(hostOf(), {

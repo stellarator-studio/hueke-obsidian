@@ -273,9 +273,13 @@ export interface Card {
   readonly price?: string;
   /**
    * Metadata values on one faint line under the title, such as those an account's `view_meta`
-   * names, each as `key: value`; the whole line is the tooltip.
+   * names, each as `name: value`; the whole line is the tooltip, with the keys as written.
    */
-  readonly fields?: readonly { readonly key: string; readonly value: string }[];
+  readonly fields?: readonly {
+    readonly key: string;
+    readonly name: string;
+    readonly value: string;
+  }[];
   /** Comments, shown in part. */
   readonly note?: string;
   /** Entity references, shown after the time; each can open the entity. */
@@ -349,8 +353,12 @@ export function card(el: HTMLElement, c: Card): HTMLElement {
   if (c.figure) figure(head, c.figure, c.total ? "hueke-card-total" : "");
   if (c.fields !== undefined && c.fields.length > 0) {
     // A value written on several lines is one line here.
-    const text = c.fields.map((f) => `${f.key}: ${f.value.replace(/\s*\n\s*/g, " ")}`).join(" · ");
-    createDiv(box, { cls: "hueke-card-fields", text, attr: { title: text } });
+    const fields = c.fields.map((f) => ({ ...f, value: f.value.replace(/\s*\n\s*/g, " ") }));
+    createDiv(box, {
+      cls: "hueke-card-fields",
+      text: fields.map((f) => `${f.name}: ${f.value}`).join(" · "),
+      attr: { title: fields.map((f) => `${f.key}: ${f.value}`).join(" · ") },
+    });
   }
   if (c.price !== undefined) createDiv(box, { cls: "hueke-card-price", text: c.price });
   if (c.note !== undefined && c.note !== "")

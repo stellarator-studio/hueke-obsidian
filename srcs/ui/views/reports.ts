@@ -16,6 +16,7 @@ import {
   type ReportDefinition,
   type ReportResult,
 } from "../../ledger/reports";
+import { metadataName } from "../../ledger/metadata";
 import { savedObject, savedText } from "../../ledger/saved";
 import type { Host } from "../host";
 import { barChart } from "./chart";
@@ -228,7 +229,8 @@ export class ReportsTab implements PageTab<ReportsState> {
     const headers = [
       ...result.keys.map((k) => {
         const known = GROUP_KEYS.find((g) => g === k);
-        return known ? groupName(known) : k;
+        if (known) return groupName(known);
+        return k.startsWith(OTHER) ? metadataName(ledger, ledger.root, k.slice(OTHER.length)) : k;
       }),
       report.measure === "count" ? t("measure.count") : t("measure.sum"),
     ];

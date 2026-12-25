@@ -2321,7 +2321,7 @@ ${BODY}
 `),
     );
     const { key, value } = form.meta(ADD_META);
-    expect(listed(key)).toEqual(["plate(3)", "km(1)"]);
+    expect(listed(key)).toEqual(["plate(3)", "km(1)", "document"]);
     key.parent?.all("hueke-picker-row")[0]?.fire("click");
     expect(key.value).toBe("plate");
     expect(focused(form.el)).toBe(value);

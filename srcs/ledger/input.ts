@@ -15,6 +15,7 @@ import {
   type TransactionData,
 } from "@hueke/hueke";
 import { messageOf } from "./format";
+import { metaRecord } from "./lines";
 import { perLedger } from "./memo";
 import { billingAccounts } from "./statements";
 
@@ -214,15 +215,7 @@ export function zoneNow(
 
 /** Whether Core writes a transaction's metadata `key: value` so that it reads back as it is. */
 export function isWritableMeta(ledger: Hueke, key: string, value: string): boolean {
-  const record: TransactionData = {
-    kind: "transaction",
-    effective: "2000-01-01",
-    refs: [],
-    tags: [],
-    lines: [{ kind: "note", note: { kind: "meta", key, value } }],
-    postings: [],
-  };
-  const { items, diagnostics } = parse(FIELD, serialize(ledger, record));
+  const { items, diagnostics } = parse(FIELD, serialize(ledger, metaRecord(key, value)));
   const [item] = items;
   const line = item?.kind === "transaction" ? item.lines[0] : undefined;
   return (

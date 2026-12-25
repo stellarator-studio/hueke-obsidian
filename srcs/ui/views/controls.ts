@@ -227,19 +227,6 @@ export function declaredFact(
     });
 }
 
-/** Metadata, a line for each key; nothing for none. */
-export function metadataFact(
-  fact: Fact,
-  label: string,
-  meta: Readonly<Record<string, string>>,
-): void {
-  const entries = Object.entries(meta);
-  if (entries.length > 0)
-    fact(label, undefined, (dd) => {
-      for (const [key, value] of entries) createDiv(dd, { text: `${key}: ${value}` });
-    });
-}
-
 /** A time zone as a chip, `Tokyo`, with its full name as the tooltip. */
 export function zoneChip(parent: HTMLElement, zone: string): HTMLElement {
   return createSpan(parent, {

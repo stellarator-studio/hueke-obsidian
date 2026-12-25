@@ -3,9 +3,11 @@
 
 import { t } from "../../../i18n";
 import { entityIndex } from "../../../ledger/memo";
+import { metadataName } from "../../../ledger/metadata";
 import { entityPlace } from "../../../ledger/place";
 import { createEl } from "../../dom";
 import { declaredFact, factList } from "../controls";
+import { metadataValue } from "../metadata";
 import type { PageContext } from "../page";
 
 /** The entity's declaration; an entity only used is said to be undeclared. Unknown, nothing. */
@@ -15,7 +17,10 @@ export function entityFacts(c: PageContext, el: HTMLElement, id: string): void {
   const fact = factList(createEl(el, "dl", { cls: "hueke-facts hueke-entity-facts" }));
   fact(t("transaction.id"), `@${entity.id}`);
   fact(t("entity.displayName"), entity.displayName);
-  for (const [key, value] of Object.entries(entity.meta)) fact(key, value);
+  for (const [key, value] of Object.entries(entity.meta))
+    fact(metadataName(c.ledger, c.ledger.root, key), undefined, (dd) => {
+      metadataValue(c, dd, c.ledger.root, key, value);
+    });
   const place = entityPlace(c.ledger, entity);
   declaredFact(fact, c.host, t("transaction.source"), place, t("entity.undeclared"), () => {
     c.popup({ kind: "declareForm", seed: { kind: "entity", id } });

@@ -12,6 +12,7 @@ import { createDiv, createEl, createSpan, activatable } from "../dom";
 import { balanceLink } from "../host";
 import { accountMarker } from "../../ledger/tree";
 import { amountText } from "./controls";
+import { metadataFacts } from "./metadata";
 import type { PageContext, PopupContent } from "./page";
 import { inlineFacts, noteBlock, readForm, readRow, timeInto } from "./read-form";
 import { entityTexts, sourceLink } from "./transaction";
@@ -71,11 +72,9 @@ export class BalanceDetails implements PopupContent {
       readRow(form, (field) => {
         entityTexts(c, field(t("transaction.entities")), [{ role: "person", entity }]);
       });
-    const meta = Object.entries(b.meta);
-    if (meta.length > 0)
+    if (Object.keys(b.meta).length > 0)
       readRow(form, (field) => {
-        const facts = inlineFacts(field(t("form.meta")));
-        for (const [key, value] of meta) facts.text(key, value);
+        metadataFacts(c, inlineFacts(field(t("form.meta"))), b.source, b.meta);
       });
 
     // No postings: the asserted account in their place, opening it at this Balance.

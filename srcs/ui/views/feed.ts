@@ -62,6 +62,7 @@ import {
   type Headline,
 } from "../../ledger/sides";
 import { metaFields } from "../../ledger/account";
+import { metadataName } from "../../ledger/metadata";
 import { accountMarker } from "../../ledger/tree";
 import type { Order, PageContext } from "./page";
 import {
@@ -701,7 +702,10 @@ export function postingCard(
       o.current,
     ),
     title: transactionTitle(c.ledger, r.transaction),
-    fields: metaFields(r.transaction, r.posting, o.metaKeys ?? []),
+    fields: metaFields(r.transaction, r.posting, o.metaKeys ?? []).map((f) => ({
+      ...f,
+      name: metadataName(c.ledger, r.transaction.source, f.key),
+    })),
     note: postingCardNotes(c.ledger, r.transaction, r.posting).join(" · "),
     ...withPrice(r.posting, c.show, groupOf(c.ledger, r.transaction) !== undefined),
     entities: entityChips(c, postingReferences(r.transaction, r.posting)),

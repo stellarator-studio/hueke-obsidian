@@ -18,9 +18,9 @@ import {
   dialogHeading,
   factList,
   linkTo,
-  metadataFact,
   table,
 } from "../controls";
+import { metadataFact } from "../metadata";
 import type { PageContext, PopupContent } from "../page";
 import { statementName } from "../reconcile/account";
 
@@ -88,7 +88,7 @@ export class AccountInfo implements PopupContent {
         });
       });
     if (details.viewMeta.length > 0) fact(t("accountInfo.viewMeta"), details.viewMeta.join(", "));
-    metadataFact(fact, t("accountInfo.metadata"), account.meta);
+    metadataFact(c, fact, t("accountInfo.metadata"), account.meta);
 
     const billing = account.statement;
     if (billing)

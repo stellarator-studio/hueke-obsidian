@@ -38,6 +38,8 @@ import {
   type LineParts,
 } from "../../ledger/breakdown-lines";
 import { today } from "../../ledger/calendar";
+import { movedDocument } from "../../ledger/documents";
+import { isFileKey, metadataKey, metadataName, misfit } from "../../ledger/metadata";
 import { transactionIndex } from "../../ledger/memo";
 import {
   periodRecord,
@@ -123,9 +125,9 @@ import {
 import {
   accountChoice,
   commodityItems,
+  metaItems,
   lineNameItems,
   metaKeyItems,
-  metaValueItems,
 } from "./form-items";
 import type { PageContext, PopupContent } from "./page";
 import type { PickerItem } from "./pickers/items";
@@ -335,7 +337,7 @@ export class TransactionForm implements PopupContent {
       ...(this.#seed.mode !== "edit" && {
         file: this.#file,
         onFile: (file: string) => {
-          this.#file = file;
+          this.#moveTo(c, file);
         },
       }),
       hint: () => {
@@ -587,7 +589,7 @@ export class TransactionForm implements PopupContent {
     this.#noteUnder("tags", form);
     const meta = formField(formRow(form), t("form.meta"), true);
     this.#drawMeta(c, meta.row, slot(adds), this.#meta);
-    this.#check("meta", meta, () => metaProblem(c.ledger, this.#meta));
+    this.#check("meta", meta, () => metaProblem(c.ledger, this.#source(c.ledger), this.#meta));
   }
 
   /**
@@ -662,7 +664,9 @@ export class TransactionForm implements PopupContent {
         key: meta.key,
         value: meta.value,
         keys: () => metaKeyItems(c.ledger),
-        values: (key) => metaValueItems(c.ledger, key),
+        values: (key) => metaItems(c, this.#source(c.ledger), key),
+        name: (key) => metadataName(c.ledger, this.#source(c.ledger), key),
+        listed: (key) => metadataKey(c.ledger, this.#source(c.ledger), key)?.choices !== undefined,
         onChange: (key, value) => {
           meta.key = key;
           meta.value = value;
@@ -1066,7 +1070,7 @@ export class TransactionForm implements PopupContent {
     );
     this.#drawMeta(
       c,
-      part("", () => metaProblem(ledger, row.meta)),
+      part("", () => metaProblem(ledger, this.#source(ledger), row.meta)),
       slot(adds),
       row.meta,
     );
@@ -1109,6 +1113,26 @@ export class TransactionForm implements PopupContent {
     );
   }
 
+  /** The module the transaction is written in, or will be. */
+  #source(ledger: Hueke): string {
+    const written =
+      this.#seed.mode === "edit" ? transactionIndex(ledger).get(this.#seed.id) : undefined;
+    return written?.origin ? written.source : this.#file;
+  }
+
+  /** Writes to another module, from which the documents named are found by other paths. */
+  #moveTo(c: PageContext, file: string): void {
+    let moved = false;
+    for (const meta of [this.#meta, ...this.#rows.map((r) => r.meta)].flat()) {
+      if (!isFileKey(c.ledger, this.#file, meta.key)) continue;
+      const value = movedDocument(this.#file, file, meta.value, (path) => c.host.hasFile(path));
+      moved ||= value !== meta.value;
+      meta.value = value;
+    }
+    this.#file = file;
+    if (moved) c.redraw();
+  }
+
   /** The transaction the form changes or copies; of a period without one, the one planned. */
   #subject(ledger: Hueke, seed: Exclude<FormSeed, { mode: "new" }>): Transaction | undefined {
     const written = transactionIndex(ledger).get(seed.id);
@@ -1130,7 +1154,7 @@ export class TransactionForm implements PopupContent {
       return true;
     }
     const derived = this.#subject(ledger, this.#seed);
-    const origin = derived && recordOf(ledger, derived);
+    const origin = derived && recordOf(ledger, derived, this.#file);
     if (!derived || !origin) return false;
     // The commodity each written posting is in, for an amount written with a prefix alias.
     const commodities = new Map(
@@ -1138,7 +1162,7 @@ export class TransactionForm implements PopupContent {
     );
     const row = (p: PostingData, kept: PostingData): Row =>
       this.#rowFrom(c, p, kept, commodities.get(p));
-    if (this.#seed.mode === "edit") this.#rule = rulePeriod(ledger, derived);
+    if (this.#seed.mode === "edit") this.#rule = rulePeriod(ledger, derived, this.#file);
     this.#description = origin.description ?? "";
     // A copy keeps what the transaction says, not what makes it this one: its ID, or tags of other
     // scopes, such as a refund's, which name this one's records.
@@ -1354,7 +1378,7 @@ export class TransactionForm implements PopupContent {
     if (this.#seed.mode === "edit") {
       // After a reload the ID may name another transaction, or this one changed in its file.
       const tx = this.#subject(c.ledger, this.#seed);
-      const now = tx && recordOf(c.ledger, tx);
+      const now = tx && recordOf(c.ledger, tx, this.#file);
       if (JSON.stringify(now) !== JSON.stringify(this.#origin)) throw new Error(t("form.stale"));
       // Nothing is written yet of a period Core posted.
       if (tx && !tx.origin) return addTransaction(c.ledger, { source: this.#file, transaction });
@@ -1537,10 +1561,17 @@ function linesProblem(c: PageContext, row: Row): string | undefined {
   );
 }
 
-const metaProblem = (ledger: Hueke, metas: readonly Meta[]): string | undefined =>
-  metas.some((m) => !isBlankMeta(m) && !isWritableMeta(ledger, m.key, m.value))
-    ? t("form.meta.badKey")
-    : undefined;
+/** Why metadata written in the module at `source` cannot be read, or does not fit its key's type. */
+function metaProblem(ledger: Hueke, source: string, metas: readonly Meta[]): string | undefined {
+  const written = metas.filter((m) => !isBlankMeta(m));
+  if (written.some((m) => !isWritableMeta(ledger, m.key, m.value))) return t("form.meta.badKey");
+  for (const { key, value } of written) {
+    const type = misfit(ledger, source, key, value)?.type;
+    if (type !== undefined)
+      return t(`form.meta.misfit.${type}`, { name: metadataName(ledger, source, key) });
+  }
+  return undefined;
+}
 
 /** Comments as the form holds them; none when they are unchanged, and stay as written. */
 const commentNow = (

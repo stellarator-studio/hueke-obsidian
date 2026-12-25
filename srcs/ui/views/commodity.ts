@@ -8,7 +8,8 @@ import { t } from "../../i18n";
 import { commodityDetails, type CommodityDetails } from "../../ledger/commodity";
 import { activatable, createDiv, createEl, createSpan } from "../dom";
 import { commodityLink } from "../host";
-import { declaredFact, diagnosticLine, dialogHeading, factList, metadataFact } from "./controls";
+import { declaredFact, diagnosticLine, dialogHeading, factList } from "./controls";
+import { metadataFact } from "./metadata";
 import type { PageContext, PopupContent } from "./page";
 import { CommodityPrices } from "./prices";
 import { CommodityTrades } from "./trades";
@@ -75,7 +76,7 @@ export class CommodityInfo implements PopupContent {
           )
           .join(", "),
       );
-    metadataFact(fact, t("commodity.metadata"), commodity.meta);
+    metadataFact(c, fact, t("commodity.metadata"), commodity.meta);
     fact(t("commodity.transactions"), undefined, (dd) => {
       const text = t("transactions.count", { count: details.transactions });
       if (details.transactions === 0) {

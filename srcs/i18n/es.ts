@@ -785,6 +785,11 @@ export const es: Messages = {
   "form.meta.value": "Valor",
   "form.meta.badKey":
     "La clave de un metadato empieza por una letra y sigue con letras, cifras, _ y -.",
+  "form.meta.misfit.date": "{name} lleva una fecha, como 2026-10-12.",
+  "form.meta.misfit.number": "{name} lleva un número.",
+  "form.meta.misfit.file": "{name} lleva la ruta de un archivo o una dirección web.",
+  "form.meta.misfit.url": "{name} lleva una dirección web que empieza por http:// o https://.",
+  "form.meta.misfit.choice": "{name} lleva una de sus opciones.",
   "clock.hour": "Hora",
   "clock.minute": "Minuto",
   "form.rate.unit": "Por unidad",

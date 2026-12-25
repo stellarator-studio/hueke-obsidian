@@ -1044,6 +1044,23 @@ export const nan: Bilingual = {
     hani: "Metadata 的名愛用字母抑是漢字起頭，後壁會使有數字、_ 佮 -。",
     latn: "Metadata ê miâ ài iōng jī-bú ia̍h-sī hàn-jī khí-thâu, āu-piah ē-sái ū sòo-jī, _ kah -.",
   },
+  "form.meta.misfit.date": {
+    hani: "{name} 愛寫時間，像 2026-10-12。",
+    latn: "{name} ài siá sî-kan, tshiūnn 2026-10-12.",
+  },
+  "form.meta.misfit.number": { hani: "{name} 愛寫數字。", latn: "{name} ài siá sòo-jī." },
+  "form.meta.misfit.file": {
+    hani: "{name} 愛寫檔案的路徑抑是網址。",
+    latn: "{name} ài siá tóng-àn ê lōo-kìng ia̍h-sī bāng-tsí.",
+  },
+  "form.meta.misfit.url": {
+    hani: "{name} 愛寫網址，用 http:// 抑是 https:// 起頭。",
+    latn: "{name} ài siá bāng-tsí, iōng http:// ia̍h-sī https:// khí-thâu.",
+  },
+  "form.meta.misfit.choice": {
+    hani: "{name} 愛對選項內底揀。",
+    latn: "{name} ài tuì suán-hāng lāi-té kíng.",
+  },
   "clock.hour": { hani: "點", latn: "Tiám" },
   "clock.minute": { hani: "分", latn: "Hun" },
   "form.rate.unit": { hani: "每單位", latn: "Muí tan-uī" },

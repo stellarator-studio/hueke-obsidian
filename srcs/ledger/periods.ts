@@ -17,6 +17,7 @@ import {
   type Hueke,
   type Installment,
   type ItemChild,
+  type Note,
   type Occurrence,
   type Posting,
   type PostingData,
@@ -28,6 +29,8 @@ import {
   type Transaction,
   type TransactionData,
 } from "@hueke/hueke";
+import { movedDocument } from "./documents";
+import { isFileKey } from "./metadata";
 import { amountParts, balanceOf, readAmount } from "./input";
 import { isWritable } from "./write";
 
@@ -145,13 +148,40 @@ export function overrideOf(
   return [selector, param, line.key === "skip" ? "" : value.join(" ")];
 }
 
-/** What the rule of a transaction says of its period; undefined when it is no period of one. */
-export function rulePeriod(ledger: Hueke, tx: Transaction): RulePeriod | undefined {
+/** The lines rewritten for another module, by that module: the same object every time. */
+const linesIn = new WeakMap<PostingData, Map<string, PostingData>>();
+
+/** A rule's line as the module at `to` writes it: the files it names are found from there. */
+function lineIn(ledger: Hueke, line: PostingData, from: string, to: string): PostingData {
+  const known = linesIn.get(line)?.get(to);
+  if (known) return known;
+  const moved = (note: Note): Note =>
+    note.kind === "meta" && isFileKey(ledger, from, note.key)
+      ? { ...note, value: movedDocument(from, to, note.value, () => true) }
+      : note;
+  const next: PostingData = {
+    ...line,
+    ...(line.trailer && { trailer: moved(line.trailer) }),
+    lines: line.lines.map((l) => (l.kind === "note" ? { ...l, note: moved(l.note) } : l)),
+  };
+  // The line itself while nothing of it changes.
+  if (JSON.stringify(next) === JSON.stringify(line)) return line;
+  linesIn.set(line, (linesIn.get(line) ?? new Map<string, PostingData>()).set(to, next));
+  return next;
+}
+
+/**
+ * What the rule of a transaction says of its period, as written in the transaction's module, or in
+ * `file` while nothing is written of it; undefined when it is no period of one.
+ */
+export function rulePeriod(ledger: Hueke, tx: Transaction, file?: string): RulePeriod | undefined {
   const rule = ruleOf(ledger, tx);
   if (!rule) return undefined;
   const declared = declarationOf(ledger, rule);
   const made = ruled(ledger, rule, tx.effective.localDate);
   if (!declared || !made) return undefined;
+  const from = rule.record.source;
+  const to = tx.origin ? tx.source : (file ?? from);
   const base = rule.kind === "schedule" ? rule.record.postings : [];
   const sameLine =
     (line: PostingData) =>
@@ -165,10 +195,11 @@ export function rulePeriod(ledger: Hueke, tx: Transaction): RulePeriod | undefin
     const changed =
       line.amount !== undefined &&
       (usual.value !== p.amount.value || usual.commodity !== p.amount.commodity);
-    if (!line.slot && !changed) return [{ line, amount: p.amount }];
+    const own = lineIn(ledger, line, from, to);
+    if (!line.slot && !changed) return [{ line: own, amount: p.amount }];
     const value = p.amount.value.replace(".", ledger.settings.decimalMark);
     const amount = `${value.includes("/") ? `(${value})` : value} ${p.amount.commodity}`;
-    return [{ line: { ...withoutSlot(line), amount }, amount: p.amount }];
+    return [{ line: { ...withoutSlot(own), amount }, amount: p.amount }];
   });
   return {
     rule,
@@ -188,9 +219,13 @@ export function rulePeriod(ledger: Hueke, tx: Transaction): RulePeriod | undefin
  * The transaction of a period Core posted, or of one only planned, as it would be written in full,
  * not marked.
  */
-const writtenPeriod = (ledger: Hueke, tx: Transaction): TransactionData | undefined =>
+const writtenPeriod = (
+  ledger: Hueke,
+  tx: Transaction,
+  file: string | undefined,
+): TransactionData | undefined =>
   isPosted(tx) || (!tx.origin && tx.occurrence === "planned")
-    ? rulePeriod(ledger, tx)?.record
+    ? rulePeriod(ledger, tx, file)?.record
     : undefined;
 
 /** Whether a transaction is written with only what differs from its rule, and Core took the rest. */
@@ -199,11 +234,16 @@ const isPartial = (tx: Transaction): boolean =>
 
 /**
  * What a transaction is written as; for a period Core posted, what it would be written as; and for
- * one that writes only what differs from its rule, the whole of it.
+ * one that writes only what differs from its rule, the whole of it. `file` is the module a period
+ * not written yet goes to.
  */
-export function recordOf(ledger: Hueke, tx: Transaction): TransactionData | undefined {
+export function recordOf(
+  ledger: Hueke,
+  tx: Transaction,
+  file?: string,
+): TransactionData | undefined {
   const { origin } = tx;
-  if (!origin) return writtenPeriod(ledger, tx);
+  if (!origin) return writtenPeriod(ledger, tx, file);
   if (!isPartial(tx)) return origin;
   const rule = rulePeriod(ledger, tx)?.record;
   if (!rule) return origin;
@@ -299,8 +339,8 @@ function add(ledger: Hueke, source: string, transaction: TransactionData): TextP
   return [addTransaction(ledger, { source, transaction })];
 }
 
-function period(ledger: Hueke, tx: Transaction): TransactionData {
-  const written = recordOf(ledger, tx);
+function period(ledger: Hueke, tx: Transaction, file: string): TransactionData {
+  const written = recordOf(ledger, tx, file);
   if (!written) throw new Error(`${tx.id} is no longer a period of its rule`);
   return written;
 }
@@ -337,7 +377,7 @@ export function markPatches(
     return markStatus(ledger, { ids: [id], status });
   }
   if (status === "none") return [];
-  const record = period(ledger, tx);
+  const record = period(ledger, tx, file);
   const transaction: TransactionData =
     posting === undefined ? { ...record, mark: "*" } : withCleared(record, tx, [posting]);
   return posted
@@ -362,7 +402,7 @@ export function clearPatches(
   const posted: TransactionData[] = [];
   const patches = ids.length === 0 ? [] : markStatus(ledger, { ids, status: "cleared" });
   for (const [tx, postings] of ruled) {
-    const transaction = withCleared(period(ledger, tx), tx, postings);
+    const transaction = withCleared(period(ledger, tx, file), tx, postings);
     if (isPosted(tx)) posted.push(transaction);
     else patches.push(replaceTransaction(ledger, { id: tx.id, transaction }));
   }
@@ -380,7 +420,7 @@ export function occurrencePatches(
   if (!isPosted(tx)) return setOccurrence(ledger, { id: tx.id, occurrence });
   if (occurrence === "occurred") return [];
   return add(ledger, file, {
-    ...period(ledger, tx),
+    ...period(ledger, tx, file),
     mark: occurrence === "planned" ? "!" : "#",
   });
 }

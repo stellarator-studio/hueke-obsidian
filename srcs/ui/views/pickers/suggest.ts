@@ -14,7 +14,10 @@ interface SuggestOptions {
   /** What the text is, also shown while it is empty. */
   readonly label: string;
   readonly cls?: string;
-  /** Only a listed value will do, such as a time zone: Enter takes the first one found. */
+  /**
+   * Only a listed value will do, such as a time zone: Enter takes the one typed, else the first
+   * found.
+   */
   readonly listed?: boolean;
   /** An example of the text, shown while it is empty in place of what it is. */
   readonly placeholder?: string;
@@ -89,7 +92,11 @@ export function suggestInput(parent: HTMLElement, o: SuggestOptions): HTMLInputE
       return row;
     });
     if (o.listed && query !== "") {
-      at = 0;
+      // The value typed in full, though others have it in them.
+      at = Math.max(
+        0,
+        found.findIndex((i) => i.id === query),
+      );
       rows[at]?.classList.add("is-at");
     }
     const was = !drop.hidden;

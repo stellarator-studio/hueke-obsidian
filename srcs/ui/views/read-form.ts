@@ -39,7 +39,7 @@ export function noteBlock(el: HTMLElement, comments: readonly string[]): void {
   if (comments.length > 0) createDiv(el, { cls: "hueke-note-block", text: comments.join("\n") });
 }
 
-interface InlineFacts {
+export interface InlineFacts {
   /** A fact with this name; returns where its value is drawn. */
   fact(name: string): HTMLElement;
   text(name: string, value: string): void;

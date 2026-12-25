@@ -6,7 +6,9 @@ import type { Hueke } from "@hueke/hueke";
 import { t } from "../../i18n";
 import { breakdownsByUse } from "../../ledger/breakdowns";
 import { rootRank } from "../../ledger/catalog";
+import { documentPath } from "../../ledger/documents";
 import { commoditiesByUse, halfWidth, metaKeys, metaValues } from "../../ledger/input";
+import { metadataKey } from "../../ledger/metadata";
 import { isBelow, obligationAccounts } from "../../ledger/navigation";
 import { accountMarker } from "../../ledger/tree";
 import type { Host } from "../host";
@@ -123,8 +125,41 @@ export function unitChip(
   });
 }
 
-/** The metadata keys the ledger uses. */
-export const metaKeyItems = (ledger: Hueke): PickerItem[] => metaKeys(ledger).map(counted);
+/** The metadata keys the ledger uses, then those it only knows, found by their names too. */
+export function metaKeyItems(ledger: Hueke): PickerItem[] {
+  const used = metaKeys(ledger);
+  const among = new Set(used.map(([key]) => key));
+  return [
+    ...used.map(counted),
+    ...ledger.metadataKeys
+      .filter((k) => !among.has(k.key))
+      .map(({ key }) => ({ id: key, label: key })),
+  ].map((item) => {
+    const name = metadataKey(ledger, ledger.root, item.id)?.displayName;
+    return name === undefined || name === item.id
+      ? item
+      : { ...item, title: `${item.id} · ${name}`, note: name };
+  });
+}
+
+/** What a value of a metadata key written in the module at `source` is chosen from. */
+export function metaItems(c: PageContext, source: string, key: string): readonly PickerItem[] {
+  const declared = metadataKey(c.ledger, source, key);
+  if (declared?.choices) return declared.choices.map((id) => ({ id, label: id }));
+  return declared?.type === "file" ? documentItems(c.host, source) : metaValueItems(c.ledger, key);
+}
+
+/** The files a document can name, as the module at `source` writes their paths. */
+export const documentItems = (host: Host, source: string): PickerItem[] =>
+  host.documents().map((path) => {
+    const name = path.lastIndexOf("/") + 1;
+    return {
+      id: documentPath(source, path),
+      label: path.slice(name),
+      title: path,
+      ...(name > 0 && { note: path.slice(0, name - 1) }),
+    };
+  });
 
 /** The values the ledger gives a metadata key; not those over several lines. */
 export const metaValueItems = (ledger: Hueke, key: string): PickerItem[] =>

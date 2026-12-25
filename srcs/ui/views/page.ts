@@ -112,6 +112,8 @@ export interface PageContext {
   open(link: PageLink): void;
   /** Opens a dialog over the page, above any open one. */
   popup(link: PopupLink): void;
+  /** Opens a file, such as a document; from a dialog, the dialogs close first. */
+  openFile(path: string): void;
   /** Draws the tab again after its state changed. */
   redraw(): void;
   /** Saves the tab's state after it changed with nothing to draw. */
@@ -815,6 +817,10 @@ export class LedgerPage extends LedgerPanel {
       show: this.presenter(entry),
       popup: (link) => {
         this.#popup(entry, link);
+      },
+      openFile: (path) => {
+        this.#closeDialogs();
+        this.host.openFile(path);
       },
       ...moves,
     };

@@ -6,6 +6,7 @@ import type { EditorView } from "@codemirror/view";
 import {
   addIcon,
   editorInfoField,
+  FileView,
   getLanguage,
   MarkdownView,
   normalizePath,
@@ -91,6 +92,14 @@ export default class HuekePlugin extends Plugin {
       activeRoot: () => this.activeRoot(),
       pageRoot: () => this.#pageRoot(),
       reveal: (place) => void this.reveal(place),
+      hasFile: (path) => this.app.vault.getFileByPath(path) !== null,
+      openFile: (path) => void this.#openFile(path),
+      documents: () =>
+        this.app.vault
+          .getFiles()
+          .filter((f) => !isLedgerPath(f.path))
+          .sort((a, b) => b.stat.mtime - a.stat.mtime)
+          .map((f) => f.path),
       openPage: (root, link) => void this.openView(LEDGER_VIEW, pageState(root, link)),
       openPopup: (root, link) => void this.#openPopup(root, link),
       openCatalog: () => void this.openCatalog(),
@@ -585,6 +594,30 @@ export default class HuekePlugin extends Plugin {
     const view = leaf.view;
     if (!(view instanceof MarkdownView) || place.line === undefined) return;
     await this.#edit(view, place.line, place.column);
+  }
+
+  /** Opens a file of the vault, in a tab already showing it when there is one. */
+  async #openFile(path: string): Promise<void> {
+    const file = this.app.vault.getFileByPath(path);
+    if (!file) return;
+    const { workspace } = this.app;
+    let leaf: WorkspaceLeaf | undefined;
+    workspace.iterateRootLeaves((l) => {
+      // A tab not shown since start-up is not loaded yet; its saved state has the file.
+      const shown = l.view instanceof FileView ? l.view.file?.path : l.getViewState().state?.file;
+      if (shown === path) leaf ??= l;
+    });
+    if (!leaf) {
+      leaf = workspace.getLeaf("tab");
+      await leaf.openFile(file);
+      // A kind Obsidian does not show opens in the system's program, and leaves the tab empty.
+      if (leaf.view.getViewType() === "empty") {
+        leaf.detach();
+        return;
+      }
+    }
+    await workspace.revealLeaf(leaf);
+    this.#closeDrawers();
   }
 
   /**

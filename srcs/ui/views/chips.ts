@@ -812,6 +812,10 @@ interface MetaChipOptions {
   /** The keys the ledger uses, and the values it gives one. */
   keys(): readonly PickerItem[];
   values(key: string): readonly PickerItem[];
+  /** The name a key is shown by. */
+  name(key: string): string;
+  /** Whether only the values listed for a key will do. */
+  listed(key: string): boolean;
   onChange(key: string, value: string): void;
 }
 
@@ -827,6 +831,12 @@ export function metaChip(parent: HTMLElement, o: MetaChipOptions): Place {
     o.onChange(key, value);
   };
   const fields = (el: HTMLElement, close: () => void): void => {
+    // Kept while the field is there: every file of a large vault is much to list at each letter.
+    let offered: { key: string; items: readonly PickerItem[] } | undefined;
+    const values = (): readonly PickerItem[] => {
+      if (offered?.key !== key) offered = { key, items: o.values(key) };
+      return offered.items;
+    };
     const typed = (): void => {
       set(halfWidth(name.value), text.value.trim());
     };
@@ -850,7 +860,11 @@ export function metaChip(parent: HTMLElement, o: MetaChipOptions): Place {
           value,
           label,
           cls,
-          items: () => o.values(key),
+          // The key may change while this is there.
+          get listed() {
+            return o.listed(key);
+          },
+          items: values,
           onInput: typed,
           onChoose: close,
         });
@@ -872,7 +886,8 @@ export function metaChip(parent: HTMLElement, o: MetaChipOptions): Place {
   };
   const chips = (p: InnerPlace): void => {
     if (key === "" && value === "") return;
-    valueChip(p.box, `${key}: ${value}`, {
+    valueChip(p.box, `${o.name(key)}: ${value}`, {
+      title: `${key}: ${value}`,
       edit: () => {
         place.open();
       },

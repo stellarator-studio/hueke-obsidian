@@ -38,6 +38,7 @@ import { accountOpener, groupChip, periodKind, subjectMark } from "./feed";
 import { definedAnchor, isEvent, isWrittenId, membersOf } from "../../ledger/events";
 import { kindChip, linkMark, type CardKind } from "./timeline";
 import { anchorOfKey, keyOfPrimary, primaryOfKey, tagKey, tagText } from "../../ledger/tags";
+import { metadataFacts } from "./metadata";
 import type { PageContext, PopupContent } from "./page";
 import { inlineFacts, noteBlock, readForm, readRow, timeInto } from "./read-form";
 import { statusIcon } from "./status";
@@ -414,10 +415,8 @@ function details(
     tagChips(c, tags, tx.tags);
   });
   readRow(form, (field) => {
-    const meta = Object.entries(tx.meta);
-    if (meta.length === 0) return;
-    const facts = inlineFacts(field(t("form.meta")));
-    for (const [key, value] of meta) facts.text(key, value);
+    if (Object.keys(tx.meta).length > 0)
+      metadataFacts(c, inlineFacts(field(t("form.meta"))), tx.source, tx.meta);
   });
 
   createEl(form, "h4", { text: t("transaction.postings") });
@@ -463,7 +462,11 @@ function posting(c: PageContext, el: HTMLElement, tx: Transaction, p: Posting): 
   const facts = inlineFacts(box);
   if (p.price) amountInto(facts.fact(t("transaction.price")), show.amount(p.price));
   if (p.cost) amountInto(facts.fact(t("transaction.cost")), show.amount(p.cost));
-  for (const [key, value] of Object.entries(p.meta)) facts.text(key, value);
+  // Of a payment shown with the transaction it pays, a posting is written in the payment's module;
+  // one a written period takes from its rule, in the rule's.
+  const own = transactionIndex(ledger).get(p.transaction) ?? tx;
+  const rule = own.origin && !p.origin ? ruleOf(ledger, own) : undefined;
+  metadataFacts(c, facts, rule?.record.source ?? own.source, p.meta);
   if (isWrittenId(p.id)) facts.text(t("transaction.id"), `%${p.id}`);
   facts.end();
   if (p.breakdown.length > 0) breakdown(box, p.breakdown, show, p.account);

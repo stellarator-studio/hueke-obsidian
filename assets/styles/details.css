@@ -65,6 +65,16 @@
   height: 14px;
 }
 
+/* A document: a link anywhere it breaks, and what is said of one not there. */
+.hueke-document {
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.hueke-document-missing {
+  color: var(--text-faint);
+}
+
 .hueke-facts {
   display: grid;
   grid-template-columns: max-content 1fr;

@@ -209,6 +209,12 @@ export interface Host {
   pageRoot(): string | undefined;
   /** Shows a ledger file at a place. */
   reveal(place: Place): void;
+  /** Whether there is a file at a path, such as a document a record names. */
+  hasFile(path: string): boolean;
+  /** Opens a file of any kind, in the platform's own way for it. */
+  openFile(path: string): void;
+  /** The paths of the files that are not ledger files, those changed last first. */
+  documents(): readonly string[];
   /** Opens the ledger page of a ledger at a tab, as a step of its history. */
   openPage(root: string, link: PageLink): void;
   /**
