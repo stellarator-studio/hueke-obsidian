@@ -1,5 +1,7 @@
+import { check } from "@hueke/hueke";
 import { describe, expect, it } from "vitest";
-import { isFileKey, metadataName, misfit } from "../../srcs/ledger/metadata";
+import { catalog } from "../../srcs/ledger/catalog";
+import { isFileKey, metadataDetails, metadataName, misfit } from "../../srcs/ledger/metadata";
 import { metaKeyItems } from "../../srcs/ui/views/form-items";
 import { ledger } from "../helpers";
 
@@ -67,5 +69,49 @@ describe("declared keys", () => {
       ["channel", undefined],
       ["scan", undefined],
     ]);
+  });
+  it("have their display names in the catalog", () => {
+    expect(catalog(h).metadata).toContainEqual({
+      key: "issued",
+      displayName: "Issued on",
+      count: 1,
+    });
+  });
+});
+
+describe("metadataDetails", () => {
+  const h = ledger(`${TEXT}
+2026-10-13 * "Coffee"
+    ;; channel: atm
+    ;; place: Taipei
+    Expenses:Food  80 NTD
+        ;; channel: ATM
+    Assets:Cash
+        ;; channel: ATM
+`);
+  const details = (key: string) => metadataDetails(h, check(h), key);
+
+  it("tells where a key is declared, and the values written, those written most first", () => {
+    const found = details("channel");
+    expect(found?.place).toMatchObject({ source: "main.hueke", line: 7 });
+    expect(found?.key).toMatchObject({ type: "choice", choices: ["ATM"] });
+    expect(found?.count).toBe(3);
+    expect(found?.values.map((v) => [v.value, v.count, v.misfit()])).toEqual([
+      ["ATM", 2, false],
+      ["atm", 1, true],
+    ]);
+  });
+
+  it("knows a key declared and not used, one used and not declared, and the built-in one", () => {
+    expect(details("rate")).toMatchObject({ count: 0, values: [], builtin: false });
+    expect(details("place")).toMatchObject({ key: { key: "place" }, count: 1 });
+    expect(details("place")?.place).toBeUndefined();
+    expect(details("document")).toMatchObject({ builtin: true, key: { type: "file" } });
+    expect(details("gone")).toBeUndefined();
+  });
+
+  it("is listed in the catalog before it is used", () => {
+    expect(catalog(h).metadata).toContainEqual({ key: "rate", count: 0 });
+    expect(catalog(h).metadata.map((m) => m.key)).not.toContain("document");
   });
 });

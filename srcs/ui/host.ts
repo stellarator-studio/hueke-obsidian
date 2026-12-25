@@ -61,7 +61,8 @@ export type TimelineFocus = { readonly balance: number } | { readonly posting: s
 /**
  * What a dialog over the ledger page shows: one transaction, one Balance assertion with no
  * transaction, by its place in the ledger's Balances, the records linked to a subject, the
- * ledger's settings, one commodity, one account, or a form that writes a record or a declaration.
+ * ledger's settings, one commodity, one account, one metadata key, or a form that writes a record
+ * or a declaration.
  */
 export type PopupLink =
   | { readonly kind: "transaction"; readonly id: string }
@@ -70,6 +71,7 @@ export type PopupLink =
   | { readonly kind: "options" }
   | { readonly kind: "commodity"; readonly id: string }
   | { readonly kind: "account"; readonly id: string }
+  | { readonly kind: "metadata"; readonly key: string }
   | { readonly kind: "form"; readonly seed: FormSeed }
   | { readonly kind: "balanceForm"; readonly seed: BalanceSeed }
   | { readonly kind: "accountForm"; readonly seed: AccountSeed }
@@ -95,10 +97,11 @@ export type FormSeed =
   | { readonly mode: "refund"; readonly id: string };
 
 /**
- * What the form of a commodity's or an entity's declaration starts from: its ID, when it is used.
+ * What the form of a commodity's, an entity's or a metadata key's declaration starts from: its ID,
+ * or the key, when it is used.
  */
 export interface DeclareSeed {
-  readonly kind: "commodity" | "entity";
+  readonly kind: "commodity" | "entity" | "metadata";
   readonly id?: string;
 }
 

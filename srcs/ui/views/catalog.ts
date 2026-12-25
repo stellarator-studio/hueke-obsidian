@@ -7,9 +7,9 @@
 // its own, as Obsidian's mobile app does, the kinds and the search are in that menu instead of the
 // header, and the kind listed is named above the list. Meant for a sidebar. A click on an account
 // opens it in the ledger page's account tab; a click on a file, or on a line the text search found,
-// opens it in the editor; a click on a commodity opens its dialog over the ledger page; a click on
-// another entry opens the query tab with it as the one condition: the catalog is where the ledger's
-// things are found, and the condition panel narrows them.
+// opens it in the editor; a click on a commodity or a metadata key opens its dialog over the
+// ledger page; a click on another entry opens the query tab with it as the one condition: the
+// catalog is where the ledger's things are found, and the condition panel narrows them.
 // The catalog has no choice of ledger: it shows the ledger the ledger page shows, so the two stay
 // on the same ledger, and the active file's when no page is open.
 
@@ -68,6 +68,7 @@ const NEW: Readonly<
     text: "declare.commodity",
     link: { kind: "declareForm", seed: { kind: "commodity" } },
   },
+  metadata: { text: "declare.metadata", link: { kind: "declareForm", seed: { kind: "metadata" } } },
 };
 
 /**
@@ -349,12 +350,16 @@ export class CatalogView extends LedgerPanel {
               this.host.openPage(root, tagLink(x.key));
             },
           })),
-      // Metadata keys are only listed, with how often each is written; nothing opens them yet.
+      // Each key with how often it is written.
       metadata: () =>
         c.metadata.map((m) => ({
           key: `meta:${m.key}`,
-          label: m.key,
-          aside: `(${String(m.count)})`,
+          label: m.displayName ?? m.key,
+          title: m.key,
+          aside: `${m.displayName === undefined ? "" : `${m.key} `}(${String(m.count)})`,
+          onOpen: () => {
+            this.host.openPopup(root, { kind: "metadata", key: m.key });
+          },
         })),
       // Each name with how many lines have it; it opens the query on its lines.
       breakdowns: () =>

@@ -36,3 +36,25 @@ span.hueke-commodity-note {
 .hueke-price-adjust input {
   width: 9em;
 }
+
+/* The metadata dialog's values: each with how many times it is written at the end of its line. */
+.hueke-metadata-value {
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-4-2);
+  padding: var(--size-2-2) 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.hueke-metadata-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.hueke-metadata-misfit {
+  flex: 0 0 auto;
+  color: var(--hueke-warning);
+  font-size: var(--font-ui-smaller);
+}

@@ -941,6 +941,7 @@ describe("CatalogView declarations", () => {
     ["accounts", "accountForm.new", { kind: "accountForm", seed: {} }],
     ["entities", "declare.entity", { kind: "declareForm", seed: { kind: "entity" } }],
     ["commodities", "declare.commodity", { kind: "declareForm", seed: { kind: "commodity" } }],
+    ["metadata", "declare.metadata", { kind: "declareForm", seed: { kind: "metadata" } }],
     ["files", undefined, undefined],
   ] as const)("offers a new one before the %s, except in a search", async (kind, text, link) => {
     const store = new LedgerStore(

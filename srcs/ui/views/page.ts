@@ -30,6 +30,7 @@ import { CalendarTab } from "./calendar";
 import { CommodityInfo } from "./commodity";
 import { conditionChips, conditionPanel } from "./conditions";
 import { DiagnosticsTab } from "./diagnostics";
+import { MetadataInfo } from "./metadata-info";
 import { LinkedRecords } from "./linked";
 import { LedgerOptions } from "./options";
 import {
@@ -1052,6 +1053,8 @@ function popupContent(link: PopupLink): PopupContent {
       return new CommodityInfo(link.id);
     case "account":
       return new AccountInfo(link.id);
+    case "metadata":
+      return new MetadataInfo(link.key);
     case "form":
       return new TransactionForm(link.seed);
     case "balanceForm":

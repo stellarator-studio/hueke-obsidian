@@ -1,28 +1,41 @@
-// The form that declares a commodity or an entity, in a dialog over the page: a new one, from the
-// catalog, or one the ledger uses without a declaration, from where that is said. Its ID, display
-// name and, for a commodity, its precision, an alias and whether it is counted one by one. Core
-// writes the declaration to the root module, where declarations take effect.
+// The form that declares a commodity, an entity or a metadata key, in a dialog over the page: a
+// new one, from the catalog, or one the ledger uses without a declaration, from where that is
+// said. Its ID, display name and, for a commodity, its precision, an alias and whether it is
+// counted one by one; for a key, the type of its values, and what a choice is among. Core writes
+// the declaration to the root module, where declarations take effect.
 
-import { addRecords, serialize, type DeclarationData, type PropertyLine } from "@hueke/hueke";
+import {
+  addRecords,
+  serialize,
+  type DeclarationData,
+  type MetadataType,
+  type PropertyLine,
+} from "@hueke/hueke";
 import { t } from "../../i18n";
 import { halfWidth } from "../../ledger/input";
 import { property } from "../../ledger/lines";
 import { entityIndex } from "../../ledger/memo";
+import { builtinType, METADATA_TYPES } from "../../ledger/metadata";
 import { createDiv, createEl } from "../dom";
 import type { DeclareSeed } from "../host";
 import { icon } from "../icons";
-import { flagChip, menuChip, textChip } from "./chips";
+import { addText, chipField, flagChip, menuChip, textChip } from "./chips";
 import { FormFoot, formField, formHeading, formRow, recordProblem, type Field } from "./form-foot";
+import { metaValueItems } from "./form-items";
+import { TYPE_NAMES } from "./metadata-info";
 import type { PageContext, PopupContent } from "./page";
+import type { PickerItem } from "./pickers/items";
 
 /** What each kind is called, and what its ID is. */
 const HEADINGS = {
   commodity: "commodity.title",
   entity: "transaction.entities",
+  metadata: "catalog.metadata",
 } as const;
 const LABELS = {
   commodity: "declare.code",
   entity: "transaction.id",
+  metadata: "form.meta.key",
 } as const;
 
 export class DeclareForm implements PopupContent {
@@ -32,11 +45,15 @@ export class DeclareForm implements PopupContent {
   #alias = "";
   #position: "prefix" | "suffix" = "prefix";
   #item = false;
+  #type: MetadataType | "" = "";
+  #choices: readonly string[] = [];
   readonly #foot = new FormFoot();
   #ready = false;
 
   constructor(readonly seed: DeclareSeed) {
     this.#id = seed.id ?? "";
+    // A built-in key keeps its type, so it is not said to take any text.
+    if (seed.kind === "metadata") this.#type = builtinType(this.#id) ?? "";
   }
 
   title(): string {
@@ -75,6 +92,7 @@ export class DeclareForm implements PopupContent {
       },
     });
     const told = kind === "commodity" ? this.#drawCommodity(c, fields) : [];
+    if (kind === "metadata") this.#drawMetadata(c, fields);
     this.#foot.draw(c, form, {
       // Declarations take effect in the root alone.
       file: ledger.root,
@@ -93,7 +111,8 @@ export class DeclareForm implements PopupContent {
         });
         return [problem, ...others].some((x) => x !== undefined);
       },
-      unfilled: () => this.#id === "",
+      // Core takes no choice without what it is among.
+      unfilled: () => this.#id === "" || (this.#type === "choice" && this.#choices.length === 0),
       patch: () => addRecords(c.ledger, { source: c.ledger.root, records: [this.#record()] }),
     });
     if (this.#ready) return;
@@ -159,13 +178,52 @@ export class DeclareForm implements PopupContent {
     ];
   }
 
+  /** What only a metadata key has: its type, and once that is a choice, what it is among. */
+  #drawMetadata(c: PageContext, fields: HTMLElement): void {
+    const type = formField(fields, t("metadataInfo.type"));
+    const among = createDiv(fields);
+    among.hidden = this.#type !== "choice";
+    menuChip<MetadataType | "">(type.row, c.host, {
+      choices: [
+        { value: "", title: t("metadataInfo.type.text") },
+        ...METADATA_TYPES.map((x) => ({ value: x, title: t(TYPE_NAMES[x]) })),
+      ],
+      value: this.#type,
+      field: t("metadataInfo.type"),
+      always: true,
+      onChange: (v) => {
+        this.#type = v;
+        among.hidden = v !== "choice";
+        this.#foot.changed();
+      },
+    });
+    const name = t("metadataInfo.choices");
+    const used = (): readonly PickerItem[] => metaValueItems(c.ledger, this.#id);
+    chipField(formField(among, name).row, {
+      // What the ledger already writes for the key, to choose from.
+      get items() {
+        return used();
+      },
+      selected: this.#choices,
+      add: addText(name),
+      sheet: name,
+      onChange: (v) => {
+        this.#choices = v;
+        this.#foot.changed();
+      },
+    });
+  }
+
   /** Whether the ledger already declares it: used alone, it can still be declared. */
   #declared(c: PageContext): boolean {
+    const { commodities, metadataKeys } = c.ledger;
     switch (this.seed.kind) {
       case "commodity":
-        return c.ledger.commodities.some((x) => x.id === this.#id && x.span !== undefined);
+        return commodities.some((x) => x.id === this.#id && x.span !== undefined);
       case "entity":
         return entityIndex(c.ledger).get(this.#id)?.span !== undefined;
+      case "metadata":
+        return metadataKeys.some((x) => x.key === this.#id && x.span !== undefined);
     }
   }
 
@@ -176,6 +234,8 @@ export class DeclareForm implements PopupContent {
       ...(this.#item ? [property("item", "")] : []),
       ...(this.#precision === "" ? [] : [property("precision", this.#precision)]),
       ...(this.#alias === "" ? [] : [property("alias", `${this.#alias} ${this.#position}`)]),
+      ...(this.#type === "" ? [] : [property("type", this.#type)]),
+      ...(this.#type === "choice" ? this.#choices.map((x) => property("choice", x)) : []),
     ];
   }
 

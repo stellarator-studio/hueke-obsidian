@@ -7,6 +7,7 @@ import {
   type Diagnostic,
   type Entity,
   type Hueke,
+  type MetadataKey,
 } from "@hueke/hueke";
 
 /** A place in a module: its logical path and, when known, 1-based line and column. */
@@ -39,6 +40,10 @@ export const commodityPlace = (ledger: Hueke, commodity: Commodity): Place | und
 export const accountPlace = (ledger: Hueke, account: Account): Place | undefined =>
   declarationPlace(ledger, "account", account);
 
+/** Where a metadata key is declared, or undefined when it is used or built in without one. */
+export const metadataPlace = (ledger: Hueke, key: MetadataKey): Place | undefined =>
+  declarationPlace(ledger, "metadata", { id: key.key, ...(key.span && { span: key.span }) });
+
 /**
  * Where a declaration is. Core gives the declaration's span but not its module; only the root
  * module's declarations take effect (hueke docs/core/modules.md, "Declarations in included
@@ -47,7 +52,7 @@ export const accountPlace = (ledger: Hueke, account: Account): Place | undefined
  */
 function declarationPlace(
   ledger: Hueke,
-  kind: "account" | "entity" | "commodity",
+  kind: "account" | "entity" | "commodity" | "metadata",
   declared: { readonly id: string; readonly span?: { readonly start: number } },
 ): Place | undefined {
   const span = declared.span;

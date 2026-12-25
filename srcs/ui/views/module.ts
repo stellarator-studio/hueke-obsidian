@@ -20,6 +20,7 @@ import {
   type DirectiveKind,
   type ModuleView,
 } from "../../ledger/module";
+import { metadataKey } from "../../ledger/metadata";
 import { optionStates, OPTION_NAMES, type OptionName } from "../../ledger/options";
 import { findRule } from "../../ledger/period-list";
 import { placeOf, placeText, type Place } from "../../ledger/place";
@@ -475,7 +476,11 @@ export class ModuleReader {
       }
       case "metadata": {
         const [key = ""] = item.args;
-        part(key, "hueke-tok-key");
+        const e = part(key, "hueke-tok-key");
+        if (ledger && root !== undefined && metadataKey(ledger, root, key))
+          popup(e, () => {
+            this.host.openPopup(root, { kind: "metadata", key });
+          });
         const written = (name: string): string[] =>
           item.lines.flatMap((l) => (l.kind === "property" && l.key === name ? [l.value] : []));
         const [name] = written("display-name");

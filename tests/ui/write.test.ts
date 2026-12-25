@@ -3313,6 +3313,33 @@ entity amy
     expect(form.names()).not.toContain(PRECISION);
   });
 
+  it("asks of a metadata key its type, and of a choice what it is among", async () => {
+    const TYPE = t("metadataInfo.type");
+    const CHOICES = t("metadataInfo.choices");
+    const form = drawn(new DeclareForm({ kind: "metadata", id: "channel" }), ledger(USED));
+    form.fill(addText(NAME), "Channel used");
+    expect(form.preview()).toBe("metadata channel\n    display-name Channel used");
+    form.menu(t("metadataInfo.type.text"), t("metadataInfo.type.choice"));
+    await paused();
+    // A choice among nothing cannot be written.
+    expect(form.button().disabled).toBe(true);
+    form.search(form.edit(addText(CHOICES)), "ATM", "Online; app");
+    await paused();
+    expect(form.button().disabled).toBe(false);
+    expect(form.preview()).toBe(
+      'metadata channel\n    display-name Channel used\n    type choice\n    choice ATM\n    choice "Online; app"',
+    );
+    // Of another type there is nothing to choose from.
+    form.menu(t("metadataInfo.type.choice"), t("metadataInfo.type.date"));
+    expect(form.preview()).toBe("metadata channel\n    display-name Channel used\n    type date");
+    expect(form.names()).toContain(TYPE);
+  });
+
+  it("starts a built-in metadata key on the type it has", () => {
+    const form = drawn(new DeclareForm({ kind: "metadata", id: "document" }), ledger(USED));
+    expect(form.preview()).toBe("metadata document\n    type file");
+  });
+
   it("says one is there only when it is declared, not when it is used", () => {
     const hint = (form: DeclareForm): string => drawn(form, ledger(USED)).hint();
     expect(hint(commodity("JPY"))).toBe("");

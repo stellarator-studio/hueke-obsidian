@@ -7,6 +7,7 @@ import { entityList } from "./entities";
 import { listedName, type ListedName } from "./format";
 import { accountIndex, perLedger } from "./memo";
 import { obligationAccounts } from "./navigation";
+import { metadataKey } from "./metadata";
 import { writtenCounts } from "./order";
 import { accountType } from "./tree";
 
@@ -34,9 +35,10 @@ export interface CommodityNode extends ListedName {
   readonly children: readonly CommodityNode[];
 }
 
-/** A metadata key, with how many times it is written. */
+/** A metadata key, with the name it is declared with and how many times it is written. */
 interface MetadataKey {
   readonly key: string;
+  readonly displayName?: string;
   readonly count: number;
 }
 
@@ -65,9 +67,9 @@ export const catalog = perLedger((ledger: Hueke): Catalog => {
 });
 
 /**
- * The metadata keys written in the ledger, sorted by code point, each with how many times it is
- * written: once for each transaction and each posting that has it (a posting's metadata is its
- * own). What Core generates, such as a pad's transaction, nobody wrote; a transaction converted
+ * The metadata keys the ledger writes or declares, sorted by code point, each with how many times
+ * it is written: once for each transaction and each posting that has it (a posting's metadata is
+ * its own). What Core generates, such as a pad's transaction, nobody wrote; a transaction converted
  * from a group ledger was written there, with its postings, and counts.
  */
 function metadataKeys(ledger: Hueke): MetadataKey[] {
@@ -76,7 +78,14 @@ function metadataKeys(ledger: Hueke): MetadataKey[] {
     (tx) => Object.keys(tx.meta),
     (p) => Object.keys(p.meta),
   );
-  return [...counts].sort(([a], [b]) => compareText(a, b)).map(([key, count]) => ({ key, count }));
+  // One declared can be opened before it is used; the built-in one is listed once it is.
+  for (const k of ledger.metadataKeys) if (k.span && !counts.has(k.key)) counts.set(k.key, 0);
+  return [...counts]
+    .sort(([a], [b]) => compareText(a, b))
+    .map(([key, count]) => {
+      const displayName = metadataKey(ledger, ledger.root, key)?.displayName;
+      return { key, ...(displayName !== undefined && { displayName }), count };
+    });
 }
 
 /**
