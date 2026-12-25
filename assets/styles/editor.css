@@ -31,6 +31,12 @@
   font-style: italic;
 }
 
+/* What a metadata says is told by its key, which stands out from the value. */
+.hueke-tok-key {
+  color: var(--text-muted);
+  font-weight: var(--font-semibold);
+}
+
 .hueke-tok-string {
   color: var(--hueke-syntax-string);
 }

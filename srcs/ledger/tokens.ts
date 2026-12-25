@@ -5,6 +5,7 @@
 type TokenType =
   | "comment"
   | "meta"
+  | "key"
   | "string"
   | "time"
   | "keyword"
@@ -34,6 +35,7 @@ const KEYWORDS = new Set([
   "budget",
   "cap",
   "cap-group",
+  "choice",
   "commodity",
   "count",
   "deny",
@@ -51,6 +53,7 @@ const KEYWORDS = new Set([
   "into",
   "item",
   "map",
+  "metadata",
   "method",
   "minimum",
   "module",
@@ -80,6 +83,8 @@ const KEYWORDS = new Set([
 ]);
 
 const TIME = /^\d{4}(?:-[\dWQH]|\b)[^\s;]*/;
+/** `;;`, then the key of a metadata. */
+const META = /^(;;\s*)(\p{L}[\p{L}\p{Nd}_-]*):(?=\s|$)/u;
 const NUMBER = /^[-+]?(?:\d[\d,._']*|\(.*?\))/;
 
 export function tokens(line: string): Token[] {
@@ -99,7 +104,11 @@ export function tokens(line: string): Token[] {
     }
     const rest = line.slice(i);
     if (c === ";") {
-      push(i, line.length, rest.startsWith(";;") ? "meta" : "comment");
+      const [, marks = "", key = ""] = META.exec(rest) ?? [];
+      const from = i + marks.length;
+      push(i, from, "meta");
+      push(from, from + key.length, "key");
+      push(from + key.length, line.length, rest.startsWith(";;") ? "meta" : "comment");
       break;
     }
     if (c === '"') {
@@ -140,6 +149,10 @@ export function tokens(line: string): Token[] {
       i = end;
     } else if (["@", "@@", "->", "=", "..", "-", "×", "{", "}", "{{", "}}"].includes(word)) {
       push(i, end, "operator");
+      i = end;
+    } else if (lead === "metadata" && !first) {
+      // The key declared, written as one is, whatever it looks like.
+      push(i, end, "key");
       i = end;
     } else if (first && KEYWORDS.has(word)) {
       push(i, end, "keyword");
