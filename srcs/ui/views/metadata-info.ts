@@ -2,23 +2,14 @@
 // only, and the values the ledger writes for it, those written most first, each with how many times
 // and whether it does not fit the key's type. A key without a declaration can be given one.
 
-import type { MetadataType } from "@hueke/hueke";
-import { t, type MessageKey } from "../../i18n";
+import { t } from "../../i18n";
 import { metadataDetails, type WrittenValue } from "../../ledger/metadata";
 import { createDiv, createEl, createSpan } from "../dom";
 import { declaredFact, diagnosticLine, dialogHeading, factList } from "./controls";
 import { metadataFact, metadataValue } from "./metadata";
 import type { PageContext, PopupContent } from "./context";
 import { drawInSteps } from "./steps";
-
-/** The name of each type of a key's values. */
-export const TYPE_NAMES: Readonly<Record<MetadataType, MessageKey>> = {
-  date: "metadataInfo.type.date",
-  number: "metadataInfo.type.number",
-  file: "metadataInfo.type.file",
-  url: "metadataInfo.type.url",
-  choice: "metadataInfo.type.choice",
-};
+import { METADATA_TYPE_NAMES } from "./names";
 
 /** How many values are drawn at a time: an invoice number has one for each invoice. */
 const STEP = 30;
@@ -59,7 +50,7 @@ export class MetadataInfo implements PopupContent {
     );
     fact(
       t("metadataInfo.type"),
-      t(key.type === undefined ? "metadataInfo.type.text" : TYPE_NAMES[key.type]),
+      t(key.type === undefined ? "metadataInfo.type.text" : METADATA_TYPE_NAMES[key.type]),
     );
     const { choices } = key;
     // Not as the value: that is drawn as an amount is.

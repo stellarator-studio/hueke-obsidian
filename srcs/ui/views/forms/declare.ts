@@ -22,7 +22,7 @@ import { icon } from "../../icons";
 import { addText, chipField, flagChip, menuChip, textChip } from "../chips";
 import { FormFoot, formField, formHeading, formRow, recordProblem, type Field } from "./foot";
 import { metaValueItems, type PickerItem } from "../../items";
-import { TYPE_NAMES } from "../metadata-info";
+import { METADATA_TYPE_NAMES } from "../names";
 import type { PageContext, PopupContent } from "../context";
 
 /** What each kind is called, and what its ID is. */
@@ -185,7 +185,7 @@ export class DeclareForm implements PopupContent {
     menuChip<MetadataType | "">(type.row, c.host, {
       choices: [
         { value: "", title: t("metadataInfo.type.text") },
-        ...METADATA_TYPES.map((x) => ({ value: x, title: t(TYPE_NAMES[x]) })),
+        ...METADATA_TYPES.map((x) => ({ value: x, title: t(METADATA_TYPE_NAMES[x]) })),
       ],
       value: this.#type,
       field: t("metadataInfo.type"),

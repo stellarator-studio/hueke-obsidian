@@ -1,6 +1,7 @@
-// What the views call things in the interface language: periods, statements and account types.
+// What the views call things in the interface language: periods, statements, and the types of accounts
+// and of metadata keys.
 
-import type { AccountType } from "@hueke/hueke";
+import type { AccountType, MetadataType } from "@hueke/hueke";
 import { t, type MessageKey } from "../../i18n";
 import type { PeriodLength } from "../../ledger/buckets";
 
@@ -44,4 +45,13 @@ export const ACCOUNT_TYPES: Readonly<Record<AccountType, MessageKey>> = {
   income: "accountInfo.type.income",
   expense: "accountInfo.type.expense",
   shared: "accountInfo.type.shared",
+};
+
+/** The name of each type of a key's values. */
+export const METADATA_TYPE_NAMES: Readonly<Record<MetadataType, MessageKey>> = {
+  date: "metadataInfo.type.date",
+  number: "metadataInfo.type.number",
+  file: "metadataInfo.type.file",
+  url: "metadataInfo.type.url",
+  choice: "metadataInfo.type.choice",
 };
