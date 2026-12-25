@@ -15,7 +15,7 @@ import {
 } from "@hueke/hueke";
 import { sumAmounts } from "./amounts";
 import { shiftMonth } from "./calendar";
-import { transactionIndex } from "./memo";
+import { perLedgerKey, transactionIndex } from "./memo";
 import { referenceText } from "./notes";
 import { isPosted, rulePeriod } from "./periods";
 import { statusOf, type StatusKind } from "./status";
@@ -51,6 +51,48 @@ export interface PeriodRow {
   readonly says?: Transaction;
   readonly differences: readonly Difference[];
 }
+
+/** A period of a schedule or an installment plan with no transaction in the ledger. */
+export interface UnwrittenPeriod {
+  readonly rule: AnyRule;
+  /** The local date it is planned for. */
+  readonly date: string;
+  /** Whether that day has passed. */
+  readonly overdue: boolean;
+  /** Whether it posts itself on its day, so nothing has to be done. */
+  readonly posts: boolean;
+  /** The one planned for it, which is not in the ledger. */
+  readonly transaction: Transaction;
+}
+
+/**
+ * The periods from the day `first` to `last` nothing is written for, judged at the day `today`: by
+ * rule, each rule's in order.
+ */
+export function unwrittenPeriods(
+  ledger: Hueke,
+  first: string,
+  last: string,
+  today: string,
+): readonly UnwrittenPeriod[] {
+  return unwritten(ledger, `${first} ${last} ${today}`);
+}
+
+const unwritten = perLedgerKey((ledger: Hueke, key: string): readonly UnwrittenPeriod[] => {
+  const [first = "", last = "", at = ""] = key.split(" ");
+  return rulesOf(ledger).flatMap((rule) =>
+    plannedTransactions(ledger, { at, range: `${first}..${last}`, schedules: [rule.record.id] })
+      // One written, still planned, is among the transactions.
+      .filter((x) => !x.transaction.origin)
+      .map(({ period, transaction }) => ({
+        rule,
+        date: period.date,
+        overdue: period.overdue === true,
+        posts: rule.record.automatic && period.overdue !== true,
+        transaction,
+      })),
+  );
+});
 
 /** The months of a step of each unit, to look ahead by. */
 const MONTHS = { day: 1, week: 1, month: 1, quarter: 3, year: 12 } as const;

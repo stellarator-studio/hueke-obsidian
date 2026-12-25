@@ -8,7 +8,8 @@
 // statement from the chosen day's list. The month is the pinned title, with ‹ › beside it and a
 // month picker under it; with one week shown, ‹ › move by a week. A click on a day chooses it,
 // moving to its month when it is a day before or after; a card opens the transaction. Planned
-// transactions are there too, faint. On a phone the descriptions give way to a dot whose size tells
+// transactions are there too, faint, and so are the periods of schedules and installment plans
+// nothing is written for yet. On a phone the descriptions give way to a dot whose size tells
 // how busy the day is compared with the rest of the ledger. The calendar is precise to the day: a
 // transaction over several days, such as a month's rent, and an event, a transaction with no
 // postings, are bars across their days, like a calendar's all-day events.
@@ -45,6 +46,7 @@ import { timeline } from "./timeline";
 import { isEvent } from "../../ledger/events";
 import { accountName } from "../../ledger/navigation";
 import { timeOf } from "../../ledger/timeline";
+import { unwrittenPeriods } from "../../ledger/period-list";
 import { statementMarks, type StatementMark } from "../../ledger/statements";
 import { activatable, clear, createDiv, createEl, createSpan } from "../dom";
 import { statementLink } from "../host";
@@ -54,7 +56,8 @@ import { iconButton } from "./controls";
 import { monthChooser } from "./pickers/date";
 import { floating } from "./pickers/floating";
 import { savedObject, savedText } from "../../ledger/saved";
-import { TodoList } from "./todo";
+import { ruleName } from "./rule";
+import { periodRow, TodoList } from "./todo";
 
 /**
  * The lines a day's cell has room for under its number: lanes of bars, then transactions, then
@@ -259,6 +262,7 @@ export class CalendarTab implements PageTab<CalendarState> {
     const rank = percentileRank(dailyCounts(ledger).values(), (a, b) => a - b);
     const now = todayIn(ledger);
     const marks = statementMarks(ledger, first, last, now);
+    const periods = unwrittenPeriods(ledger, first, last, now);
     const body = createEl(grid, "tbody");
     // One day takes the Tab key: the chosen one, or the month's first; the arrow keys move on.
     const all = weeks.flat();
@@ -299,10 +303,11 @@ export class CalendarTab implements PageTab<CalendarState> {
           });
         const list = days.get(day) ?? [];
         const dayMarks = marks.get(day) ?? [];
-        // The statements' dates, then the transactions, in the lines the lanes leave, keeping one
-        // for "+N" when not all fit.
+        const due = periods.filter((p) => p.date === day);
+        // The statements' dates, the transactions, then the periods to come, in the lines the lanes
+        // leave, keeping one for "+N" when not all fit.
         const room = LINES - lanes;
-        const entries = dayMarks.length + list.length;
+        const entries = dayMarks.length + list.length + due.length;
         const fits = entries + (hiddenBars > 0 ? 1 : 0) <= room;
         const fitting = fits ? entries : Math.max(0, room - 1);
         const shownMarks = dayMarks.slice(0, fitting);
@@ -317,12 +322,24 @@ export class CalendarTab implements PageTab<CalendarState> {
             cls: `hueke-entry ${occurrenceClass(tx)}`,
             text: transactionTitle(ledger, tx) || "—",
           });
-        // On a narrow screen the descriptions give way to a dot sized by the day's percentile rank.
+        for (const p of due.slice(0, Math.max(0, shown - list.length)))
+          createDiv(cell, {
+            cls: `hueke-entry ${p.overdue ? "hueke-error" : "hueke-planned"}`,
+            text: ruleName(p.rule),
+          });
+        // On a narrow screen the descriptions give way to a dot sized by the day's percentile rank;
+        // a day with nothing but periods to come has a small dashed one.
         if (list.length > 0) {
           const count = t("transactions.count", { count: list.length });
           createDiv(cell, {
             cls: `hueke-dot hueke-dot-${String(rankSize(rank(list.length)))}`,
             attr: { title: count, "aria-label": count },
+          });
+        } else if (due.length > 0) {
+          const names = due.map((p) => ruleName(p.rule)).join(", ");
+          createDiv(cell, {
+            cls: "hueke-dot hueke-dot-1 is-to-come",
+            attr: { title: names, "aria-label": names },
           });
         }
         const hidden = entries - fitting + hiddenBars;
@@ -378,21 +395,27 @@ export class CalendarTab implements PageTab<CalendarState> {
       day >= first && day <= last
         ? (marks.get(day) ?? [])
         : (statementMarks(ledger, day, day, now).get(day) ?? []);
+    const due =
+      day >= first && day <= last
+        ? periods.filter((p) => p.date === day)
+        : unwrittenPeriods(ledger, day, day, now);
     const section = createDiv(el, { cls: "hueke-section" });
     createEl(section, "h4", { text: t("calendar.day", { day }) });
     const desc = this.order.get() === "desc";
     const inOrder = <T>(xs: readonly T[]): readonly T[] => (desc ? [...xs].reverse() : xs);
     const timed = list.filter((tx) => timeOf(tx.effective.literal) !== undefined);
     const dated = list.filter((tx) => timeOf(tx.effective.literal) === undefined);
-    if (dayMarks.length + allDay.length + list.length + dayAssertions.length === 0) {
+    const untimed =
+      dayMarks.length + allDay.length + dated.length + due.length + dayAssertions.length;
+    if (untimed + timed.length === 0) {
       createDiv(section, { cls: "hueke-empty", text: t("calendar.noTransactions") });
       return;
     }
     // What has no time of day is not on the timeline but in one "All day" part above it: the
     // statements closing or due that day, the transactions over several days and the events that
-    // cover the day, those written with a date only, then the Balances, which hold at the end of
-    // the day; all of it reversed with the order.
-    if (dayMarks.length + allDay.length + dated.length + dayAssertions.length > 0) {
+    // cover the day, those written with a date only, the periods nothing is written for, then the
+    // Balances, which hold at the end of the day; all of it reversed with the order.
+    if (untimed > 0) {
       createEl(section, "h5", { text: t("calendar.allDay") });
       const box = createDiv(section, { cls: "hueke-all-day" });
       const cards: (() => void)[] = [
@@ -404,6 +427,9 @@ export class CalendarTab implements PageTab<CalendarState> {
         }),
         ...dated.map((tx) => () => {
           transactionCard(c, box, tx);
+        }),
+        ...due.map((p) => () => {
+          periodRow(c, box, p);
         }),
         ...dayAssertions.map((a) => () => {
           assertionCard(c, box, a);

@@ -3,17 +3,10 @@
 // installment plans nothing is written for whose days have or do, and the statements not settled
 // whose due dates have or do. Dates, progress and whether a period or a statement is overdue are Core's.
 
-import {
-  compareText,
-  plannedTransactions,
-  type Account,
-  type Amount,
-  type Hueke,
-  type Transaction,
-} from "@hueke/hueke";
+import { compareText, type Account, type Amount, type Hueke, type Transaction } from "@hueke/hueke";
 import { addDays } from "./calendar";
 import { perLedgerKey } from "./memo";
-import { rulesOf, type AnyRule } from "./period-list";
+import { unwrittenPeriods, type UnwrittenPeriod } from "./period-list";
 import { billingAccounts, viewsAt } from "./statements";
 
 /** How many days ahead of today something is listed. */
@@ -34,14 +27,8 @@ interface PlannedTransaction extends Waiting {
   readonly transaction: Transaction;
 }
 
-/** A period of a schedule or an installment plan with no transaction. */
-interface DuePeriod extends Waiting {
+interface DuePeriod extends UnwrittenPeriod {
   readonly kind: "period";
-  readonly rule: AnyRule;
-  /** Whether it posts itself on its day, so nothing has to be done. */
-  readonly posts: boolean;
-  /** The one planned for it, which is not in the ledger. */
-  readonly transaction: Transaction;
 }
 
 interface DueStatement extends Waiting {
@@ -72,25 +59,12 @@ export const pendingAt = perLedgerKey((ledger: Hueke, today: string): readonly P
 
 /** Each rule's periods overdue, and its next one when that is due by `last`. */
 function duePeriods(ledger: Hueke, today: string, last: string): DuePeriod[] {
-  return rulesOf(ledger).flatMap((rule) => {
-    const { id } = rule.record;
-    // One written, still planned, is among the transactions.
-    const found = plannedTransactions(ledger, {
-      at: today,
-      range: `${EARLIEST}..${last}`,
-      schedules: [id],
-    }).filter((x) => !x.transaction.origin);
-    const next = found.find((x) => x.period.overdue !== true);
-    return found
-      .filter((x) => x === next || x.period.overdue === true)
-      .map(({ period, transaction }) => ({
-        kind: "period",
-        date: period.date,
-        overdue: period.overdue === true,
-        rule,
-        posts: rule.record.automatic && period.overdue !== true,
-        transaction,
-      }));
+  const coming = new Set<string>();
+  return unwrittenPeriods(ledger, EARLIEST, last, today).flatMap((x): DuePeriod[] => {
+    const { id } = x.rule.record;
+    if (!x.overdue && coming.has(id)) return [];
+    if (!x.overdue) coming.add(id);
+    return [{ kind: "period", ...x }];
   });
 }
 

@@ -11,6 +11,7 @@ import { todayIn } from "../../ledger/calendar";
 import { transactionIndex } from "../../ledger/memo";
 import { accountName } from "../../ledger/navigation";
 import { pendingAt, type Pending } from "../../ledger/pending";
+import type { UnwrittenPeriod } from "../../ledger/period-list";
 import { isWritable } from "../../ledger/write";
 import { activatable, createDiv, createSpan } from "../dom";
 import { statementLink } from "../host";
@@ -25,6 +26,29 @@ import { WriteFlow } from "./write";
 
 /** The most rows drawn until the rest are asked for. */
 const MAX_ROWS = 5;
+
+/**
+ * A period with no transaction, here and in the calendar's list of a day: its day, its rule, what
+ * it comes to, and unless it posts itself, the button that records it. It opens its rule in the
+ * planning tab.
+ */
+export function periodRow(c: PageContext, el: HTMLElement, p: UnwrittenPeriod): void {
+  const { rule, posts, transaction } = p;
+  const row = createDiv(el, { cls: "hueke-todo-row" });
+  const open = createDiv(row, { cls: "hueke-todo-open hueke-link" });
+  const what = createDiv(open, { cls: "hueke-todo-what" });
+  createDiv(what, { cls: "hueke-todo-title", text: ruleName(rule) });
+  const note = createDiv(what, { cls: "hueke-todo-note" });
+  createSpan(note, { cls: p.overdue ? "hueke-error" : "", text: p.date });
+  kindChip(note, periodChip(rule.kind, transaction.id, posts));
+  if (posts) createSpan(note, { text: t("period.posted") });
+  const figure = periodFigure(c, rule.kind, transaction);
+  if (figure) drawFigure(open, figure);
+  activatable(open, () => {
+    c.open({ tab: "planning", rule: rule.record.id });
+  });
+  if (!posts) recordButton(c, row, transaction);
+}
 
 export class TodoList {
   /** Whether the rows are drawn under the line; not saved. */
@@ -90,6 +114,10 @@ export class TodoList {
   }
 
   #row(c: PageContext, el: HTMLElement, p: Pending): void {
+    if (p.kind === "period") {
+      periodRow(c, el, p);
+      return;
+    }
     const row = createDiv(el, { cls: "hueke-todo-row" });
     const open = createDiv(row, { cls: "hueke-todo-open hueke-link" });
     const what = createDiv(open, { cls: "hueke-todo-what" });
@@ -103,20 +131,6 @@ export class TodoList {
       activatable(open, () => {
         c.open(statementLink(p.account.id, p.label));
       });
-      return;
-    }
-    if (p.kind === "period") {
-      const { rule, posts, transaction } = p;
-      const { id } = rule.record;
-      title.textContent = ruleName(rule);
-      kindChip(note, periodChip(rule.kind, transaction.id, posts));
-      if (posts) createSpan(note, { text: t("period.posted") });
-      const figure = periodFigure(c, rule.kind, transaction);
-      if (figure) drawFigure(open, figure);
-      activatable(open, () => {
-        c.open({ tab: "planning", rule: id });
-      });
-      if (!posts) recordButton(c, row, transaction);
       return;
     }
     const tx = p.transaction;
