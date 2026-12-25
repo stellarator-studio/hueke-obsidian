@@ -12,8 +12,8 @@ import { commodityIndex } from "../../../ledger/memo";
 import { placeOf } from "../../../ledger/place";
 import { activatable, createDiv, createEl, createSpan } from "../../dom";
 import { entityLink } from "../../host";
-import { amountTone } from "../feed";
-import { DAY, toneClasses } from "../timeline";
+import { amountTone, tonedText, toneClasses } from "../figures";
+import { DAY } from "../timeline";
 import { amountInto } from "../controls";
 import type { PageContext } from "../context";
 
@@ -212,7 +212,8 @@ const cell = (tr: HTMLElement): HTMLElement =>
 
 /**
  * Amounts as figures, one line each, not flipped: a position is no income or expense. With
- * `signed`, each in the heatmap's color of its sign, as a transaction card's figures are. The
+ * `signed`, each in the heatmap's color of its sign, one above zero with a plus sign, as a
+ * transaction card's figures are. The
  * code, unless omitted, is small after the value; a commodity with a format is written through
  * it. A fraction has its fraction part small.
  */
@@ -228,14 +229,13 @@ function figures(
   for (const a of list) {
     // As a transaction card colors its figures, not flipped: no account.
     const tone = amountTone(c, a, undefined, signed);
-    const cls = tone === "neutral" ? "" : toneClasses(tone, blind);
-    const div = createDiv(el, { cls: `hueke-amount${cls}` });
+    const div = createDiv(el, { cls: `hueke-amount${toneClasses(tone, blind)}` });
     const omitted = omit.has(a.commodity);
     if (!omitted && commodities.get(a.commodity)?.format !== undefined) {
-      div.textContent = c.show.amount(a);
+      div.textContent = tonedText(tone, c.show.amount(a));
       continue;
     }
-    amountInto(div, c.show.value(a));
+    amountInto(div, tonedText(tone, c.show.value(a)));
     if (!omitted) createSpan(div, { cls: "hueke-group-unit", text: a.commodity });
   }
 }

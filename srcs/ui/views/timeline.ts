@@ -15,6 +15,7 @@ import { priceText, rateText } from "../../ledger/notes";
 import type { StatusKind } from "../../ledger/status";
 import { drawInSteps, type Steps } from "./steps";
 import { activatable, createDiv, createSpan } from "../dom";
+import { toneClasses, type Tone } from "./figures";
 import { statusIcon } from "./status";
 import { amountInto, entityChip, zoneChip, type ChipEntity } from "./controls";
 
@@ -141,7 +142,7 @@ export interface Figure {
    * "positive" or "negative", or "neutral" for a figure with no sign; blue and orange with
    * `colorBlind`.
    */
-  readonly tone?: "positive" | "negative" | "neutral";
+  readonly tone?: Tone;
   readonly colorBlind?: boolean;
   /** Small text over the figure, such as what was given in an exchange. */
   readonly lead?: string;
@@ -158,7 +159,7 @@ export interface Figure {
 interface FigurePart {
   readonly text: string;
   readonly negative: boolean;
-  readonly tone?: "positive" | "negative" | "neutral";
+  readonly tone?: Tone;
 }
 
 export interface CardLine {
@@ -520,17 +521,6 @@ function totalsText(p: Posting, show: Presenter): string | undefined {
 function toneClass(f: Pick<Figure, "tone" | "negative" | "colorBlind">): string {
   if (f.tone === undefined) return f.negative ? " hueke-negative" : "";
   return toneClasses(f.tone, f.colorBlind === true);
-}
-
-/**
- * The classes of a tone, the heatmap's colors, blue and orange for the color-blind; none if
- * neutral.
- */
-export function toneClasses(
-  tone: "positive" | "negative" | "neutral",
-  colorBlind: boolean,
-): string {
-  return ` hueke-tone-${tone}${colorBlind ? " is-color-blind" : ""}`;
 }
 
 /** Draws a figure in the cards' type of amounts. */

@@ -36,7 +36,7 @@ The plugin works on desktop and mobile.
 - A transaction's card has its plain tags as chips; a posting's card also the other side of its transaction, such as `→ Expenses:Food`.
 - Amounts are written rounded to two places past their commodity's precision, such as `333.33 NTD` for a third of 1,000 NTD, and through the commodity's format when it has one; a posting card's cost and price are shown as written.
 - A transaction card's amount is the money that came in or went out to make it, read from the assets and liabilities: a purchase in JPY paid by a card in TWD is the TWD that left the card. A move between one's own funds shows how much moved, and an exchange what came in, with what was given small above it.
-- Money coming in and going out, and a posting raising or lowering its account, are in the heatmap's colors: green and red, or blue and orange with the color-blind setting.
+- Money coming in and going out, and a posting raising or lowering its account, are in the heatmap's colors: green with a plus sign and red, or blue and orange with the color-blind setting.
 - A time written in another zone than the ledger's shows that zone as a chip with its city, such as `Tokyo`, before the time.
 - A date on a timeline opens the calendar on that day.
 - An account is shown by its display name, when it has one, at its level in the lists of accounts, the catalog, the account path, the account trees and the overview's charts; the lists have the name the ledger writes beside it, and a search finds either. Cards, chips and transactions keep the full account name.

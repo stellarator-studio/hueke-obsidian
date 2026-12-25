@@ -65,8 +65,7 @@ import { withReference } from "../../ledger/rates";
 import { comboChart, periodAxis, periodName, ratioText } from "./chart";
 import { commodityWorth, shareDonut, sheetPartsTreemap, sheetTreemap } from "./shares";
 import { amountInto, amountText, iconButton, tabStrip, toggleField } from "./controls";
-import { amountTone } from "./feed";
-import { toneClasses } from "./timeline";
+import { amountTone, tonedText, toneClasses } from "./figures";
 import { keyOfPrimary, tagList } from "../../ledger/tags";
 import type { HeaderSlots, PageContext, PageTab, TabConditions } from "./context";
 import { ReportsTab, type ReportsState } from "./reports";
@@ -594,11 +593,11 @@ export class OverviewTab implements PageTab<OverviewState> {
       const tone = amountTone(c, a, account, true);
       const exact = show.exact(a, account);
       const span = createSpan(parent, {
-        cls: `hueke-amount ${cls}${tone === "neutral" ? "" : toneClasses(tone, blind)}`,
+        cls: `hueke-amount ${cls}${toneClasses(tone, blind)}`,
         ...(exact !== undefined && { attr: { title: exact } }),
       });
       const text = unit ? show.compact(a, account) : show.value(a, account);
-      amountInto(span, `${tone === "positive" ? "+" : ""}${text}`);
+      amountInto(span, tonedText(tone, text));
       // Written in short, the whole figure is on hover.
       if (unit && exact === undefined && text !== show.amount(a, account))
         span.title = show.amount(a, account);
@@ -639,12 +638,12 @@ export class OverviewTab implements PageTab<OverviewState> {
         const rate = ratio !== undefined && !show.hidden ? ` ${ratio}` : "";
         const mark = direction > 0 ? "\u25b2" : direction < 0 ? "\u25bc" : "\u2013";
         createSpan(vs, {
-          cls: `hueke-amount hueke-kpi-rate${tone === "neutral" ? "" : toneClasses(tone, blind)}`,
+          cls: `hueke-amount hueke-kpi-rate${toneClasses(tone, blind)}`,
           text: `${mark}${rate}`,
           ...(!show.hidden && {
             attr: {
               title: t("overview.versus", {
-                amount: show.amount(a, versus.account),
+                amount: tonedText(tone, show.amount(a, versus.account)),
               }),
             },
           }),

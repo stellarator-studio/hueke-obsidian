@@ -17,12 +17,10 @@ import { reportCommodity } from "../../ledger/valuation";
 import { activatable, clear, createDiv, createEl, createSpan } from "../dom";
 import { ratioText } from "./chart";
 import { amountInto, button, commodityMenu, iconButton, tabStrip } from "./controls";
-import { amountTone } from "./feed";
-import { gainInto, unitPriceInto, valueInto } from "./figures";
+import { amountTone, gainInto, tonedText, toneClasses, unitPriceInto, valueInto } from "./figures";
 import type { HeaderSlots, PageContext, PageTab } from "./context";
 import { typedPrice } from "./prices";
 import { ruleList, ruleName, RulePeriods } from "./rule";
-import { toneClasses } from "./timeline";
 
 interface PlanningState {
   /** The commodity the holdings are valued in, "" for the report commodity of the settings. */
@@ -345,7 +343,7 @@ function rateInto(c: PageContext, el: HTMLElement, gain: Amount, cost: string): 
   if (ratio === undefined || c.show.hidden) return;
   const tone = amountTone(c, gain, undefined, true);
   createSpan(el, {
-    cls: `hueke-amount${tone === "neutral" ? "" : toneClasses(tone, c.host.settings().colorBlind)}`,
-    text: `${tone === "positive" ? "+" : tone === "negative" ? "-" : ""}${ratio}`,
+    cls: `hueke-amount${toneClasses(tone, c.host.settings().colorBlind)}`,
+    text: tonedText(tone, `${tone === "negative" ? "-" : ""}${ratio}`),
   });
 }

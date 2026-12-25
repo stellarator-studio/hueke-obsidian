@@ -4,7 +4,6 @@
 // it scrolls.
 
 import {
-  compareValues,
   type Amount,
   type Hueke,
   type Posting,
@@ -75,6 +74,7 @@ import { metaFields } from "../../ledger/account";
 import { metadataName } from "../../ledger/metadata";
 import { accountMarker } from "../../ledger/tree";
 import type { Order, PageContext } from "./context";
+import { amountTone, tonedText, type Tone } from "./figures";
 import {
   card,
   dayMarker,
@@ -167,16 +167,19 @@ export const headlineFigure = (c: PageContext, written: Transaction): Figure | u
 function figureOf(c: PageContext, top: Headline): Figure | undefined {
   const [first] = top.amounts;
   if (!first) return undefined;
+  const written = (x: Amount): { readonly text: string; readonly tone: Tone } => {
+    const tone = amountTone(c, x, top.account, top.signed);
+    return { text: tonedText(tone, c.show.amount(x, top.account)), tone };
+  };
   return {
-    text: top.amounts.map((x) => c.show.amount(x, top.account)).join("\n"),
+    text: top.amounts.map((x) => written(x).text).join("\n"),
     negative: c.show.negative(first, top.account),
     tone: headlineTone(c, top.amounts, top.account, top.signed),
     // In several commodities, each line in the color of its own sign.
     ...(top.amounts.length > 1 && {
       parts: top.amounts.map((x) => ({
-        text: c.show.amount(x, top.account),
+        ...written(x),
         negative: c.show.negative(x, top.account),
-        tone: amountTone(c, x, top.account, top.signed),
       })),
     }),
     ...(top.given && {
@@ -186,28 +189,13 @@ function figureOf(c: PageContext, top: Headline): Figure | undefined {
   };
 }
 
-/**
- * The color of an amount, or of a headline led by it: by its sign as shown, green or red as in the
- * heatmap; neutral when it has no sign, is written as zero, or amounts are hidden.
- */
-export function amountTone(
-  c: PageContext,
-  amount: Amount,
-  account: string | undefined,
-  signed: boolean,
-): "positive" | "negative" | "neutral" {
-  if (!signed || c.show.hidden) return "neutral";
-  const sign = compareValues(c.show.shown(c.show.rounded(amount), account).value, "0");
-  return sign > 0 ? "positive" : sign < 0 ? "negative" : "neutral";
-}
-
 /** A headline's color: its amounts' when they agree, neutral when some go up and some down. */
 function headlineTone(
   c: PageContext,
   amounts: readonly Amount[],
   account: string | undefined,
   signed: boolean,
-): "positive" | "negative" | "neutral" {
+): Tone {
   const tones = new Set(amounts.map((a) => amountTone(c, a, account, signed)));
   tones.delete("neutral");
   const [only] = tones;
@@ -714,6 +702,7 @@ export function postingCard(
   const account = r.posting.account;
   const time = timeOf(r.date);
   const [zone] = zonesOf(r.date, c.ledger.settings.timezone);
+  const tone = amountTone(c, r.posting.amount, account, true);
   const item = card(line, {
     ...statusMark(r.transaction, r.posting),
     ...periodKind(c.ledger, r.transaction),
@@ -743,12 +732,12 @@ export function postingCard(
     }),
     lines: otherLine(c, r, o.current),
     tags: tagChips(c, r.posting.tags),
-    // Up or down as the account shows it, in the heatmap's colors.
+    // Up or down as the account shows it, in the heatmap's colors, up with a plus sign.
     figure: {
-      text: show.amount(r.posting.amount, account),
+      text: tonedText(tone, show.amount(r.posting.amount, account)),
       negative: show.negative(r.posting.amount, account),
       ...exactOf(show, r.posting.amount, account),
-      tone: amountTone(c, r.posting.amount, account, true),
+      tone,
       colorBlind: c.host.settings().colorBlind,
     },
     ...(o.running && {

@@ -20,8 +20,7 @@ import {
 } from "./chart";
 import { amountInto } from "./controls";
 import { entityIndex } from "../../ledger/memo";
-import { amountTone } from "./feed";
-import { toneClasses } from "./timeline";
+import { amountTone, tonedText, toneClasses, type Tone } from "./figures";
 import type { PageContext } from "./context";
 
 /** The most slices a donut has; smaller categories beyond them become one "other" slice. */
@@ -53,10 +52,7 @@ export function shareDonut(
   const size = (a: Amount): string => (side === "income" ? negate(a).value : a.value);
   const total: Amount = { value: sumValues(shares.map((s) => s.amount.value)), commodity };
   const blind = c.host.settings().colorBlind;
-  const tone = (a: Amount): string => {
-    const x = amountTone(c, a, root, true);
-    return x === "neutral" ? "" : toneClasses(x, blind);
-  };
+  const tone = (a: Amount): Tone => amountTone(c, a, root, true);
   const slices: Slice[] = folded(shares, size).map((s, i) => {
     const other = s.account === "" && s.primaryTag === undefined;
     return {
@@ -64,10 +60,10 @@ export function shareDonut(
       value: size(s.amount),
       // Without the commodity, which is over the chart or in the donut's name; a rise has a plus
       // sign.
-      text: `${amountTone(c, s.amount, root, true) === "positive" ? "+" : ""}${show.value(s.amount, root)}`,
+      text: tonedText(tone(s.amount), show.value(s.amount, root)),
       negative: show.negative(s.amount, root),
       // In the colors of money in and out, as the figures over the chart have them.
-      amountCls: tone(s.amount),
+      amountCls: toneClasses(tone(s.amount), blind),
       cls: other ? "hueke-slice-other" : `hueke-slice-${String(i)}`,
       ...(s.primaryTag !== undefined && { chip: t("overview.tagChip") }),
       ...(!other && {
@@ -190,8 +186,8 @@ function changeNote(
   return {
     tone,
     note: {
-      text: `${tone === "positive" ? "+" : ""}${c.show.value(change)}`,
-      cls: tone === "neutral" ? "" : toneClasses(tone, c.host.settings().colorBlind),
+      text: tonedText(tone, c.show.value(change)),
+      cls: toneClasses(tone, c.host.settings().colorBlind),
     },
   };
 }
@@ -281,7 +277,7 @@ export function commodityWorth(
     return tone === "neutral" ? " is-flat" : toneClasses(tone, blind);
   };
   const signed = (a: Amount): string =>
-    `${compareValues(show.rounded(a).value, "0") > 0 ? "+" : ""}${show.amount(a)}`;
+    tonedText(amountTone(c, a, undefined, true), show.amount(a));
 
   /** The line over the rows: the row pointed at, else the one chosen; a hint while none is. */
   const showInfo = (): void => {
